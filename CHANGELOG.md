@@ -2,6 +2,14 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/), sürümleme: SemVer.
 
+## [0.2.1] — Yayınlanmadı
+
+### Düzeltildi
+- Karakter stüdyosundan dönünce ana ekranın son karede donup kalması (sahne "örtülü" iken kare hızı 0'a iniyor ve bir daha uyanmıyordu). Kara delik yukarıda, avatar dev boyutta ve gezegenler görünmez kalıyordu.
+
+### Eklendi
+- Stüdyoda tasarlanan 3D karakter artık EfAi'nin ana karakteri olabiliyor: "EfAi karakterim yap". Ana ekranda gerçek 3D model olarak, disk ışığıyla aydınlatılarak ve ruh haline göre (el sallama, düşünme) hareket ederek görünür. Karakter editöründe aktif karakter ve "Klasik figüre dön" seçeneği.
+
 ## [0.2.0] — Yayınlanmadı
 
 ### Eklendi
