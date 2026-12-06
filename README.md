@@ -18,7 +18,7 @@ Hazır paketler [Releases](https://github.com/ahmetefeerz/EFAI/releases) sayfas�
 - **`EfAi-0.1.0-release.apk`**: Android telefona doğrudan kurulur (Android 8.0+). Bilinmeyen
   kaynaklardan kuruluma izin vermen gerekebilir.
 - **`EfAi-0.1.0-release.aab`**: Google Play'e yüklenecek paket.
-- **`EfAi-0.1.0-source.zip`**: bu deponun kaynak kodu.
+- **Source code (zip)**: bu sürümün kaynak kodu.
 
 Uygulama hazır sunucuya (`efai-proxy.vercel.app`) bağlı gelir; hesap gerekmez.
 

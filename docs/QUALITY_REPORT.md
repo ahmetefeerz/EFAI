@@ -154,6 +154,7 @@ modüller) Windows'ta DataStore geçici dosya yeniden adlandırma ve zaman aşı
 | Ses kataloğu — canlı proxy (`dpl_FYFAangYsRvPAfo5TjHrUatLvgoi`) | 14 sesin hepsi TR cümleyle 200 `audio/mpeg` (39–63 KB); HD sesler `swedencentral` F0'da çalışıyor |
 | Ses kataloğu — testler (`test assembleDebug`) | 128 test, 0 hata; `catalogVoicesAreMultilingualAndMatchTheVercelProxy` Ktor/Vercel kataloğunu karşılaştırır |
 | Ses kataloğu — telefon (8H9XXONZVGUODM65) | Ayarlar: Kadın/Erkek sekmeleri, eski ayar Ava HD'ye taşındı; Andrew HD'ye dokununca seçildi + örnek çaldı (durdur simgesi, 24 kHz MEDIA çıkışı). Tanıtım 4 adım, 3. adım "Sesini seç" çalışıyor |
+| Yayın 0.1.0 — imza ve GitHub | Release APK: apksigner v2 doğrulandı (CN=Ahmet Efe Erzurum, `com.ahmetefe.efai` 0.1.0); AAB: META-INF/EFAI-UPL imzası var. GitHub Release v0.1.0 yayında, varlık SHA-256 değerleri yereldekiyle aynı. Release APK bu sürümde telefona kurulamadı (cihaz bağlı değildi); aynı kodun debug sürümü telefonda doğrulandı |
 
 Not: emülatör testi için release APK'nin bir kopyası **debug anahtarıyla** imzalandı (yalnızca test). `release/` altındaki paketler imzasızdır; yayın imzası kullanıcı keystore'u ile yapılacak.
 
