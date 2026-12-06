@@ -276,6 +276,20 @@ bu cihazda High seçiyor. Ultra elle seçilebilir kalıyor.
 - Gezegen gölgelendirmesi gerçek cihazda **ekran görüntüsüyle henüz incelenmedi** (telefon o sırada
   kullanılıyordu; uygulama ön plana getirilmedi).
 
+**Emülatör profil karşılaştırması (2026-12-07, `efai36`, 1080×2400, masaüstü GPU çevirisi — telefonu temsil etmez):**
+
+| Profil (zorlanmış) | Render çözünürlüğü | Kare hızı sınırı | iş p50 (emülatör) |
+|---|---|---|---|
+| Ultra | 918×2040 | 60 | 3,2 ms |
+| High | 777×1726 | 60 | — (60 FPS'te sabit) |
+| Medium | 625×1391 | 30 | — (30 FPS'te sabit) |
+| Low | 475×1055 | 30 | — (30 FPS'te sabit) |
+
+Dört profil de aynı kompozisyonu koruyor (gölge, foton halkası, bükülmüş disk, gezegenler):
+[`screenshots/20-tiers-emulator.jpg`](screenshots/20-tiers-emulator.jpg).
+Silme akışı (animasyonlar 4× yavaşlatılarak yakalandı): menü → kart kara deliğe doğru çekilip
+küçülüyor → boş liste + "Geri al" çubuğu: [`screenshots/21-delete-blackhole.jpg`](screenshots/21-delete-blackhole.jpg).
+
 ## Yapılamayanlar (gerçek engeller)
 
 | Gereken | Durum | Neden / gereken girdi |
