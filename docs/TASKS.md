@@ -57,3 +57,7 @@ Kanıtlar: `docs/QUALITY_REPORT.md` ("0.2.0 turu" bölümü), `docs/ai-tests/REP
 3. Gizlilik politikasının yayınlanacağı yer (ör. GitHub Pages) → URL.
 4. Fiziksel Android cihaz (USB hata ayıklama) → FPS/ısı/dokunma ölçümleri.
 5. Vercel projesinde KV/Upstash bağlantısı → kalıcı oran sınırı.
+
+## Açık teknik işler
+- [ ] `CriticalFlowsTest` (Robolectric) kararsız: 9fd5f0d'de de 4 koşunun 3'ünde farklı testler zaman aşımına uğruyor; kök nedeni bul.
+- [ ] Yeni 3D gezegenler ve silme animasyonu: fiziksel cihazda ekran görüntüsü + profil başına 10 dk termal ölçüm.

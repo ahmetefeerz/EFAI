@@ -266,6 +266,13 @@ bu cihazda High seçiyor. Ultra elle seçilebilir kalıyor.
 - Soru → yaklaşma → solucan deliği (yanıt metni geçiş sırasında okunuyor) → yeni yörünge.
 - Silme: kart kara deliğe çekiliyor, "Sohbet kara deliğe çekildi · Geri al" çıkıyor; geri alınmazsa
   6 sn sonra kalıcı siliniyor (iki deneme), Geri al'a basınca sohbet pencere dolduktan sonra da duruyor.
+- **Testler:** domain + data + protocol + backend birim testleri geçiyor (yeni: `PortalLayoutTest` 3,
+  `UndoWindowTest` 4). Robolectric kritik akış testleri (`CriticalFlowsTest`, 8 test) **kararsız**:
+  bu değişiklikle 5 koşunun 1'i tamamen geçti, diğerlerinde her seferinde farklı 1–3 test zaman aşımına
+  uğradı. Aynı testler değişiklik öncesi commit'te (9fd5f0d, ayrı worktree) 4 koşunun 3'ünde aynı
+  biçimde düştü: kararsızlık bu değişiklikten önce de var. Bu turda bulunan gerçek iki sorun düzeltildi
+  (renderer yokken sonsuz kare döngüsü → Compose hiç boşta kalmıyordu; gezegen adları semantik ağaçta
+  bulunamıyordu). Kararsızlığın kök nedeni açık iş olarak `docs/TASKS.md`'de.
 - Gezegen gölgelendirmesi gerçek cihazda **ekran görüntüsüyle henüz incelenmedi** (telefon o sırada
   kullanılıyordu; uygulama ön plana getirilmedi).
 
