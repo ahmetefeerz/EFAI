@@ -83,7 +83,7 @@ T = {
  "Antenne", "Lampe d'épaule", "Écusson de mission", "Ceinture à outils", "Lumières de poitrine",
  "Studio", "Lueur du disque", "Espace froid", "Lever de soleil",
  "Animation", "Réinitialiser la caméra", "Aléatoire", "Nouveau", "Enregistrer", "Enregistré",
- "Partager le GLB", "Enregistrer dans un fichier", "%1$s enregistré (%2$s)", "Nom", "Explorateur %1$d",
+ "Partager le GLB", "Dans un fichier", "%1$s enregistré (%2$s)", "Nom", "Explorateur %1$d",
  "Mes personnages", "Supprimer", "Supprimer « %1$s » ? C'est définitif.", "Cet appareil ne prend pas en charge OpenGL ES 3.0, requis par le studio 3D.", "Couleur %1$d", "Échec de l'export.", "Pivoter de 45°",
 ],
 "es": [
@@ -99,7 +99,7 @@ T = {
  "Antena", "Lámpara de hombro", "Parche de misión", "Cinturón de herramientas", "Luces de pecho",
  "Estudio", "Brillo del disco", "Espacio frío", "Amanecer",
  "Movimiento", "Restablecer cámara", "Aleatorio", "Nuevo", "Guardar", "Guardado",
- "Compartir GLB", "Guardar en archivo", "%1$s guardado (%2$s)", "Nombre", "Explorador %1$d",
+ "Compartir GLB", "Guardar archivo", "%1$s guardado (%2$s)", "Nombre", "Explorador %1$d",
  "Mis personajes", "Eliminar", "¿Eliminar «%1$s»? No se puede deshacer.", "Este dispositivo no admite OpenGL ES 3.0, necesario para el estudio 3D.", "Color %1$d", "No se pudo exportar.", "Girar 45°",
 ],
 "ar": [

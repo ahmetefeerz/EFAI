@@ -130,7 +130,9 @@ class CriticalFlowsTest {
         skipOnboarding()
         rule.onNodeWithContentDescription("Menü (tüm alanlar)").performClick()
         rule.onAllNodesWithText("Oyna").onFirst().performClick()
-        rule.waitUntilAtLeastOneExists(hasText("Yıldız Söndür"), 10_000)
+        // The hub now lists daily missions and arcade games first; the classic puzzle is further down.
+        rule.waitUntilAtLeastOneExists(hasText("Ufuk Koşusu"), 10_000)
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Yıldız Söndür"))
         rule.onNodeWithText("Yıldız Söndür").performClick()
         rule.waitUntilAtLeastOneExists(hasText("Yeni bulmaca"), 5_000)
         rule.onNodeWithText("İpucu").performClick()

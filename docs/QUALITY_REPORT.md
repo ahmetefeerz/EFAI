@@ -197,6 +197,45 @@ FPS/kare süresi bu turda ölçülmedi.
 | Mikrofon | ✓ izin penceresi, "Dinliyorum…", sistem tanıyıcısı başladı (logcat `onStartListening`, en-US); sessizlikte kapandı. **Gerçek konuşmayla tanıma test edilmedi** (emülatörde mikrofon yok) |
 | Birim testleri | 121 test, 0 hata (yeni `SpeechTest`: Markdown→konuşma metni, tablo cümleleri, parçalama, dil tahmini, ayar) |
 
+## 0.2.0 turu: oyunlar, 3D stüdyo, Play görselleri — 2026-12-06
+
+Ortam: emülatör `efai36` (Android 16, 1080×2400, `-gpu host`), debug APK, proxy `efai-proxy.vercel.app`.
+Fiziksel cihaz bu turda bağlı değildi; aşağıdaki performans değerleri **emülatör + debug** değerleridir,
+cihaz sonucu değildir.
+
+**Testler** — `./gradlew --continue test :app:lintRelease`: 147 test, 0 hata (domain 78: ArcadeTest 14 ·
+CharacterTest 5 · GamesTest 7 · sahne/metin/ses 52; backend 34; data 16; protocol 11; Robolectric kritik akış 8).
+Yeni hub düzeni `gamesCanBeDisabledInSettingsAndPuzzleIsPlayable` testini kırdı (bulmaca kartı ekran
+dışında kaldı); test kaydırarak bulacak şekilde güncellendi. Lint: 0 hata, 2 bilinen uyarı.
+`assembleRelease`/`bundleRelease` imza parolası olmadan `validateSigningRelease`'de durur (beklenen;
+`scripts/sign-release.ps1` parolayı kullanıcıdan alır).
+
+**Elle doğrulananlar (emülatör):**
+- Oyun merkezi: günlük görevler, 3 arcade + 3 klasik oyun; Foton Kanadı bitiş ekranı, Kuasar Yolu
+  1. bölüm hareket/parça toplama, Ufuk Koşusu oynanış ve "Yeni kişisel rekor"; ilerleme DataStore'da kalıcı.
+- 3D Stüdyo: mesh çizimi (astronot 10.984–12.160, robot 9.544 üçgen), sürükleyerek döndürme, robot
+  türü, kaydet + küçük resim, uygulama yeniden açılınca kayıt duruyor, uzun basış → onay → silme
+  (küçük resim dosyası da siliniyor), "Dosyaya kaydet" ile `Explorer 1.glb` (214.968 bayt).
+- GLB yapısal kontrol (Python): glTF 2.0 başlık/JSON/BIN, 17 düğüm, 16 mesh, 8 malzeme, tüm accessor'lar
+  sınır içinde, indeksler köşe sayısının altında, POSITION min/max var; üçgen sayısı ekrandakiyle aynı (9.544).
+  Khronos glTF Validator çalıştırılamadı (paket kurulumu bu oturumda izinli değildi) — yapılmadı olarak işaretli.
+- 6 dilde (tr/en/de/fr/es/ar) 6 ekran: hepsi yerelleştirilmiş, sohbet yanıtları canlı ve doğru dilde.
+  Arapça RTL yerleşim doğru; bulunan hata: "354 / 1000" sayaçları ters → LTR yalıtımı ile düzeltildi,
+  yeniden çekimle doğrulandı. Fransızca/İspanyolca stüdyo düğmesi kırpılması kısaltılarak düzeltildi.
+
+**Performans (emülatör, debug, ölçüm sırasında Gradle de çalışıyordu):**
+
+| Ölçüm | Değer |
+|---|---|
+| Soğuk açılış `am start -W` TotalTime (3 deneme) | 2088 / 1616 / 1458 ms |
+| Bellek, ana ekran (TOTAL PSS) | 134,6 MB |
+| Bellek, 3D stüdyo açıkken | 151,7 MB |
+| Oyna hub'ı kaydırma, `gfxinfo` (616 kare) | %4,2 janky · p50 24 ms · p95 34 ms · p99 48 ms |
+| GLB boyutu (astronot/robot) | ≈210 KB |
+
+Stüdyo GL yüzeyinin FPS'i emülatörde `SurfaceFlinger --latency` ile okunamadı (kare zaman damgası dönmedi);
+ölçülmedi olarak bırakıldı. Fiziksel cihazda profil başına FPS/ısı ölçümü hâlâ açık (bkz. `docs/TASKS.md`).
+
 ## Yapılamayanlar (gerçek engeller)
 
 | Gereken | Durum | Neden / gereken girdi |

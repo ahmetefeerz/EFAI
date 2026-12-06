@@ -2,7 +2,30 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/), sürümleme: SemVer.
 
-## [Yayınlanmadı]
+## [0.2.0] — Yayınlanmadı
+
+### Eklendi
+- **Logo ve marka:** eğik kara delik işareti; uyarlanabilir simge (arka plan + tek renk katmanı),
+  açık/koyu zeminde okunur; ana ekran, ayarlar, avatar tanıtımı ve kozmik fotoğraf filigranında.
+- **Oyun merkezi:** üç yeni özgün oyun — Foton Kanadı (uçuş, çekim kuyuları), Kuasar Yolu
+  (6 bölümlük platform: çift zıplama, hareketli platform, lazer, dron, düşük yerçekimi), Ufuk Koşusu
+  (3 şerit, 5 bölge, kalkan/mıknatıs). Ortak skor/rekor/istatistik, isteğe bağlı günlük görevler,
+  başarımlar, kozmetik kilitler, ses/titreşim, duraklat/yeniden başlat. Fizik 120 Hz sabit adımlı
+  (kare hızından bağımsız); uygulama arka plana geçince oyun duraklar.
+- **3D Karakter Stüdyosu:** cihazda prosedürel üretilen gerçek 3D astronot/robot (kask, vizör, gövde,
+  kollar, eldiven, bacak, bot, sırt çantası, aksesuarlar). 360° döndürme, iki parmakla yakınlaştırma,
+  çift dokunuşla sıfırlama, 45° döndürme düğmesi; PBR malzeme, 4 ışık ön ayarı, zemin gölgesi.
+  Birden fazla karakter kaydı (küçük resimli), silme onayı, rastgele üretim, glTF 2.0 (GLB)
+  paylaşma/dosyaya kaydetme.
+- **Google Play görselleri** 6 dil için (`docs/play/`): 512 simge, 1024×500 tanıtım görseli,
+  gerçek ekranlardan 6 telefon görseli; yuva eşlemesi ve mağaza metinleri.
+- Çok dilli AI kontrolü: `scripts/ai_language_check.py`, rapor `docs/ai-tests/REPORT.md` (71/72).
+
+### Düzeltildi
+- Arapçada "354 / 1000" gibi sayaçlar ters okunuyordu (bidi); LTR yalıtımı eklendi.
+- Stüdyo "Dosyaya kaydet" düğmesi Fransızca/İspanyolcada kırpılıyordu.
+
+## [0.1.0] — 2026-12-06 · GitHub sürümüne giren son eklemeler
 
 ### Eklendi
 - Ses seçici: 14 doğal ses (4 HD, 8 çok dilli, 2 standart) Kadın / Erkek sekmelerinde; dokununca
@@ -57,7 +80,7 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/), sürümleme: SemVer.
   modu normal ve görüşme yokken çalar.
 - Android 12+ sistem açılış ekranı siyah ve simgesiz: ikinci bir splash görünmez.
 
-## [0.1.0] — 2026-12-06
+## [0.1.0] — 2026-12-06 · ilk derleme
 
 İlk sürüm. Android emülatöründe doğrulandı; fiziksel cihazda henüz doğrulanmadı (bkz. docs/QUALITY_REPORT.md).
 

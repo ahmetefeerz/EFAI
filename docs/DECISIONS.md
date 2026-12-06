@@ -252,3 +252,37 @@ karakter bütçesinden düşer.
 **Alternatifler:** ElevenLabs (en doğal, ama ücretsiz kota çok küçük ve ticari kullanım kısıtlı);
 Google Cloud TTS (benzer kalite, kart zorunlu); cihaz içi nöral TTS modeli (APK boyutu/ısı) — reddedildi.
 Sağlayıcı `SpeechSynth` arayüzünün arkasında; değiştirmek uygulamayı etkilemez.
+
+## D23 — Oyunlar: Compose Canvas + sabit adımlı fizik, motor yok
+
+**Karar:** Foton Kanadı, Kuasar Yolu ve Ufuk Koşusu saf Kotlin domain mantığı (`core/domain/.../games/arcade`)
+ve Compose `Canvas` ile çizilir. Fizik 120 Hz sabit adımla ilerler (`FixedStep`, en fazla 0,1 sn
+yakalama); kare hızı değişse de sonuç aynıdır, bu birim testle doğrulanır. İlham alınan türler
+(platform, uçuş, sonsuz koşu) özgün mekaniklerle yorumlandı: çekim kuyuları, ufka doğru bölgeler,
+çöken bloklar; karakter, görsel ve ses kopyası yok.
+**Neden:** Oyunlar kısa oturumludur; ayrı bir motor (Unity/Godot) APK'yı onlarca MB büyütür ve
+yaşam döngüsü köprüsü ister. Mantığın domain'de olması bölüm erişilebilirliği (BFS) ve
+deterministik görev testlerini mümkün kıldı.
+**Alternatifler:** GLES sahnesini oyunlar için yeniden kullanmak (gereksiz karmaşıklık), oyun motoru — reddedildi.
+
+## D24 — 3D Karakter Stüdyosu: prosedürel mesh + GLES3, AI yok
+
+**Karar:** Karakter bir `CharacterSpec`'ten cihazda üretilir: süper-elipsoid, küre dilimi ve torus
+parçalarından oluşan, düğüm hiyerarşili gerçek bir mesh (≈9–12 bin üçgen). Önizleme ayrı bir
+GLES3 `GLSurfaceView` (GGX PBR, 3 ışık, ACES, stencil'li zemin gölgesi); boşta 30 fps, dokunurken
+tam hız, azaltılmış harekette yalnızca değişince çizim. Dışa aktarım glTF 2.0 ikili (GLB), malzemeler
+doku yerine faktör (≈200 KB).
+**Neden:** "Gerçek 3D model" iddiası ancak gerçek geometriyle dürüst olur; yapay zekâ görsel üretimi
+3D model değildir ve uygulamada öyle sunulmaz (ekranda üçgen sayısıyla açıklama var). Ücretsiz Groq
+katmanında 3D üretim modeli de yoktur. Prosedürel yaklaşım çevrimdışı çalışır, boyutu küçüktür.
+**Alternatifler:** Filament ile glTF yükleme (hazır model dosyaları gerekir, lisans/varlık yükü),
+AI ile 2D görsel (3D değil) — reddedildi. Sonra: doku/normal haritası, rig'li animasyon dışa aktarımı.
+
+## D25 — Play görselleri: gerçek ekran + çerçeve, Pillow ile
+
+**Karar:** Mağaza görselleri her dilde emülatördeki gerçek uygulamadan alınan ekranlara başlık ve
+arka plan eklenerek üretilir (`scripts/play/make_store_assets.py`). Ekran içeriği değiştirilmez;
+başlıklar yalnızca uygulamada bulunan özellikleri anlatır. Arapça, Pillow'da libraqm olmadığı için
+betik içinde sunum biçimleriyle şekillendirilir.
+**Neden:** Play kuralları ve dürüstlük: tasarım mockup'ı uygulama ekranı gibi gösterilmez. Ham ekranlar
+20:9 olduğundan (Play sınırı 2:1) 1080×1920 tuvale yerleştirilir.

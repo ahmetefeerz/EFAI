@@ -59,6 +59,9 @@ ayrıntılar [docs/QUALITY_REPORT.md](docs/QUALITY_REPORT.md).
   kullanılamazsa telefonun sesi devreye girer.
 - **Avatar:** 4 özgün aile (Puf, Prizma, Çark, Filiz); renk, materyal, ifade, aksesuar ve hareket
   tarzı; gizlenebilir. Kara delik paleti, ortam teması, parçacık yoğunluğu ve tepkiler ayarlanır.
+- **3D Karakter Stüdyosu:** cihazda prosedürel üretilen gerçek 3D astronot/robot (kask, vizör,
+  eldiven, bot, sırt çantası, aksesuarlar); 360° döndürme, yakınlaştırma, PBR ışık ön ayarları,
+  birden fazla karakter, glTF 2.0 (GLB) dışa aktarım. Görsel üretim değil, gerçek mesh.
 - **Navigasyon:** Kara deliğin etrafında sürüklenebilen 5 kapı (Konuş, Keşfet, Üret, Oyna,
   Benim Evrenim) ve aynı işlevlere erişen erişilebilir 2D menü.
 - **Sohbet:** Akış (streaming) yanıt, durdurma, tekrar deneme, kopyalama, paylaşma, yıldızlama,
@@ -69,8 +72,10 @@ ayrıntılar [docs/QUALITY_REPORT.md](docs/QUALITY_REPORT.md).
   LLM'den kod veya shader çalıştırılmaz.
 - **Benim Evrenim:** Konuşmalar galaksi haritası veya liste olarak; arama, filtre; nesneler,
   kaydedilen yanıtlar ve kullanıcının görüp silebildiği "dünya hafızası" notları.
-- **Oyunlar (çevrimdışı):** Foton Yakala (refleks), Yıldız Söndür (desen bulmacası, 3 boyut),
-  Bilgi Görevi (sohbetten veya hazır içerikten güvenli quiz). Reklam, enerji, seri baskısı yok.
+- **Oyunlar (çevrimdışı):** Foton Kanadı (uçuş), Kuasar Yolu (6 bölümlük platform), Ufuk Koşusu
+  (3 şeritli koşu), Foton Yakala (refleks), Yıldız Söndür (desen bulmacası, 3 boyut), Bilgi Görevi
+  (sohbetten veya hazır içerikten güvenli quiz). Ortak rekorlar, isteğe bağlı günlük görevler,
+  başarımlar ve kozmetik kilitler. Reklam, enerji, seri baskısı yok.
 - **Ek fikirler:** Düşünce fiziği (yanıt biçimine göre kısa kristal/nebula/takımyıldız ışığı), konuşma tohumları, sessiz eşlik (odak zamanlayıcı), dünya hafızası, basılı tut
   ile anlık dönüşüm, kozmik fotoğraf (sohbet içeriği olmadan sahne paylaşımı).
 - **Gizlilik:** Sohbet içeriği cihazda AES-256-GCM (Android Keystore) ile alan düzeyinde şifreli;
