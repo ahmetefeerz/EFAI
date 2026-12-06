@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -178,6 +179,7 @@ class StudioViewModel(private val services: EfAiServices) : ViewModel() {
 fun CharacterStudioScreen(services: EfAiServices, scene: BlackHoleSceneController, back: () -> Unit, shareFile: (File, String) -> Unit) {
     val vm: StudioViewModel = viewModel { StudioViewModel(services) }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val saved by vm.saved.collectAsStateWithLifecycle()
     val reduced = LocalEfAiExtras.current.reducedMotion
     var animate by rememberSaveable { mutableStateOf(!reduced) }
@@ -187,7 +189,7 @@ fun CharacterStudioScreen(services: EfAiServices, scene: BlackHoleSceneControlle
     var confirmDelete by remember { mutableStateOf<CharacterSpec?>(null) }
     var thumbsVersion by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
-    val nameFor: (Int) -> String = { n -> context.getString(R.string.studio_default_name, n) }
+    val nameFor: (Int) -> String = { n -> resources.getString(R.string.studio_default_name, n) }
     val savedText = stringResource(R.string.studio_saved)
     val activeText = stringResource(R.string.studio_active)
     val failText = stringResource(R.string.studio_export_failed)
@@ -202,7 +204,7 @@ fun CharacterStudioScreen(services: EfAiServices, scene: BlackHoleSceneControlle
                 val ok = file != null && withContext(Dispatchers.IO) {
                     runCatching { context.contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } } != null }.getOrDefault(false)
                 }
-                toast = if (ok) context.getString(R.string.studio_exported, file!!.name, android.text.format.Formatter.formatShortFileSize(context, size)) else failText
+                toast = if (ok) resources.getString(R.string.studio_exported, file!!.name, android.text.format.Formatter.formatShortFileSize(context, size)) else failText
             }
         }
     }
