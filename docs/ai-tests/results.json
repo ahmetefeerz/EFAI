@@ -1,0 +1,726 @@
+{
+ "base": "https://efai-proxy.vercel.app",
+ "date": "2026-12-06 20:38",
+ "results": [
+  {
+   "lang": "tr",
+   "scenario": "general_qa",
+   "expected": "tr",
+   "ok": true,
+   "note": "lang=tr",
+   "seconds": 1.5,
+   "deltas": 0,
+   "answer": "Kara delik, uzayın belirli bir bölgesinde kütleçekim kuvvetinin o kadar güçlü olmasıdır ki, ışık bile kaçamaz. Büyük bir yıldızın çekirdek çöktüğünde ya da iki yoğun gök cismi birleştiğinde oluşur. O bölgeye **olay ufku** denir; ufkun ötesinden hiçbir bilgi dışarı çıkamaz.  \n\nÖzetle:\n\n- **Çekim gücü aşırı güçlü**: Kütle yoğunluğu çok yüksek.\n- **Olay ufku**: Işık bile kaçamaz.\n- **Küre şeklinde**: Genellikle yuvarlak (sferik) bir alan.\n- **Kütleçekim alanı**: Uzaydaki nesneleri çeker, ancak ışık da dahil olmak üzere hiçbir şey kaçamaz.\n\nKara delikler, evrenin dinamikleri ve kütleçekim kuralları hakkında bize önemli ipuçları verir."
+  },
+  {
+   "lang": "tr",
+   "scenario": "doc_summary",
+   "expected": "tr",
+   "ok": true,
+   "note": "lang=tr",
+   "seconds": 0.9,
+   "deltas": 0,
+   "answer": "- Su, güneş ısısı sayesinde okyanus, göl ve nehirlerde buharlaşır; buharlaşma sıcaklık ve rüzgârla artar.  \n- Yükselen buhar soğuyarak yoğunlaşır, bulutlar oluşturur ve damlacıklar büyüyerek yağış (yağmur, kar, dolu) şeklinde yere düşer.  \n- Yağışın bir kısmı toprağa sızarak yeraltı sularını besler, diğeri akarsularla yeniden denizlere ulaşır; bitkiler de terleme yoluyla su buharı atmosfere verir."
+  },
+  {
+   "lang": "tr",
+   "scenario": "doc_qa",
+   "expected": "tr",
+   "ok": true,
+   "note": "lang=tr",
+   "seconds": 1.0,
+   "deltas": 0,
+   "answer": "Buharlaşmayı hızlandıran faktörler:\n\n- **Sıcaklık**: Güneş ısısı suyu ısıtarak buharlaşma hızını artırır.\n- **Rüzgâr**: Suyun yüzeyinde rüzgâr hareketi, buharlaşan suyun uzaklaşmasını sağlar, bu da yeni buharlaşma için alan açar.\n- **Yüzey alanı**: Okyanus, göl ve nehir gibi geniş su kütleleri, buharlaşma için daha fazla alan sunar."
+  },
+  {
+   "lang": "tr",
+   "scenario": "academic",
+   "expected": "tr",
+   "ok": true,
+   "note": "lang=tr",
+   "seconds": 1.7,
+   "deltas": 0,
+   "answer": "## Fotosentez: Lise Düzeyinde Bilimsel Açıklama\n\n| Aşama | Temel Süreç | Ana Kimyasal Denkleme |\n|-------|-------------|-----------------------|\n| **Işık Reaksiyonu** | 1. **Kloroplast**’lar içinde **klorofil** ışığı absorbe eder.  <br>2. Enerji, **ATP** ve **NADPH** üretmek için **elektron taşıma zinciri**’ne aktarılır.  <br>3. **H₂O** molekülleri **fotosistem II** tarafından parçalanır, **O₂** serbest kalır. | 2 H₂O + 2 NADP⁺ + 3 ATP + 6 CO₂ → C₆H₁₂O₆ + 6 O₂ + 2 NADPH + 2 H⁺ |\n| **Karbon Sabitleme (Calvin‑Benson Döngüsü)** | 1. **RuBP** (5‑karbon) **CO₂** ile reaksiyona girer. <br>2. **G3P** (3‑karbon) oluşur; bazı moleküller şeker üretiminde kullanılır. <br>3. **ATP** ve **NADPH** ile yeniden **RuBP** sentezlenir, döngü devam eder. | 6 CO₂ + 12 ATP + 12 NADPH → C₆H₁₂O₆ + 12 ADP + 12 Pᵢ + 12 NADP⁺ |\n\n### Temel Bileşenler\n\n| Bileşen | İşlevi |\n|---------|--------|\n| **Klorofil a & b** | Işık enerjisini emer, yeşil rengi verir. |\n| **Lysine‑sorgulanan proteinler** | Elektron taşıma zincirini oluşturur. |\n| **ATP & NADPH** | Kimyasal enerji taşıyıcıları; karbon sabitleme için gereklidir. |\n| **RuBisCO** | CO₂’yi sabitleyen en kritik enzimi temsil eder. |\n\n### Önemli Noktalar\n\n- **Işık Reaksiyonu**: Işık enerjisi kimyasal enerjiye (ATP, NADPH) dönüştürülür. Oksijen serbest kalması bu aşamada gerçekleşir.\n- **Kalvin‑Benson Döngüsü**: Karbondioksit, su ve ışık enerjisi kullanılarak şeker (glukoz) sentezlenir. Döngü, ATP ve NADPH tüketir ve tekrar üretir.\n- **Enerji Transferi**: Elektron taşıma zinciri, foton enerjisini proton pompalarına aktarır, bu proton gradienti ATP sentezini sağlar.\n- **Fotosentetik Organizmalar**: Bitkiler, algler ve bazı bakteriler bu süreci gerçekleştirir. Çeşitli adaptasyonlar (örneğin C₃, C₄, CAM) farklı çevresel koşullara yanıt verir.\n\n### Çevresel Etkiler\n\n- **Işık Şiddeti**: Işık enerjisi arttıkça, ışık reaksiyonu hızı yükselir; ancak ışık yetersizse döngü yavaşlar.\n- **CO₂ Konsantrasyonu**: Yüksek CO₂, Calvin döngüsünü hızlandırır.\n- **Su Kıtlığı**: Su eksikliği, ışık reaksiyonunu ve dolayısıyla fotosentezi ciddi şekilde azaltır.\n\n---\n\n**Not:** Bu açıklama eğitim amaçlıdır. Detaylı kimyasal mekanizmalar için biyokimya derslerine başvurabilirsiniz."
+  },
+  {
+   "lang": "tr",
+   "scenario": "simplify",
+   "expected": "tr",
+   "ok": true,
+   "note": "lang=tr",
+   "seconds": 0.8,
+   "deltas": 0,
+   "answer": "Enflasyon, tüm fiyatların sürekli yükselmesiyle paranın değerinin düşmesi demektir. Yani, aynı parayla daha az şey satın alabilirsiniz."
+  },
+  {
+   "lang": "tr",
+   "scenario": "quiz",
+   "expected": "tr",
+   "ok": true,
+   "note": "lang=tr",
+   "seconds": 2.2,
+   "deltas": 0,
+   "answer": "{\"title\":\"Güneş Sistemi\",\"questions\":[{\"prompt\":\"Güneş'in etrafında kaç gezegen döner?\",\"options\":[\"8\",\"9\"],\"answerIndex\":0,\"explanation\":\"Merkür, Venüs, Dünya, Mars, Jüpiter, Satürn, Uranüs, Neptün.\"},{\"prompt\":\"En büyük gezegen hangisidir?\",\"options\":[\"Jüpiter\",\"Satürn\",\"Neptün\"],\"answerIndex\":0,\"explanation\":\"Jüpiter, kütle ve hacim olarak en büyüktür.\"},{\"prompt\":\"Hangi gezegenin halkaları en belirgindir?\",\"options\":[\"Satürn\",\"Jüpiter\",\"Uranüs\"],\"answerIndex\":0,\"explanation\":\"Satürn'ün halkaları çok geniş ve parlaktır.\"},{\"prompt\":\"Mars'ın diğer adı nedir?\",\"options\":[\"Kızıl Gezegen\",\"Mavi Gezegen\"],\"answerIndex\":0,\"explanation\":\"Mars, yüzeyindeki demir oksit nedeniyle kırmızı görünür.\"}]}"
+  },
+  {
+   "lang": "tr",
+   "scenario": "flashcards",
+   "expected": "tr",
+   "ok": true,
+   "note": "lang=tr",
+   "seconds": 2.0,
+   "deltas": 0,
+   "answer": "{\"title\":\"Güneş Sistemi\",\"cards\":[{\"front\":\"Güneş sisteminin merkezi nedir?\",\"back\":\"Güneş\"},{\"front\":\"En büyük gezegen hangisidir?\",\"back\":\"Jüpiter\"},{\"front\":\"Dünya hangi yörüngede döner?\",\"back\":\"Güneş etrafında\"},{\"front\":\"Ay hangi gezegene aittir?\",\"back\":\"Dünya\"},{\"front\":\"Satürn'ün en belirgin özelliği nedir?\",\"back\":\"Halkalar\"},{\"front\":\"Uranüs'ün eksen eğikliği nasıldır?\",\"back\":\"Yaklaşık 98°\"}]}"
+  },
+  {
+   "lang": "tr",
+   "scenario": "long_analysis",
+   "expected": "tr",
+   "ok": true,
+   "note": "lang=tr",
+   "seconds": 1.4,
+   "deltas": 0,
+   "answer": "**Ana Fikir**  \nSu döngüsü, suyun yeryüzü ile atmosfer arasında sürekli bir dolaşım süreci olarak tanımlanır. İklim değişikliği bu döngüyü hızlandırarak bazı bölgelerde aşırı yağış ve sel, diğer bölgelerde ise uzun kuraklık dönemleri oluşturur. Bu durum tarım, içme suyu ve enerji üretimi gibi alanlarda ciddi planlamayı zorunlu kılar.\n\n**Sebep‑Sonuç İlişkileri**\n\n| Sebep | Sonuç |\n|-------|-------|\n| Güneş ısısı okyanus, göl ve nehirleri buharlaştırır | Su buharı yükselir, soğur ve yoğunlaşarak bulut oluşturur |\n| Sıcaklık ve rüzgâr artışı | Buharlaşma hızı artar, atmosferde daha fazla nem olur |\n| Bulutlardaki damlacıkların büyümesi | Yağmur, kar veya dolu şeklinde yağış oluşur |\n| Artan sıcaklık (klim değişikliği) | Sıcak hava daha fazla nem tutar → bazı bölgelerde şiddetli yağışlar, diğer bölgelerde kuraklık |\n| Dağlardaki kar örtüsünün erken erimesi | Yaz aylarında nehir akışları azalır → su kaynakları azalır |\n| Yağışın bir kısmının toprak sızıntısı | Yeraltı sularının beslenmesi |\n| Bitkilerin terlemesi | Atmosfere su buharı eklenmesi |\n\n**Öneriler**\n\n- **Verimli Su Kullanımı**: Tarımda su tasarrufu sağlayan sulama teknikleri (damla sulama, yağış izleme sistemleri) uygulanmalı.\n- **Yeraltı Sularının Korunması**: Sızıntı önleyici önlemler, suyun doğal akışının korunması için su yönetim planları oluşturulmalı.\n- **Yağmur Suyu Toplama**: Yağmur suyunun depolanması ve geri kullanımı için sistemler kurulmalı.\n- **Planlı Enerji Üretimi**: Hidroelektrik ve diğer suya dayalı enerji üretiminde, su seviyelerinin değişkenliğine göre esnek planlar geliştirilmelidir.\n- **Kriz Yönetimi**: Kuraklık ve sel risklerini azaltmak için erken uyarı sistemleri ve acil durum planları hazırlanmalı.\n\nBu öneriler, iklim değişikliğiyle birlikte su döngüsündeki dengesizlikleri hafifletmeye ve su kaynaklarını sürdürülebilir kılmaya yöneliktir."
+  },
+  {
+   "lang": "tr",
+   "scenario": "cross_language_doc",
+   "expected": "tr",
+   "ok": true,
+   "note": "lang=tr",
+   "seconds": 1.2,
+   "deltas": 0,
+   "answer": "Belge, **su döngüsünü** anlatıyor.  \n- Güneş ısısıyla okyanuslar, göller ve nehirlerden su buharlaşır.  \n- Buhar yükseldiğinde soğur, yoğunlaşır ve bulut oluşturur.  \n- Buluttaki damlacıklar büyüdükçe yağış (yağmur, kar, dolu) olarak düşer.  \n- Yağışın bir kısmı yer altına süzülerek yeraltı suyunu yeniler; kalan su nehirler aracılığıyla tekrar okyanuslara döner.  \n- Bitkiler de transpirasyon yoluyla havaya su buharı salar."
+  },
+  {
+   "lang": "tr",
+   "scenario": "language_switch",
+   "expected": "en",
+   "ok": true,
+   "note": "lang=en",
+   "seconds": 0.8,
+   "deltas": 0,
+   "answer": "The sky appears blue because sunlight is scattered in the atmosphere, and shorter blue wavelengths are scattered more efficiently than longer wavelengths."
+  },
+  {
+   "lang": "tr",
+   "scenario": "explicit_language",
+   "expected": "en",
+   "ok": true,
+   "note": "lang=en",
+   "seconds": 1.1,
+   "deltas": 0,
+   "answer": "A black hole is a region in space where gravity is so strong that nothing—light included—can escape from it. This happens when a massive star collapses under its own gravity after exhausting its nuclear fuel, compressing its mass into a very small volume. The point of infinite density at the center is called the **singularity**, and the surrounding boundary beyond which escape is impossible is called the **event horizon**.\n\nKey points:\n\n- **Formation**: Massive stars (> about 20 solar masses) end their lives in supernova explosions, leaving behind a core that collapses into a black hole.\n- **Event horizon**: The distance from the center where the escape velocity equals the speed of light.\n- **Detection**: We observe black holes indirectly, e.g., by their gravitational influence on nearby stars, the accretion of matter that emits X‑rays, or the recent imaging of a black hole’s shadow by the Event Horizon Telescope.\n- **Types**: Stellar‑mass black holes (few to tens of solar masses), intermediate‑mass black holes, and supermassive black holes (millions to billions of solar masses) found at galaxy centers.\n\nIn short, a black hole is a spacetime region with gravity so intense that nothing can escape once it crosses the event horizon."
+  },
+  {
+   "lang": "tr",
+   "scenario": "streaming",
+   "expected": "tr",
+   "ok": true,
+   "note": "lang=tr",
+   "seconds": 0.9,
+   "deltas": 141,
+   "answer": "Kara delik, uzayın bir bölgesinde kütleçekim kuvvetinin o kadar güçlü olduğu bir nesnedir ki, ışık bile buradan kaçamaz. Büyük bir yıldızın ömrünü tamamlayıp süpernova patlamasıyla çöktüğünde oluşur. Kutuplaşmış bir çekirdek, olay ufku adı verilen sınırla çevrelenir; bu sınırdan öteye çıkıldığında geri dönüş mümkün değildir. Kara delikler, kütle, yükseklik ve dönme gibi özelliklere göre sınıflandırılır, ancak temelinde her zaman “kaçan hiçbir şey yok” prensibi geçerlidir."
+  },
+  {
+   "lang": "en",
+   "scenario": "general_qa",
+   "expected": "en",
+   "ok": true,
+   "note": "lang=en",
+   "seconds": 1.0,
+   "deltas": 0,
+   "answer": "A black hole is a region of spacetime where gravity is so strong that nothing, not even light, can escape from it.  \n- **Formation**: It usually forms when a massive star collapses under its own gravity after exhausting its nuclear fuel.  \n- **Event horizon**: The boundary beyond which escape is impossible.  \n- **Singularity**: At the center, curvature of spacetime becomes infinite according to general relativity, though the true nature is still unknown.  \n\nIn short, a black hole is a point in space where gravity has become overwhelmingly powerful, trapping all matter and radiation that crosses its event horizon."
+  },
+  {
+   "lang": "en",
+   "scenario": "doc_summary",
+   "expected": "en",
+   "ok": true,
+   "note": "lang=en",
+   "seconds": 0.7,
+   "deltas": 0,
+   "answer": "- The Sun’s heat causes water to evaporate from oceans, lakes, and rivers, forming vapor that rises and cools to create clouds.  \n- When cloud droplets grow large enough, they precipitate as rain, snow, or hail; some infiltrates the ground, replenishing groundwater, while the rest returns to the sea via rivers.  \n- Plants contribute to the cycle by releasing water vapor into the atmosphere through transpiration."
+  },
+  {
+   "lang": "en",
+   "scenario": "doc_qa",
+   "expected": "en",
+   "ok": true,
+   "note": "lang=en",
+   "seconds": 0.9,
+   "deltas": 0,
+   "answer": "Evaporation speeds up when the **temperature rises** and when **wind increases**."
+  },
+  {
+   "lang": "en",
+   "scenario": "academic",
+   "expected": "en",
+   "ok": true,
+   "note": "lang=en",
+   "seconds": 1.3,
+   "deltas": 0,
+   "answer": "**Photosynthesis** is the process by which green plants, algae, and some bacteria convert light energy into chemical energy, producing glucose and oxygen.  \nIt occurs mainly in chloroplasts, the organelles that contain the pigment chlorophyll a and b.\n\n---\n\n### 1. Light‑dependent reactions  \n- **Location:** Thylakoid membranes (grana).  \n- **Key steps:**  \n  1. **Photon absorption** by chlorophyll a/b excites electrons to a higher energy level.  \n  2. Excited electrons travel through the **electron transport chain (ETC)**, creating a proton gradient across the thylakoid membrane.  \n  3. ATP synthase uses this gradient to synthesize **ATP** (energy currency).  \n  4. Electrons reduce **NADP⁺** to **NADPH**.  \n  5. Water (H₂O) is split (**photolysis**) to replace lost electrons, releasing **O₂** as a by‑product.\n\nResult: **ATP + NADPH + H₂O → NADPH + O₂**\n\n---\n\n### 2. Light‑independent reactions (Calvin–Benson cycle)  \n- **Location:** Stroma (the fluid inside chloroplasts).  \n- **Key steps:**  \n  1. **Carbon fixation**: CO₂ is incorporated into ribulose‑1,5‑bisphosphate (RuBP) by the enzyme **RuBisCO**, forming 3‑phosphoglycerate (3‑PGA).  \n  2. **Reduction**: 3‑PGA is phosphorylated by ATP and reduced by NADPH to glyceraldehyde‑3‑phosphate (G3P).  \n  3. **Regeneration**: Some G3P molecules regenerate RuBP, allowing the cycle to continue.  \n  4. **Product formation**: One G3P per cycle is exported from the chloroplast and can be used to synthesize glucose, starch, or cellulose.\n\nResult: **6 CO₂ + 6 H₂O + 18 ATP + 12 NADPH → C₆H₁₂O₆ + 6 O₂**\n\n---\n\n### Summary\n\n| Stage | Energy source | Main products | Key molecules |\n|-------|---------------|---------------|---------------|\n| Light‑dependent | Light | ATP, NADPH, O₂ | Chlorophyll, ETC |\n| Calvin cycle | ATP, NADPH | Glucose (C₆H₁₂O₆) | CO₂, RuBP |\n\nPhotosynthesis is essential for life on Earth because it supplies organic matter and oxygen to ecosystems."
+  },
+  {
+   "lang": "en",
+   "scenario": "simplify",
+   "expected": "en",
+   "ok": true,
+   "note": "lang=en",
+   "seconds": 0.8,
+   "deltas": 0,
+   "answer": "Inflation means that over time, the same amount of money buys less stuff because prices keep going up."
+  },
+  {
+   "lang": "en",
+   "scenario": "quiz",
+   "expected": "en",
+   "ok": true,
+   "note": "lang=en",
+   "seconds": 1.8,
+   "deltas": 0,
+   "answer": "{\"title\":\"Solar System Quiz\",\"questions\":[{\"prompt\":\"Which planet is called the Red Planet?\",\"options\":[\"Mercury\",\"Mars\",\"Jupiter\"],\"answerIndex\":1,\"explanation\":\"Mars appears red due to iron oxide on its surface.\"},{\"prompt\":\"What is the largest planet in the solar system?\",\"options\":[\"Saturn\",\"Jupiter\",\"Earth\"],\"answerIndex\":1,\"explanation\":\"Jupiter has the greatest mass and size of all planets.\"},{\"prompt\":\"Which object does Earth orbit?\",\"options\":[\"Moon\",\"Sun\",\"Mars\"],\"answerIndex\":1,\"explanation\":\"Earth revolves around the Sun.\"},{\"prompt\":\"How many moons does Mars have?\",\"options\":[\"2\",\"4\",\"1\"],\"answerIndex\":0,\"explanation\":\"Mars has two moons: Phobos and Deimos.\"}]}"
+  },
+  {
+   "lang": "en",
+   "scenario": "flashcards",
+   "expected": "en",
+   "ok": false,
+   "note": "lang=None",
+   "seconds": 1.6,
+   "deltas": 0,
+   "answer": "{\"title\":\"Solar System\",\"cards\":[{\"front\":\"Sun\",\"back\":\"Star at center\"},{\"front\":\"Mercury\",\"back\":\"Closest planet\"},{\"front\":\"Venus\",\"back\":\"Hottest planet\"},{\"front\":\"Earth\",\"back\":\"Only known life\"},{\"front\":\"Mars\",\"back\":\"Red planet\"},{\"front\":\"Jupiter\",\"back\":\"Largest planet\"},{\"front\":\"Saturn\",\"back\":\"Rings\"},{\"front\":\"Uranus\",\"back\":\"Tilted axis\"},{\"front\":\"Neptune\",\"back\":\"Blue gas giant\"}]}"
+  },
+  {
+   "lang": "en",
+   "scenario": "long_analysis",
+   "expected": "en",
+   "ok": true,
+   "note": "lang=en",
+   "seconds": 1.2,
+   "deltas": 0,
+   "answer": "**Main idea**  \nThe text explains how the water cycle operates and how climate change is accelerating it, leading to more extreme rainfall and droughts.\n\n**Cause‑and‑effect links**  \n\n| Cause | Effect |\n|-------|--------|\n| Sun heats oceans, lakes, rivers → evaporation ↑ | More water vapour rises into the atmosphere |\n| Temperature and wind ↑ → evaporation speed ↑ | Faster moisture transport |\n| Rising vapour cools → condensation → cloud formation | Clouds grow until droplets coalesce |\n| Droplets grow large → precipitation (rain, snow, hail) | Water returns to Earth’s surface |\n| Precipitation infiltrates ground → groundwater recharge | Part of water stored underground |\n| Precipitation runs off → rivers → sea | Surface water cycle completed |\n| Climate change → warmer atmosphere | Holds more moisture → intensified rainfall in some areas |\n| Climate change → earlier mountain snow melt | Reduced summer river flow |\n| Climate change → longer droughts in some regions | Water scarcity for agriculture, drinking, and energy |\n\n**Recommendations**  \n- **Efficient water use** – adopt practices that reduce consumption in agriculture and industry.  \n- **Protect groundwater** – prevent contamination and over‑extraction to ensure long‑term availability.  \n- **Harvest rainwater** – store precipitation for use during dry periods.  \n\nThese measures help adapt to the faster, more variable water cycle caused by climate change."
+  },
+  {
+   "lang": "en",
+   "scenario": "cross_language_doc",
+   "expected": "en",
+   "ok": true,
+   "note": "lang=en",
+   "seconds": 0.9,
+   "deltas": 0,
+   "answer": "The document explains the water cycle (Wasserkreislauf). It describes how solar heat causes water from oceans, lakes, and rivers to evaporate; higher temperatures and wind speed increase evaporation. The rising water vapor cools, condenses into clouds, and when droplets become large enough, they fall as precipitation (rain, snow, hail). Some precipitation infiltrates the ground, recharging groundwater, while the rest runs off into rivers and back to the sea. It also notes that plants release water vapor through transpiration."
+  },
+  {
+   "lang": "en",
+   "scenario": "language_switch",
+   "expected": "tr",
+   "ok": true,
+   "note": "lang=tr",
+   "seconds": 0.8,
+   "deltas": 0,
+   "answer": "Gökyüzü, havadaki moleküllerin kısa dalgeli ışığı (mavi) daha fazla saçması nedeniyle mavi görünür."
+  },
+  {
+   "lang": "en",
+   "scenario": "explicit_language",
+   "expected": "de",
+   "ok": true,
+   "note": "lang=de",
+   "seconds": 0.9,
+   "deltas": 0,
+   "answer": "Ein schwarzes Loch ist ein extrem kompakter Raum, in dem die Gravitation so stark ist, dass nichts – weder Materie noch Licht – entkommen kann, sobald es die Ereignishorizont‑Grenze überschritten hat. Es entsteht meist, wenn ein massereicher Stern am Ende seines Lebenszyklus kollabiert. Die Masse wird dabei in einem Punkt mit unendlicher Dichte, der sogenannten Singularität, konzentriert. Durch die starke Gravitation krümmt das schwarze Loch die Raumzeit um sich herum, was zu den bekannten Effekten wie der Ablenkung von Licht und der Zeitdilatation führt."
+  },
+  {
+   "lang": "en",
+   "scenario": "streaming",
+   "expected": "en",
+   "ok": true,
+   "note": "lang=en",
+   "seconds": 0.9,
+   "deltas": 172,
+   "answer": "A black hole is a region of spacetime where gravity is so strong that nothing, not even light, can escape once it crosses the **event horizon**.  \nKey points:\n\n- **Formation**: Typically created when a massive star exhausts its nuclear fuel and collapses under its own gravity.  \n- **Singularity**: At the center, matter is thought to be compressed to an infinitely dense point where known physics breaks down.  \n- **Event horizon**: The boundary beyond which escape velocity exceeds the speed of light.  \n- **Effects**: Pulls in nearby matter, often forming an accretion disk that emits intense radiation; can warp space and time around it.  \n\nBlack holes are predicted by Einstein’s general theory of relativity and have been observed indirectly through their gravitational influence on surrounding objects and through gravitational‑wave detections."
+  },
+  {
+   "lang": "de",
+   "scenario": "general_qa",
+   "expected": "de",
+   "ok": true,
+   "note": "lang=de",
+   "seconds": 0.9,
+   "deltas": 0,
+   "answer": "Ein Schwarzes Loch ist ein Objekt im Weltraum, dessen Gravitationskraft so stark ist, dass selbst Licht nicht entkommen kann. Es entsteht meist, wenn ein massereicher Stern am Ende seiner Lebensdauer kollabiert und sich zu einem extrem dichten Punkt zusammenzieht. Die wichtigsten Punkte:\n\n| Merkmal | Kurzbeschreibung |\n|---------|------------------|\n| **Gravitation** | Unendliche Anziehungskraft, die alles in seiner Nähe anzieht |\n| **Ereignishorizont** | Grenzfläche, ab der nichts mehr entkommen kann |\n| **Singularität** | Der Kern des Schwarzen Lochs, unendliche Dichte (nach aktueller Theorie) |\n\nKurz gesagt: Ein Schwarzes Loch ist ein extrem dichter Raum, in dem die Schwerkraft so stark ist, dass nichts – weder Materie noch Strahlung – entweichen kann."
+  },
+  {
+   "lang": "de",
+   "scenario": "doc_summary",
+   "expected": "de",
+   "ok": true,
+   "note": "lang=de",
+   "seconds": 0.9,
+   "deltas": 0,
+   "answer": "- Der Wasserkreislauf beschreibt die ständige Bewegung von Wasser zwischen Erdoberfläche und Atmosphäre.  \n- Durch Sonnenwärme verdunstet Wasser aus Ozeanen, Seen und Flüssen; der aufsteigende Dampf kühlt, kondensiert zu Wolken und fällt als Niederschlag (Regen, Schnee, Hagel).  \n- Ein Teil des Niederschlags versickert als Grundwasser, der Rest fließt über Flüsse zurück ins Meer, während Pflanzen ebenfalls Wasserdampf durch Transpiration abgeben."
+  },
+  {
+   "lang": "de",
+   "scenario": "doc_qa",
+   "expected": "de",
+   "ok": true,
+   "note": "lang=de",
+   "seconds": 0.9,
+   "deltas": 0,
+   "answer": "Laut dem Dokument beschleunigt die Verdunstung **je höher die Temperatur und der Wind**."
+  },
+  {
+   "lang": "de",
+   "scenario": "academic",
+   "expected": "de",
+   "ok": true,
+   "note": "lang=de",
+   "seconds": 1.9,
+   "deltas": 0,
+   "answer": "### Fotosynthese – Oberstufenniveau\n\nDie Fotosynthese ist ein biochemischer Prozess, bei dem autotrophen Organismen (vor allem Pflanzen, Algen und einige Bakterien) Lichtenergie in chemische Energie umwandeln. Dabei wird Kohlendioxid (CO₂) aus der Luft und Wasser (H₂O) aus dem Boden zu organischen Verbindungen, hauptsächlich Glukose (C₆H₁₂O₆), verarbeitet, während Sauerstoff (O₂) als Nebenprodukt freigesetzt wird.\n\n---\n\n#### 1. **Grundlagen**\n\n| Begriff | Bedeutung |\n|---------|-----------|\n| **Chloroplast** | Organell in Pflanzenzellen, in dem die Lichtreaktionen stattfinden. |\n| **Thylakoidmembran** | Membranstruktur innerhalb der Chloroplasten, in der die Lichtreaktionen ablaufen. |\n| **Stroma** | Flüssigkeit, in der die Dunkelreaktionen (Calvin‑Cycle) stattfinden. |\n\n---\n\n#### 2. **Lichtabhängige Reaktionen (Lichtreaktionen)**\n\n- **Ort**: Thylakoidmembranen\n- **Energiequelle**: Licht (hauptsächlich im 400–700 nm Bereich)\n- **Wichtige Pigmente**: Chlorophyll‑a, Chlorophyll‑b, Carotinoide\n- **Reaktionsschritte**:\n  1. **Photonenabsorption** → Anregung von Elektronen im Chlorophyll.\n  2. **Elektronentransportkette** (ETC): Elektronen wandern durch Proteinkomplexe (Photosystem II, Cytochrom b₆f, Photosystem I) und erzeugen einen Protonengradienten.\n  3. **ATP-Synthese**: Durch ATP‑Synthase wird aus ADP + Pi ATP gebildet.\n  4. **NADPH-Bildung**: Elektronen reduzieren NADP⁺ zu NADPH.\n  5. **Wasserphotolyse**: In Photosystem II wird Wasser gespalten, wodurch O₂ freigesetzt wird und protons (H⁺) sowie Elektronen entstehen.\n\n---\n\n#### 3. **Lichtunabhängige Reaktionen (Calvin‑Cycle)**\n\n- **Ort**: Stroma\n- **Energiequelle**: ATP und NADPH aus den Lichtreaktionen\n- **Wichtige Enzyme**:\n  - **Ribulose‑1,5‑bisphosphat‑Carboxylase/Oxygenase (RuBisCO)** – katalysiert die CO₂-Fixierung.\n  - **Phosphoglyceratkinase, Glycerol‑3‑Phosphat‑Dehydrogenase**, etc.\n- **Schlüsselschritte**:\n  1. **Fixierung**: CO₂ bindet an Ribulose‑1,5‑bisphosphat (RuBP) → 2 3‑Phosphoglycerat (3‑PGA).\n  2. **Reduktion**: 3‑PGA → Glycerinaldehyd‑3‑Phosphat (G3P) unter Verwendung von ATP und NADPH.\n  3. **Regeneration**: G3P wird zu RuBP umgewandelt, damit der Zyklus erneut starten kann.\n- **Endprodukt**: Glukose (kann zu Stärke, Cellulose usw. weiterverarbeitet werden).\n\n---\n\n#### 4. **Gesamte Gleichung**\n\n\\[\n6\\,\\text{CO}_2 + 6\\,\\text{H}_2\\text{O} + \\text{Lichtenergie} \\;\\xrightarrow{\\text{Chloroplast}}\\; \\text{C}_6\\text{H}_{12}\\text{O}_6 + 6\\,\\text{O}_2\n\\]\n\n---\n\n#### 5. **Regulation und Einflussfaktoren**\n\n| Faktor | Wirkung |\n|--------|---------|\n| Lichtintensität | Steigert die Rate der Lichtreaktionen bis zu einem Sättigungspunkt. |\n| CO₂-Konzentration | Erhöht die Fixierungsrate, bis die Enzymkapazität erreicht ist. |\n| Temperatur | Optimale Temperatur (ca. 20–30 °C) maximiert RuBisCO‑Aktivität; zu hoch oder zu niedrig hemmt den Prozess. |\n| Wasserverfügbarkeit | Dürre reduziert die Photosynthese durch Schließung der Stomata und vermindertes H₂O‑Verfügbarkeit. |\n| pH‑Wert | Im Stroma optimal bei pH ≈ 8. |\n\n---\n\n#### 6. **Bedeutung**\n\n- **Energiequelle**: Grundlegende Basis aller Nahrungsketten.\n- **Sauerstoffproduktion**: Erzeugung von O₂ für aerobe Organismen.\n- **Klima**: CO₂‑Fixierung wirkt als natürlicher Kohlenstoffsenker.\n\n---\n\n#### 7. **Kurzfassung**\n\n1. **Lichtreaktionen**: Licht → ATP + NADPH + O₂  \n2. **Calvin‑Cycle**: CO₂ + ATP + NADPH → Glukose  \n\nDie Fotosynthese ist somit ein hochorganisiertes System aus Lichtabsorption, Elektronentransport, ATP‑Synthese und CO₂‑Fixierung, das Leben auf der Erde ermöglicht."
+  },
+  {
+   "lang": "de",
+   "scenario": "simplify",
+   "expected": "de",
+   "ok": true,
+   "note": "lang=de",
+   "seconds": 0.8,
+   "deltas": 0,
+   "answer": "**Einfach erklärt für Kinder:**\n\nInflation bedeutet, dass die Preise für Dinge immer mehr steigen.  \nDas heißt, mit demselben Geldkauf bekommst du weniger Sachen.  \nKurz: Geld verliert an Wert, weil alles teurer wird."
+  },
+  {
+   "lang": "de",
+   "scenario": "quiz",
+   "expected": "de",
+   "ok": true,
+   "note": "lang=de",
+   "seconds": 1.9,
+   "deltas": 0,
+   "answer": "{\"title\":\"Das Sonnensystem\",\"questions\":[{\"prompt\":\"Welcher Planet ist der größte?\",\"options\":[\"Erde\",\"Jupiter\",\"Mars\"],\"answerIndex\":1,\"explanation\":\"Jupiter ist der größte Planet.\"},{\"prompt\":\"Wie viele Planeten hat das Sonnensystem?\",\"options\":[\"8\",\"9\"],\"answerIndex\":0,\"explanation\":\"Seit 2006 gibt es acht anerkannte Planeten.\"},{\"prompt\":\"Welcher Planet hat die kürzeste Umlaufzeit um die Sonne?\",\"options\":[\"Merkur\",\"Venus\",\"Mars\"],\"answerIndex\":0,\"explanation\":\"Merkur umkreist die Sonne in 88 Tagen.\"},{\"prompt\":\"Welcher Planet hat Ringe?\",\"options\":[\"Saturn\",\"Neptun\",\"Uranus\",\"Alle genannten\"],\"answerIndex\":3,\"explanation\":\"Saturn, Uranus und Neptun besitzen Ringe.\"}]}"
+  },
+  {
+   "lang": "de",
+   "scenario": "flashcards",
+   "expected": "de",
+   "ok": true,
+   "note": "lang=de",
+   "seconds": 1.6,
+   "deltas": 0,
+   "answer": "{\"title\":\"Das Sonnensystem\",\"cards\":[{\"front\":\"Wie viele Planeten hat das Sonnensystem?\",\"back\":\"Acht offizielle Planeten.\"},{\"front\":\"Welcher Planet ist der größte?\",\"back\":\"Jupiter.\"},{\"front\":\"Welcher Planet ist am nächsten zur Sonne?\",\"back\":\"Merkur.\"},{\"front\":\"Welcher Planet hat Ringe?\",\"back\":\"Saturn (auch Uranus, Neptun, Jupiter).\"},{\"front\":\"Was ist die Sonne?\",\"back\":\"Ein Stern, Zentrum des Sonnensystems.\"},{\"front\":\"Wie heißt der Zwergplanet jenseits von Neptun?\",\"back\":\"Pluto.\"}]}"
+  },
+  {
+   "lang": "de",
+   "scenario": "long_analysis",
+   "expected": "de",
+   "ok": true,
+   "note": "lang=de",
+   "seconds": 1.1,
+   "deltas": 0,
+   "answer": "**Hauptgedanke**  \nDer Text erklärt, wie der Wasserkreislauf funktioniert und wie der Klimawandel ihn beschleunigt. Er betont, dass die höhere Temperatur die Luftfeuchtigkeit erhöht, was zu intensiveren Niederschlägen in manchen Gebieten und längeren Dürren in anderen führt.\n\n**Ursache‑Wirkungs‑Zusammenhänge**\n\n| Ursache | Wirkung |\n|---------|---------|\n| Sonne erwärmt Wasser (Ozeane, Seen, Flüsse) | Erhöhte Verdunstung |\n| Hohe Temperatur + Wind | Schnellere Verdunstung |\n| Aufsteigender Wasserdampf kühlt ab | Kondensation → Wolkenbildung |\n| Wolkenkondensation | Niederschlag (Regen, Schnee, Hagel) |\n| Niederschlag | Teil versickert → Grundwasseraufbau, Rest fließt in Flüsse → Meer |\n| Pflanzen (Transpiration) | Freisetzung von Wasserdampf in die Luft |\n| Klimawandel (wärmere Atmosphäre) | Mehr Feuchtigkeit in der Luft → stärkere Regenfälle, Überschwemmungen |\n| Frühschmelzen von Bergschnee | Geringerer Flussfluss im Sommer → Wasserknappheit |\n\n**Empfehlungen für die Anpassung**\n\n- **Sparsamer Wasserverbrauch**: Reduktion des Wasserbedarfs in Landwirtschaft, Industrie und Alltag.\n- **Schutz des Grundwassers**: Vermeidung von Versickerungsstörungen, Förderung von Regenwasser‑Speicherung.\n- **Regenwassersammlung**: Nutzung von Sammelanlagen, um die Wasserverfügbarkeit zu erhöhen.\n- **Planung für Landwirtschaft, Trinkwasser und Energie**: Anpassung der Bewässerung, Wasserinfrastruktur und Energieerzeugung an veränderte Niederschlagsmuster."
+  },
+  {
+   "lang": "de",
+   "scenario": "cross_language_doc",
+   "expected": "de",
+   "ok": true,
+   "note": "lang=de",
+   "seconds": 1.0,
+   "deltas": 0,
+   "answer": "**Zusammenfassung des Dokuments**\n\nDer Text erklärt den Wasserkreislauf. Er beschreibt, wie Sonnenwärme das Wasser in Ozeanen, Seen und Flüssen verdampft. Die aufsteigende Wasserdampfkondensation bildet Wolken; wenn die Tröpfchen zu groß werden, fällt sie als Regen, Schnee oder Hagel zurück zur Erde. Ein Teil der Niederschläge versickert im Boden und versorgt Grundwasser, der Rest fließt in Flüsse und gelangt wieder ins Meer. Pflanzen tragen ebenfalls durch Transpiration zur Verdunstung bei."
+  },
+  {
+   "lang": "de",
+   "scenario": "language_switch",
+   "expected": "en",
+   "ok": true,
+   "note": "lang=en",
+   "seconds": 0.8,
+   "deltas": 0,
+   "answer": "The sky appears blue because Earth's atmosphere scatters shorter‑wavelength (blue) light from the sun more than longer wavelengths, so blue light is redirected toward our eyes."
+  },
+  {
+   "lang": "de",
+   "scenario": "explicit_language",
+   "expected": "en",
+   "ok": true,
+   "note": "lang=en",
+   "seconds": 1.0,
+   "deltas": 0,
+   "answer": "A **Schwarzes Loch** is an object in space with an extremely strong gravitational pull.  \nIts gravity is so strong that not even light can escape once it crosses the boundary known as the **Ereignishorizont**.  \nKey points:\n\n- Formed when a massive star collapses under its own gravity after exhausting nuclear fuel.  \n- Described by Einstein’s general relativity; the simplest model is the Schwarzschild black hole.  \n- Size is measured by the Schwarzschild radius: \\( r_s = \\frac{2GM}{c^2} \\).  \n- Inside the event horizon, space‑time is curved so steeply that all paths lead toward the singularity, a point of infinite density (theoretical).  \n\nIn short: a region of space where gravity is so intense that nothing, not even light, can escape."
+  },
+  {
+   "lang": "de",
+   "scenario": "streaming",
+   "expected": "de",
+   "ok": true,
+   "note": "lang=de",
+   "seconds": 1.0,
+   "deltas": 202,
+   "answer": "Ein Schwarzes Loch ist ein Objekt im Weltraum, dessen Gravitation so stark ist, dass nichts—nicht einmal Licht—entkommen kann, sobald es eine bestimmte Grenze, die **Ereignishorizont**, überschreitet.  \n\nKurze Übersicht:\n\n| Merkmal | Erklärung |\n|---------|-----------|\n| **Entstehung** | Riesensterne kollabieren am Ende ihres Lebenszyklus und bilden ein Schwarzes Loch. |\n| **Gravitation** | Die Masse ist so konzentriert, dass die Schwerkraft unaufhaltsam wirkt. |\n| **Ereignishorizont** | Der Punkt, an dem die Fluchtgeschwindigkeit die Lichtgeschwindigkeit erreicht. |\n| **Massenschwerpunkt** | Im Zentrum liegt ein Singularitätspunkt, wo die bekannte Physik zusammenbricht. |\n\nKurz gesagt: ein Schwarzes Loch ist ein extrem dichtes Objekt, dessen Anziehungskraft alles in seiner Nähe anzieht und nicht zurücklässt."
+  },
+  {
+   "lang": "fr",
+   "scenario": "general_qa",
+   "expected": "fr",
+   "ok": true,
+   "note": "lang=fr",
+   "seconds": 1.0,
+   "deltas": 0,
+   "answer": "Un **trou noir** est un objet céleste dont la gravité est si forte que rien, pas même la lumière, ne peut s’en échapper.  \n\n- **Origine** : lorsqu’une étoile massive s’épuise et s’effondre, elle peut former un trou noir.  \n- **Point de non-retour** : l’horizon des événements, la frontière autour du trou noir, au-delà de laquelle aucune information ne peut revenir.  \n- **Effets** : il déforme l’espace‑temps, attire la matière proche et peut créer des jets de rayonnement lorsqu’il y a matière en rotation autour de lui.  \n\nEn résumé, c’est un point d’une densité infinie où la gravité dépasse tout."
+  },
+  {
+   "lang": "fr",
+   "scenario": "doc_summary",
+   "expected": "fr",
+   "ok": true,
+   "note": "lang=fr",
+   "seconds": 0.9,
+   "deltas": 0,
+   "answer": "- L’eau s’évapore des océans, lacs et rivières sous l’influence de la chaleur solaire, puis se condense en nuages lorsqu’elle se refroidit.  \n- Les nuages libèrent la vapeur sous forme de précipitations (pluie, neige, grêle) qui partent soit vers la terre (infiltration, recharge des nappes souterraines), soit vers la mer via les rivières.  \n- Les plantes contribuent également au cycle en libérant de la vapeur d’eau par transpiration, complétant ainsi le mouvement continu de l’eau entre la surface terrestre et l’atmosphère."
+  },
+  {
+   "lang": "fr",
+   "scenario": "doc_qa",
+   "expected": "fr",
+   "ok": true,
+   "note": "lang=fr",
+   "seconds": 0.9,
+   "deltas": 0,
+   "answer": "L’évaporation s’accélère lorsque la température augmente et que le vent souffle."
+  },
+  {
+   "lang": "fr",
+   "scenario": "academic",
+   "expected": "fr",
+   "ok": true,
+   "note": "lang=fr",
+   "seconds": 1.7,
+   "deltas": 0,
+   "answer": "## La photosynthèse (niveau lycée)\n\n### 1. Définition générale  \nLa photosynthèse est le processus biologique par lequel les plantes, les algues et certaines bactéries convertissent l’énergie lumineuse en énergie chimique stockée dans des molécules organiques (principalement le glucose). Ce processus se produit dans les chloroplastes, organites spécialisés des cellules végétales.\n\n### 2. Réactions globales\n\n| Étape | Réaction chimique | Description |\n|-------|-------------------|-------------|\n| **Phase lumineuse** | \\( 6\\,\\text{CO}_2 + 6\\,\\text{H}_2\\text{O} + \\text{lumière} \\xrightarrow{\\text{chlorophylle}} 6\\,\\text{O}_2 + 6\\,\\text{ATP} + 6\\,\\text{NADPH} \\) | Absorption de la lumière, production d’ATP (énergie) et de NADPH (réducteur). |\n| **Phase sombre (cycle de Calvin)** | \\( 6\\,\\text{CO}_2 + 18\\,\\text{ATP} + 12\\,\\text{NADPH} + 6\\,\\text{H}_2\\text{O} \\rightarrow \\text{C}_6\\text{H}_{12}\\text{O}_6 + 18\\,\\text{ADP} + 18\\,\\text{P}_i + 12\\,\\text{NADP}^+ + 6\\,\\text{O}_2 \\) | Fixation du CO₂ en glucose, utilisation d’ATP et de NADPH produits précédemment. |\n\n### 3. Composants clés\n\n| Composant | Rôle |\n|-----------|------|\n| **Chlorophylle** | Pigment absorbant la lumière (principalement rouge et bleu). |\n| **Thylakoïdes** | Membranes où se déroulent les réactions lumineuses. |\n| **Photosystème II (PSII)** | Capture d’énergie lumineuse, extraction d’électrons, production d’O₂. |\n| **Photosystème I (PSI)** | Génération de NADPH via réduction de NADP⁺. |\n| **ATP synthase** | Synthèse d’ATP à partir d’ADP et de Pᵢ grâce au gradient protonique. |\n| **RuBisCO** | Enzyme catalysant l’étape de fixation du CO₂ dans le cycle de Calvin. |\n\n### 4. Flux d’électrons\n\n1. **Excitation** : Lumière excite les électrons dans la chlorophylle → énergie élevée.\n2. **Transport** : Électrons passent par la chaîne de transport d’électrons (plasma membrane interne) → création d’un gradient protonique.\n3. **Synthèse d’ATP** : Gradient protonique fait tourner l’ATP synthase → ATP.\n4. **Réduction de NADP⁺** : Électrons finaux réduisent NADP⁺ en NADPH.\n\n### 5. Facteurs influençant la photosynthèse\n\n- **Intensité lumineuse** : Augmente jusqu’à saturation, puis plafonne.\n- **Concentration en CO₂** : Augmente la vitesse de fixation jusqu’à un point d’équilibre.\n- **Température** : Optimale entre 20–35 °C; excès peut inactiver la RuBisCO.\n- **Disponibilité d’eau** : Essentielle pour le transport des nutriments et la maintenance du volume cellulaire.\n\n### 6. Résumé\n\n1. **Absorption de lumière** → énergie lumineuse convertie en énergie chimique (ATP + NADPH).  \n2. **Fixation du CO₂** dans le cycle de Calvin → synthèse de glucose.  \n3. **Émission d’oxygène** comme sous‑produit.\n\nCette cascade d’événements permet aux organismes photosynthétiques de produire la matière première de la chaîne alimentaire tout en libérant l’oxygène indispensable à la vie sur Terre."
+  },
+  {
+   "lang": "fr",
+   "scenario": "simplify",
+   "expected": "fr",
+   "ok": true,
+   "note": "lang=fr",
+   "seconds": 0.7,
+   "deltas": 0,
+   "answer": "**L’inflation, c’est quand les prix des choses montent et que l’argent que tu as vaut moins.**"
+  },
+  {
+   "lang": "fr",
+   "scenario": "quiz",
+   "expected": "fr",
+   "ok": true,
+   "note": "lang=fr",
+   "seconds": 1.9,
+   "deltas": 0,
+   "answer": "{\"title\":\"Le système solaire\",\"questions\":[{\"prompt\":\"Quelle planète est la plus proche du Soleil?\",\"options\":[\"Mercure\",\"Vénus\",\"Terre\",\"Mars\"],\"answerIndex\":0,\"explanation\":\"Mercure orbite le plus près du Soleil.\"},{\"prompt\":\"Quelle planète possède les anneaux les plus visibles?\",\"options\":[\"Saturne\",\"Jupiter\",\"Uranus\",\"Neptune\"],\"answerIndex\":0,\"explanation\":\"Saturne est célèbre pour ses anneaux.\"},{\"prompt\":\"Quelle planète est connue comme la planète rouge?\",\"options\":[\"Mars\",\"Jupiter\",\"Saturne\",\"Vénus\"],\"answerIndex\":0,\"explanation\":\"Mars a une surface rougeâtre.\"},{\"prompt\":\"Quel est le plus grand satellite de la Terre?\",\"options\":[\"Lune\",\"Phobos\",\"Europa\",\"Ganymède\"],\"answerIndex\":0,\"explanation\":\"La Lune est le seul satellite naturel majeur de la Terre.\"}]}"
+  },
+  {
+   "lang": "fr",
+   "scenario": "flashcards",
+   "expected": "fr",
+   "ok": true,
+   "note": "lang=fr",
+   "seconds": 2.8,
+   "deltas": 0,
+   "answer": "{\"title\":\"Le système solaire\",\"cards\":[{\"front\":\"Soleil\",\"back\":\"Étoile centrale\"},{\"front\":\"Mercure\",\"back\":\"Planète la plus proche du Soleil\"},{\"front\":\"Vénus\",\"back\":\"Planète la plus chaude\"},{\"front\":\"Terre\",\"back\":\"Notre planète, possède de l'eau\"},{\"front\":\"Mars\",\"back\":\"Planète rouge, possède des calottes polaires\"},{\"front\":\"Jupiter\",\"back\":\"Plus grande planète, gaz\"},{\"front\":\"Saturne\",\"back\":\"Anneaux visibles\"},{\"front\":\"Uranus\",\"back\":\"Planète inclinée\"},{\"front\":\"Neptune\",\"back\":\"Planète la plus lointaine\"}]}"
+  },
+  {
+   "lang": "fr",
+   "scenario": "long_analysis",
+   "expected": "fr",
+   "ok": true,
+   "note": "lang=fr",
+   "seconds": 1.2,
+   "deltas": 0,
+   "answer": "**Idée principale**  \nLe texte explique le cycle de l’eau et décrit comment le changement climatique l’accélère, entraînant des variations d’humidité et des impacts sur les ressources hydriques.\n\n**Relations de cause à effet**\n\n| Cause | Effet |\n|-------|-------|\n| Chaleur solaire + augmentation de température et du vent | Accélération de l’évaporation des océans, lacs et rivières |\n| Accumulation de vapeur d’eau dans l’atmosphère | Refroidissement et condensation → formation de nuages |\n| Nuages contenant des gouttelettes suffisamment grosses | Précipitations (pluie, neige, grêle) |\n| Précipitations | 1️⃣ Infiltration dans le sol → recharge des nappes souterraines<br>2️⃣ Retour à la mer via les rivières |\n| Atmosphère plus chaude retenant davantage d’humidité | 1️⃣ Récurrence de pluies intenses et inondations<br>2️⃣ Sécheresses prolongées dans d’autres régions |\n| Fonte précoce de la neige de montagne | Réduction du débit des rivières en été |\n\n**Recommandations d’adaptation**\n\n- Utiliser l’eau de façon économe.\n- Protéger les nappes phréatiques.\n- Mettre en place la récupération de l’eau de pluie.\n\nCes mesures visent à gérer les ressources hydriques face aux changements climatiques."
+  },
+  {
+   "lang": "fr",
+   "scenario": "cross_language_doc",
+   "expected": "fr",
+   "ok": true,
+   "note": "lang=fr",
+   "seconds": 1.2,
+   "deltas": 0,
+   "answer": "Le document décrit le cycle de l’eau. Il explique que :\n\n- La chaleur solaire évapore l’eau des océans, lacs et rivières.  \n- L’évaporation augmente avec la température et le vent.  \n- Le vapeur d’eau monte, se refroidit, se condense et forme des nuages.  \n- Quand les gouttes de nuage grossissent, elles retombent sous forme de pluie, neige ou grêle.  \n- Une partie de cette précipitation s’infiltre dans le sol pour recharger les eaux souterraines, le reste retourne à la mer via les rivières.  \n- Les plantes contribuent également en libérant de l’eau dans l’atmosphère par la transpiration."
+  },
+  {
+   "lang": "fr",
+   "scenario": "language_switch",
+   "expected": "en",
+   "ok": true,
+   "note": "lang=en",
+   "seconds": 0.8,
+   "deltas": 0,
+   "answer": "The sky appears blue because molecules in Earth’s atmosphere scatter shorter‑wavelength (blue) light more efficiently than longer wavelengths, so sunlight reaches us with a predominance of blue light."
+  },
+  {
+   "lang": "fr",
+   "scenario": "explicit_language",
+   "expected": "en",
+   "ok": true,
+   "note": "lang=en",
+   "seconds": 0.8,
+   "deltas": 0,
+   "answer": "A black hole is a region of space where gravity is so strong that nothing—not even light—can escape from it. It forms when a massive star collapses under its own gravity after exhausting its nuclear fuel. The core contracts to an extremely dense point called a singularity, surrounded by an event horizon, the boundary beyond which escape is impossible. Outside the event horizon, space-time is still affected, so objects can orbit a black hole, but they cannot cross the horizon to return."
+  },
+  {
+   "lang": "fr",
+   "scenario": "streaming",
+   "expected": "fr",
+   "ok": true,
+   "note": "lang=fr",
+   "seconds": 0.9,
+   "deltas": 178,
+   "answer": "Un trou noir est une région de l’espace où la gravité est si intense que rien, pas même la lumière, ne peut s’en échapper.  \n- **Origine** : il se forme généralement lorsqu’une étoile très massive s’effondre sous son propre poids à la fin de sa vie.  \n- **Limite** : la frontière qui délimite le trou noir s’appelle l’horizon des événements. Au-delà, l’attraction gravitationnelle dépasse la vitesse de la lumière.  \n- **Effets** : les objets proches sont attirés vers le centre (le « pôle » du trou noir) et peuvent être déformés ou chauffés par les forces gravitationnelles extrêmes.  \n\nEn résumé, un trou noir est un point dans l’univers où la gravité est infinie et où l’information semble se perdre."
+  },
+  {
+   "lang": "es",
+   "scenario": "general_qa",
+   "expected": "es",
+   "ok": true,
+   "note": "lang=es",
+   "seconds": 1.0,
+   "deltas": 0,
+   "answer": "Un agujero negro es una región del espacio donde la gravedad es tan fuerte que nada, ni siquiera la luz, puede escapar de ella. Se forma cuando una estrella muy masiva colapsa bajo su propia gravedad al agotarse el combustible nuclear. Los puntos clave son:\n\n- **Singularidad**: En el centro, la materia se comprime a una densidad infinita (teóricamente).\n- **Horizonte de eventos**: La “superficie” que marca el límite; una vez cruzada, la velocidad requerida para escapar supera la velocidad de la luz.\n- **Efectos relativistas**: La curvatura del espacio-tiempo alrededor del agujero negro es tan pronunciada que distorsiona el tiempo y el espacio.\n\nEn resumen, un agujero negro es un “pozo” gravitacional tan profundo que todo lo que se acerca demasiado queda atrapado para siempre."
+  },
+  {
+   "lang": "es",
+   "scenario": "doc_summary",
+   "expected": "es",
+   "ok": true,
+   "note": "lang=es",
+   "seconds": 0.9,
+   "deltas": 0,
+   "answer": "1. El sol calienta los cuerpos de agua (océanos, lagos, ríos), provocando la **evaporación** que se acelera con mayor temperatura y viento.  \n2. El vapor de agua asciende, se enfría y **condensa** formando nubes; cuando las gotas crecen lo suficiente, caen como **precipitación** (lluvia, nieve, granizo).  \n3. La precipitación se infiltra en el suelo, recargando aguas subterráneas, o fluye de nuevo al mar por los ríos; las plantas también contribuyen al ciclo mediante la **transpiración**."
+  },
+  {
+   "lang": "es",
+   "scenario": "doc_qa",
+   "expected": "es",
+   "ok": true,
+   "note": "lang=es",
+   "seconds": 0.8,
+   "deltas": 0,
+   "answer": "La evaporación se acelera cuando aumentan la temperatura y el viento."
+  },
+  {
+   "lang": "es",
+   "scenario": "academic",
+   "expected": "es",
+   "ok": true,
+   "note": "lang=es",
+   "seconds": 1.6,
+   "deltas": 0,
+   "answer": "**Fotosíntesis – visión de bachillerato**\n\nLa fotosíntesis es el proceso por el cual las plantas, algas y algunas bacterias convierten la energía luminosa en energía química, produciendo glucosa y oxígeno. Se lleva a cabo principalmente en los cloroplastos de las células vegetales.\n\n| **Fase** | **Lugar** | **Reacciones clave** | **Productos finales** |\n|----------|-----------|----------------------|-----------------------|\n| 1. **Fase luminosa** | Tilacoides (membrana interna de los cloroplastos) | - Absorción de luz por *clorofila a* y *clorofila b*.<br>- Fotólisis del agua → O₂ + H⁺ + 2 e⁻.<br>- Transporte de electrones a través de la cadena de transporte de electrones (plasmodesma) → ATP + NADPH. | ATP, NADPH, O₂ |\n| 2. **Fase oscura (Ciclo de Calvin)** | Estroma (sangre del cloroplasto) | - Fijación del CO₂ por la enzima *RuBisCO* → 3‑fosfoglicerato.<br>- Reducción con ATP y NADPH → G3P.<br>- Regeneración del RuBP. | Glucosa (y otros carbohidratos), G3P |\n\n### Detalles clave\n\n1. **Clorofila y pigmentos accesorios**  \n   - La clorofila a es el pigmento principal que absorbe luz en el rango 430‑662 nm.  \n   - Los pigmentos accesorios (clorofila b, carotenoides) extienden la gama de luz que la planta puede usar y protegen contra la fotodoxidación.\n\n2. **Fotólisis del agua**  \n   - La reacción:  \n     \\[\n     2\\,\\text{H}_2\\text{O} \\xrightarrow{\\text{luz}} 4\\,\\text{H}^+ + 4\\,e^- + \\text{O}_2\n     \\]\n   - Los electrones reemplazan a los que se pierden de la clorofila, y el oxígeno se libera como gas.\n\n3. **Cadena de transporte de electrones**  \n   - Los electrones pasan por complejos I, II y III, generando un gradiente de protones que impulsa la síntesis de ATP (fosforilación oxidativa).\n\n4. **Ciclo de Calvin**  \n   - **Fijación**: CO₂ se fija en RuBP (5‑carbono) → 6‑fosfoglicerato (3‑carbono).  \n   - **Reducción**: 6‑fosfoglicerato → G3P usando ATP y NADPH.  \n   - **Regeneración**: G3P se convierte nuevamente en RuBP para que el ciclo continúe.\n\n5. **Balance global**  \n   \\[\n   6\\,\\text{CO}_2 + 6\\,\\text{H}_2\\text{O} + \\text{luz} \\rightarrow \\text{C}_6\\text{H}_{12}\\text{O}_6 + 6\\,\\text{O}_2\n   \\]\n\n### Importancia biológica\n\n- **Suministro de oxígeno**: la fotosíntesis es la principal fuente de O₂ en la atmósfera terrestre.  \n- **Base de la cadena alimentaria**: las plantas convierten la energía solar en biomasa que alimenta a herbívoros y, indirectamente, a carnívoros.  \n- **Ciclo del carbono**: regula la concentración de CO₂, influenciando el clima global.\n\n---\n\n**Resumen rápido**\n\n1. Luz → energía eléctrica (electrones) + ATP + NADPH.  \n2. CO₂ + ATP + NADPH → glucosa + O₂.  \n\nLa fotosíntesis es, en esencia, la maquinaria de la vida que transforma la luz en alimento y oxígeno."
+  },
+  {
+   "lang": "es",
+   "scenario": "simplify",
+   "expected": "es",
+   "ok": true,
+   "note": "lang=es",
+   "seconds": 1.0,
+   "deltas": 0,
+   "answer": "La inflación es cuando el dinero deja de comprar lo mismo de cosas porque los precios suben poco a poco."
+  },
+  {
+   "lang": "es",
+   "scenario": "quiz",
+   "expected": "es",
+   "ok": true,
+   "note": "lang=es",
+   "seconds": 2.4,
+   "deltas": 0,
+   "answer": "{\"title\":\"El Sistema Solar\",\"questions\":[{\"prompt\":\"¿Cuál es el planeta más cercano al Sol?\",\"options\":[\"Mercurio\",\"Venus\",\"Tierra\",\"Marte\"],\"answerIndex\":0,\"explanation\":\"Mercurio orbita a 0.39 UA del Sol.\"},{\"prompt\":\"¿Cuál planeta tiene anillos prominentes?\",\"options\":[\"Júpiter\",\"Saturno\",\"Urano\",\"Neptuno\"],\"answerIndex\":1,\"explanation\":\"Saturno es famoso por sus anillos visibles.\"},{\"prompt\":\"¿Cuál es el planeta más grande?\",\"options\":[\"Saturno\",\"Júpiter\",\"Urano\",\"Neptuno\"],\"answerIndex\":1,\"explanation\":\"Júpiter tiene el mayor diámetro y masa.\"},{\"prompt\":\"¿Qué planeta se conoce como el \\\"planeta rojo\\\"?\",\"options\":[\"Marte\",\"Venus\",\"Mercurio\",\"Júpiter\"],\"answerIndex\":0,\"explanation\":\"Marte tiene una superficie rica en óxido de hierro.\"}]}"
+  },
+  {
+   "lang": "es",
+   "scenario": "flashcards",
+   "expected": "es",
+   "ok": true,
+   "note": "lang=es",
+   "seconds": 1.4,
+   "deltas": 0,
+   "answer": "{\"title\":\"Sistema Solar\",\"cards\":[{\"front\":\"¿Cuántos planetas tiene el Sistema Solar?\",\"back\":\"Ocho planetas\"},{\"front\":\"¿Cuál es el planeta más grande?\",\"back\":\"Júpiter\"},{\"front\":\"¿Qué planeta está más cerca del Sol?\",\"back\":\"Mercurio\"},{\"front\":\"¿Cuál es el planeta rojo?\",\"back\":\"Marte\"},{\"front\":\"¿Qué planeta tiene anillos prominentes?\",\"back\":\"Saturno\"},{\"front\":\"¿Dónde se encuentra la zona habitable?\",\"back\":\"Entre Venus y Marte\"}]}"
+  },
+  {
+   "lang": "es",
+   "scenario": "long_analysis",
+   "expected": "es",
+   "ok": true,
+   "note": "lang=es",
+   "seconds": 1.2,
+   "deltas": 0,
+   "answer": "**Idea principal**  \nEl texto explica el ciclo del agua y cómo el cambio climático lo acelera, resaltando la necesidad de una gestión eficiente del recurso hídrico para mitigar sus efectos adversos.\n\n**Relaciones de causa y efecto**  \n\n| Causa | Efecto |\n|-------|--------|\n| Aumento de la temperatura y el viento | Mayor evaporación del agua en océanos, lagos y ríos |\n| Mayor evaporación | Incremento del vapor de agua que asciende |\n| Vapor de agua ascendente | Enfriamiento, condensación y formación de nubes |\n| Cúmulos de gotas en las nubes | Precipitación (lluvia, nieve, granizo) |\n| Precipitación | Filtración en el suelo (recarga de acuíferos) y retorno al mar por ríos |\n| Clima más cálido que retiene más humedad | Intensificación de lluvias y aumento de inundaciones en algunas regiones |\n| Deshielo prematuro de nieve montañosa | Menor caudal de ríos en verano |\n| Sequías prolongadas | Necesidad de planificación cuidadosa en agricultura, agua potable y producción energética |\n\n**Recomendaciones**  \n\n1. **Uso eficiente del agua** – Optimizar el consumo en agricultura, industria y hogares.  \n2. **Protección de acuíferos** – Evitar la sobreexplotación y la contaminación.  \n3. **Recolección de agua de lluvia** – Instalar sistemas de captación para reducir la dependencia de fuentes tradicionales.  \n4. **Planificación cuidadosa** – Adaptar la gestión del agua a los nuevos patrones climáticos, considerando tanto inundaciones como sequías.  \n\nEstas medidas buscan mitigar los impactos de la aceleración del ciclo del agua causada por el cambio climático."
+  },
+  {
+   "lang": "es",
+   "scenario": "cross_language_doc",
+   "expected": "es",
+   "ok": true,
+   "note": "lang=es",
+   "seconds": 6.9,
+   "deltas": 0,
+   "answer": "El documento describe el ciclo del agua, que es el proceso continuo por el cual el agua se mueve entre la superficie terrestre y la atmósfera. La energía solar calienta los cuerpos de agua (océanos, lagos, ríos), provocando su evaporación. El vapor de agua se eleva, se enfría y se condensa formando nubes. Cuando las gotas de agua en las nubes crecen lo suficiente, caen como lluvia, nieve o granizo. Parte de esa precipitación se infiltra en el suelo, recargando las aguas subterráneas, mientras que el resto vuelve al mar a través de los ríos. Además, las plantas liberan vapor de agua al aire mediante la transpiración."
+  },
+  {
+   "lang": "es",
+   "scenario": "language_switch",
+   "expected": "en",
+   "ok": true,
+   "note": "lang=en",
+   "seconds": 1.2,
+   "deltas": 0,
+   "answer": "The sky appears blue because sunlight is scattered by atmospheric molecules, and shorter blue wavelengths are scattered more strongly than longer wavelengths."
+  },
+  {
+   "lang": "es",
+   "scenario": "explicit_language",
+   "expected": "en",
+   "ok": true,
+   "note": "lang=en",
+   "seconds": 1.1,
+   "deltas": 0,
+   "answer": "A **black hole** is a region of space where gravity is so strong that nothing—not even light—can escape. It forms when a massive star collapses under its own gravity at the end of its life, compressing its mass into an extremely small volume. The key points are:\n\n- **Event horizon**: the boundary beyond which escape is impossible.\n- **Singularity**: the central point where density becomes infinite (in classical theory).\n- **Spacetime curvature**: the intense gravity bends light and space around it, creating the “black” appearance.\n\nBecause light cannot leave, black holes are detected indirectly by observing their effects on nearby matter and the bending of light."
+  },
+  {
+   "lang": "es",
+   "scenario": "streaming",
+   "expected": "es",
+   "ok": true,
+   "note": "lang=es",
+   "seconds": 0.9,
+   "deltas": 203,
+   "answer": "Un **agujero negro** es una región del espacio donde la gravedad es tan intensa que nada, ni siquiera la luz, puede escapar una vez que cruza su límite, llamado **horizonte de eventos**. Se forma cuando una estrella masiva colapsa bajo su propia gravedad al agotar su combustible nuclear. Los puntos clave son:\n\n- **Curvatura extrema del espacio-tiempo**: la masa está concentrada en un punto (singularidad) y deforma el espacio a su alrededor.\n- **Horizonte de eventos**: la frontera que marca el punto de no retorno; cualquier objeto que lo cruce queda atrapado.\n- **Efectos observables**: aunque no se ve directamente, su presencia se detecta por el comportamiento de estrellas cercanas, la emisión de radiación de acreción o los rayos de fondo cósmico.\n\nEn resumen, un agujero negro es una zona de gravedad infinita donde la materia y la luz quedan atrapadas."
+  },
+  {
+   "lang": "ar",
+   "scenario": "general_qa",
+   "expected": "ar",
+   "ok": true,
+   "note": "lang=ar",
+   "seconds": 0.9,
+   "deltas": 0,
+   "answer": "الثقب الأسود هو منطقة في الفضاء تتميز بقدرة جاذبية هائلة تجعل حتى الضوء لا يستطيع الهروب منها. يُكوَّن عندما ينهار نجم ضخم أو يتجمع كتلة كبيرة من المادة في مساحة صغيرة جدًا، مما يؤدي إلى تكوين كتلة مركزية تُعرف بـ “نقطة الانفجار” أو “المنطقة الفاصلة”.  \n\n**الخصائص الرئيسية:**\n\n- **المسافة الحدّية (المنطقة الفاصلة):** السطح الذي لا يمكن للخروج منه أي شيء، بما في ذلك الضوء.  \n- **الكتلة والضغط:** تتراكم كتلة كبيرة في حجم ضئيل، ما يزيد من الجاذبية.  \n- **الانفجار الكوني:** يخلق ظواهر مثل انبعاث الأشعة السينية أو انبعاث الجسيمات عالية الطاقة عند المادة التي تقترب منه.\n\nهذه الظاهرة تُعد أحد أكثر الظواهر إثارةً في الفيزياء الحديثة، وتستمر الأبحاث للكشف عن خصائصها ودراستها."
+  },
+  {
+   "lang": "ar",
+   "scenario": "doc_summary",
+   "expected": "ar",
+   "ok": true,
+   "note": "lang=ar",
+   "seconds": 0.9,
+   "deltas": 0,
+   "answer": "- دورة الماء هي حركة مستمرة بين سطح الأرض والغلاف الجوي.  \n- الحرارة الشمسية تُبخر الماء من البحار والأنهار، ثم يتكاثف في السحب ويُساقط مطرًا أو ثلجًا.  \n- جزء من الأمطار يُمتص في التربة لتغذية المياه الجوفية، بينما ينعكس الباقي إلى البحر عبر الأنهار، وتُطلق النباتات بخار الماء عبر النتح."
+  },
+  {
+   "lang": "ar",
+   "scenario": "doc_qa",
+   "expected": "ar",
+   "ok": true,
+   "note": "lang=ar",
+   "seconds": 0.7,
+   "deltas": 0,
+   "answer": "الوثيقة تقول إن التبخر يزداد سرعته كلما ارتفعت درجة الحرارة وازدادت الرياح."
+  },
+  {
+   "lang": "ar",
+   "scenario": "academic",
+   "expected": "ar",
+   "ok": true,
+   "note": "lang=ar",
+   "seconds": 1.9,
+   "deltas": 0,
+   "answer": "**عملية البناء الضوئي (التركيب الضوئي)**\n\n| المكون | الدور | مثال |\n|--------|-------|------|\n| **الضوء** | مصدر الطاقة | أشعة الشمس |\n| **الكربون (CO₂)** | مادة أولية | غازات الهواء |\n| **الماء (H₂O)** | مصدر الهيدروجين والأكسجين | ماء النبات |\n| **الكلوروفيل** | صمام ضوئي | داخل البلاستيدات الخضراء |\n| **ATP و NADPH** | ناقلات طاقة | تخزين الطاقة للخطوات التالية |\n\n---\n\n### 1. المرحلة الضوئية (المرحلة التي تحتاج الضوء)\n\n1. **امتصاص الضوء**  \n   - الكلوروفيل في الجلوع الخضراء يمتص الضوء في نطاقات 430–660 نانومتر.\n   - ينتج عن ذلك تحفيز الإلكترونات في جزيء الكلوروفيل إلى حالة طاقة أعلى.\n\n2. **تسلسل نقل الإلكترونات**  \n   - الإلكترونات تنتقل عبر سلسلة نقل الإلكترونات في الجلوع.\n   - أثناء هذا النقل، يُستخدم فرق الجهد لإنشاء طاقة كيميائية.\n\n3. **تكوين ATP و NADPH**  \n   - يُنتج ATP عبر فسفرة الجلوع (تفاعل كيميائي يُشبه “تسخين” الخلية).  \n   - يُنتج NADPH من NADP⁺ عبر نقل إلكترونات.\n\n4. **إنتاج الأكسجين**  \n   - الماء يُفكك (تجذير) لإعطاء الأكسجين (O₂) والإلكترونات التي تُستخدم في الخطوة السابقة.  \n   - هذا هو المصدر الرئيسي للأكسجين في الغلاف الجوي.\n\n---\n\n### 2. المرحلة المظلمة (الخطوات التي لا تحتاج الضوء)\n\n1. **ثانيّة كربون (دورة كالفين)**  \n   - يُستخدم CO₂ مع ATP و NADPH لإنتاج الجلوكوز (C₆H₁₂O₆).  \n   - الخطوات الأساسية:\n     1. **ثابتة الكربون (RuBisCO)**: يربط CO₂ مع 5‑بروفيتولين جليكول (RuBP) لإنتاج جزيء غير مستقيم (6‑كربون).\n     2. **تقسيم الجزيء** إلى جزيئين من 3‑بروبيلون فوسفات (PGA).\n     3. **إعادة تكوين RuBP** باستخدام ATP لتستمر الدورة.\n\n2. **الإنتاج النهائي**  \n   - الجلوكوز يُستخدم كوقود للخلية أو يُخزن على شكل نشا أو سكر.  \n   - بعض الجزيئات تُستخدم في بناء الهياكل الخلوية (مثل السيتوبلازم).\n\n---\n\n### ملخص سريع\n\n| المرحلة | ما يحدث | ما ينتج |\n|---------|---------|---------|\n| ضوئية | امتصاص الضوء، إنتاج ATP/NADPH، إطلاق O₂ | ATP، NADPH، O₂ |\n| مظلمة | تحويل CO₂ إلى جلوكوز | جلوكوز، نشا |\n\n> **ملاحظة**: هذه العملية تحدث داخل **الجلوع الخضراء** داخل خلايا النباتات، وتُعد الأساس الحيوي لإمداد الكائنات الحية بالطاقة والمواد العضوية."
+  },
+  {
+   "lang": "ar",
+   "scenario": "simplify",
+   "expected": "ar",
+   "ok": true,
+   "note": "lang=ar",
+   "seconds": 1.0,
+   "deltas": 0,
+   "answer": "التضخم يعني أن نفس كمية النقود تكفي لشراء أغلب الأشياء أقل من قبل، لأن الأسعار ارتفعت باستمرار. بمعنى آخر، كل ما نشتريه يصبح أكثر تكلفة، والنقود تصبح أقل قوة في الشراء."
+  },
+  {
+   "lang": "ar",
+   "scenario": "quiz",
+   "expected": "ar",
+   "ok": true,
+   "note": "lang=ar",
+   "seconds": 1.9,
+   "deltas": 0,
+   "answer": "{\"title\":\"المجموعة الشمسية\",\"questions\":[{\"prompt\":\"ما هو أقرب كوكب إلى الشمس؟\",\"options\":[\"عطارد\",\"الزهرة\",\"الأرض\",\"المريخ\"],\"answerIndex\":0,\"explanation\":\"عطارد هو الأقرب.\"},{\"prompt\":\"أي كوكب يُعرف بحلقاته؟\",\"options\":[\"المشتري\",\"زحل\"],\"answerIndex\":1,\"explanation\":\"زحل لديه حلقات بارزة.\"},{\"prompt\":\"ما هو أكبر كوكب في المجموعة الشمسية؟\",\"options\":[\"المشتري\",\"زحل\",\"نبتون\"],\"answerIndex\":0,\"explanation\":\"المشتري هو الأكبر.\"},{\"prompt\":\"ما هو الكوكب الأحمر؟\",\"options\":[\"المريخ\",\"الزهرة\"],\"answerIndex\":0,\"explanation\":\"المريخ يُعرف بالكوكب الأحمر.\"}]}"
+  },
+  {
+   "lang": "ar",
+   "scenario": "flashcards",
+   "expected": "ar",
+   "ok": true,
+   "note": "lang=ar",
+   "seconds": 1.6,
+   "deltas": 0,
+   "answer": "{\"title\":\"المجموعة الشمسية\",\"cards\":[{\"front\":\"الشمس\",\"back\":\"نجم مركزي يمد النظام بالطاقة\"},{\"front\":\"عطارد\",\"back\":\"أقرب كوكب إلى الشمس\"},{\"front\":\"الزهرة\",\"back\":\"كوكب حراري شديد الحرارة\"},{\"front\":\"الأرض\",\"back\":\"الكوكب الوحيد المعروف بالحياة\"},{\"front\":\"المريخ\",\"back\":\"كوكب أحمر يملك صخورًا\"},{\"front\":\"المشتري\",\"back\":\"أكبر كوكب في المجموعة\"}]}"
+  },
+  {
+   "lang": "ar",
+   "scenario": "long_analysis",
+   "expected": "ar",
+   "ok": true,
+   "note": "lang=ar",
+   "seconds": 1.4,
+   "deltas": 0,
+   "answer": "**الفكرة الرئيسية**  \nالنص يشرح دورة الماء (المياه) بين سطح الأرض والغلاف الجوي، ويبرز كيف يؤثر تغير المناخ على هذه الدورة، مع تركيز على أهمية إدارة المياه كوسيلة للتكيف.\n\n**علاقات السبب والنتيجة**\n\n| السبب | النتيجة |\n|-------|---------|\n| ارتفاع درجات الحرارة وتزايد الرياح | زيادة سرعة تبخر المياه من البحار والأنهار |\n| تراكم بخار الماء في الجو | تكوين السحب وتكاثفها |\n| تكوين قطرات سحابية كافية | سقوط الأمطار أو الثلوج أو البرد |\n| تسرب جزء من الأمطار إلى التربة | تغذية المياه الجوفية |\n| عودة الباقي إلى البحر عبر الأنهار | إعادة تدوير الماء في النظام |\n| زيادة حرارة الغلاف الجوي | احتفاظه بمزيد من الرطوبة |\n| زيادة الرطوبة | أمطار غزيرة وفيضانات أكثر في بعض المناطق |\n| ذوبان الثلوج في الجبال مبكرًا | انخفاض كمية المياه في الأنهار خلال الصيف |\n| نقص المياه في الصيف | الحاجة إلى تخطيط دقيق للزراعة، مياه الشرب، وإنتاج الطاقة |\n\n**التوصيات**\n\n1. **استخدام رشيد للمياه** – تقليل الهدر في الزراعة والاستهلاك اليومي.\n2. **حماية المياه الجوفية** – مراقبة جودة المياه وتطبيق سياسات صيانة مستدامة.\n3. **جمع مياه الأمطار** – بناء أنظمة تخزين لتحسين توفر المياه خلال فترات الجفاف.\n4. **تخطيط زراعي مستدام** – تعديل مواعيد الزراعة واختيار المحاصيل المقاومة للجفاف.\n5. **إدارة موارد المياه** – تنسيق بين الجهات الحكومية والقطاع الخاص لضمان توزيع عادل وفعال.\n\nبهذه الإجراءات يمكن التكيف مع التغيرات المناخية والحفاظ على توازن دورة الماء في المنطقة."
+  },
+  {
+   "lang": "ar",
+   "scenario": "cross_language_doc",
+   "expected": "ar",
+   "ok": true,
+   "note": "lang=ar",
+   "seconds": 1.0,
+   "deltas": 0,
+   "answer": "الوثيقة تتحدث عن **دورة المياه**، وهي عملية تدور فيها المياه بين الأرض والجو باستمرار.  \n**الملخص بالعربية:**\n\n- يُبخر الماء من المحيطات، البحيرات، والأنهار بفعل حرارة الشمس، وتزداد سرعة البخار مع ارتفاع الحرارة والرياح.  \n- يرتفع بخار الماء، يبرد، ويتكاثف ليكوّن السحب.  \n- عندما تصبح قطرات السحب كبيرة بما يكفي، تسقط كالمطر أو الثلج أو القطرات المتجمّعة (الثلج).  \n- جزء من هذه الأمطار يتسلل إلى التربة ويُغذي المياه الجوفية، بينما يمر الباقي عبر الجداول والأنهار ليعود إلى البحار.  \n- النباتات تسهم أيضاً في الدورة عن طريق التبخير عبر التعرق.\n\nهذه العملية تُظهر التفاعل المستمر بين الماء على سطح الأرض والجو، مع دور النباتات في إعادة المياه إلى الجو."
+  },
+  {
+   "lang": "ar",
+   "scenario": "language_switch",
+   "expected": "en",
+   "ok": true,
+   "note": "lang=en",
+   "seconds": 0.6,
+   "deltas": 0,
+   "answer": "Because Earth's atmosphere scatters shorter‑wavelength blue light more efficiently than longer wavelengths, making the sky appear blue to our eyes."
+  },
+  {
+   "lang": "ar",
+   "scenario": "explicit_language",
+   "expected": "en",
+   "ok": true,
+   "note": "lang=en",
+   "seconds": 0.9,
+   "deltas": 0,
+   "answer": "A **black hole** is a region of space where gravity is so strong that nothing—not even light—can escape from it.  \nThe key points are:\n\n| Feature | What it means |\n|---------|---------------|\n| **Event horizon** | The boundary beyond which escape is impossible. |\n| **Singularity** | The central point (or region) where matter is thought to be compressed to infinite density. |\n| **Massive star collapse** | Most black holes form when a very massive star runs out of fuel, its core collapses, and gravity overwhelms all other forces. |\n\nBecause light cannot leave, black holes are invisible; we detect them by observing their effects on nearby matter and light, such as the orbits of stars or the emission of X‑rays from accreting gas."
+  },
+  {
+   "lang": "ar",
+   "scenario": "streaming",
+   "expected": "ar",
+   "ok": true,
+   "note": "lang=ar",
+   "seconds": 1.0,
+   "deltas": 209,
+   "answer": "الثقب الأسود هو منطقة في الفضاء تتميز بجاذبية قوية للغاية بحيث لا يستطيع أي شيء، حتى الضوء، الخروج منها. يُشكل عندما ينكمش كوكب كبير أو مادة ثقيلة جداً تحت ضغط جاذبيته، وتصبح الكتلة مُركّزة في نقطة صغيرة تُعرف بالنقطة المفردة.  \n\n**الخصائص الرئيسية:**\n\n- **الحد الأقصى للانحراف (المنطقة المحيطة)**: يُسمى الحد الحدّ أو الحد الحدّ، وهو الحد الذي لا يمكن للضوء أو أي جسيم أن يعود منه.  \n- **الكتلة والسعة**: كلما زادت كتلة الثقب الأسود، زادت سعة الجاذبية.  \n- **الانحراف الزمني**: يسرّع الوقت عنده مقارنة بالفضاء الخارجي، وهو ما يُعرف بالاختلاف الزمني.  \n\nهذه النقاط تُلخّص ما يميز الثقب الأسود في علم الفلك."
+  }
+ ]
+}

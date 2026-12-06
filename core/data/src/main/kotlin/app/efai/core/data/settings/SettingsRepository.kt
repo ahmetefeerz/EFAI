@@ -24,7 +24,9 @@ import app.efai.domain.model.GraphicsProfile
 import app.efai.domain.model.PowerMode
 import app.efai.domain.model.ReducedMotionPref
 import app.efai.domain.model.ResponseLanguage
+import app.efai.domain.games.arcade.GameProgress
 import app.efai.protocol.Tier
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -36,6 +38,7 @@ private val Context.efaiPrefs: DataStore<Preferences> by preferencesDataStore(na
 
 /** User preferences (non-sensitive) in Jetpack DataStore. */
 class SettingsRepository(private val store: DataStore<Preferences>) {
+    private val progressJson = Json { ignoreUnknownKeys = true; encodeDefaults = false }
 
     constructor(context: Context) : this(context.applicationContext.efaiPrefs)
 
@@ -75,6 +78,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val avName = stringPreferencesKey("avatar_name")
         val installId = stringPreferencesKey("install_id")
         fun best(game: String) = intPreferencesKey("best_$game")
+        val gameProgress = stringPreferencesKey("game_progress")
     }
 
     val settings: Flow<AppSettings> = store.data
@@ -94,8 +98,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         store.edit { prefs ->
             val keepId = prefs[K.installId]
             val bests = prefs.asMap().filterKeys { it.name.startsWith("best_") }
+            val progress = prefs[K.gameProgress]
             prefs.clear()
             keepId?.let { prefs[K.installId] = it }
+            progress?.let { prefs[K.gameProgress] = it }
             @Suppress("UNCHECKED_CAST")
             bests.forEach { (k, v) -> prefs[k as Preferences.Key<Int>] = v as Int }
         }
@@ -114,6 +120,24 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
 
     /** Whether the full launch cinematic has been shown once on this install. */
 
+
+    /** Game-centre progress (records, missions, achievements, cosmetics). Device-only JSON. */
+    val gameProgress: Flow<GameProgress> = store.data.map { decodeProgress(it[K.gameProgress]) }
+
+    /** Atomically transforms the stored progress; returns the value [transform] produced. */
+    suspend fun <T> updateGameProgress(transform: (GameProgress) -> Pair<GameProgress, T>): T {
+        var out: T? = null
+        store.edit { prefs ->
+            val (next, result) = transform(decodeProgress(prefs[K.gameProgress]))
+            prefs[K.gameProgress] = progressJson.encodeToString(GameProgress.serializer(), next)
+            out = result
+        }
+        @Suppress("UNCHECKED_CAST")
+        return out as T
+    }
+
+    private fun decodeProgress(raw: String?): GameProgress =
+        raw?.let { runCatching { progressJson.decodeFromString(GameProgress.serializer(), it) }.getOrNull() } ?: GameProgress()
 
     fun bestScore(game: String): Flow<Int> = store.data.map { it[K.best(game)] ?: 0 }
 

@@ -57,6 +57,9 @@ import app.efai.feature.chat.ModeLaunchScreen
 import app.efai.feature.games.GamesActions
 import app.efai.feature.games.GamesHubScreen
 import app.efai.feature.games.PuzzleGameScreen
+import app.efai.feature.games.GliderScreen
+import app.efai.feature.games.PlatformerScreen
+import app.efai.feature.games.RunnerScreen
 import app.efai.feature.games.QuestGameScreen
 import app.efai.feature.games.ReflexGameScreen
 import app.efai.feature.home.HomeActions
@@ -343,6 +346,9 @@ private fun AppNavHost(app: EfAiApplication, nav: NavHostController, startOnboar
             when (val id = entry.arguments?.getString("id").orEmpty()) {
                 "reflex" -> ReflexGameScreen(services, scene, back)
                 "puzzle" -> PuzzleGameScreen(services, scene, back)
+                "glider" -> GliderScreen(services, scene, back)
+                "platformer" -> PlatformerScreen(services, scene, back)
+                "runner" -> RunnerScreen(services, scene, back)
                 else -> QuestGameScreen(services, scene, id.removePrefix("quest").removePrefix(":").ifBlank { null }, back)
             }
         }
@@ -358,6 +364,7 @@ private fun AppNavHost(app: EfAiApplication, nav: NavHostController, startOnboar
                     openAvatar = { nav.navigate(Routes.AVATAR) },
                     shareExport = { CosmicPhoto.shareText(context, it, "efai-export.md") },
                     replayOnboarding = { nav.navigate(Routes.ONBOARDING) },
+                    versionName = app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty(),
                 ),
             )
         }

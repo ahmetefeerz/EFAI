@@ -16,6 +16,9 @@ class Blips {
     private val hit by lazy { tone(880.0, 1320.0, 0.09) }
     private val miss by lazy { tone(220.0, 160.0, 0.14) }
     private val win by lazy { tone(660.0, 1760.0, 0.35) }
+    private val jump by lazy { tone(420.0, 760.0, 0.07) }
+    private val pickup by lazy { tone(1250.0, 1700.0, 0.06) }
+    private val crash by lazy { tone(200.0, 70.0, 0.32) }
 
     private fun tone(f0: Double, f1: Double, seconds: Double): AudioTrack? = runCatching {
         val n = (rate * seconds).toInt()
@@ -40,5 +43,8 @@ class Blips {
     fun hit() = play(hit)
     fun miss() = play(miss)
     fun win() = play(win)
-    fun release() { listOf(hit, miss, win).forEach { runCatching { it?.release() } } }
+    fun jump() = play(jump)
+    fun pickup() = play(pickup)
+    fun crash() = play(crash)
+    fun release() { listOf(hit, miss, win, jump, pickup, crash).forEach { runCatching { it?.release() } } }
 }

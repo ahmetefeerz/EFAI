@@ -26,6 +26,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.FlightTakeoff
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Terrain
+import androidx.compose.material3.LinearProgressIndicator
+import app.efai.domain.games.arcade.Achievement
+import app.efai.domain.games.arcade.GameId
+import app.efai.domain.games.arcade.Mission
+import app.efai.domain.games.arcade.Platformer
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.Quiz
@@ -82,6 +92,11 @@ import app.efai.core.designsystem.R
 import app.efai.core.designsystem.SceneTopBar
 import app.efai.core.designsystem.SectionTitle
 import app.efai.domain.games.QuizSession
+import app.efai.domain.games.arcade.Cosmetic
+import app.efai.domain.games.arcade.GameCenter
+import app.efai.domain.games.arcade.GameProgress
+import app.efai.domain.games.arcade.RunResult
+import java.time.LocalDate
 import app.efai.domain.games.ReflexGame
 import app.efai.domain.games.StarPuzzle
 import app.efai.domain.model.AppSettings
@@ -105,8 +120,35 @@ class GamesViewModel(private val services: EfAiServices) : ViewModel() {
     val quizzes = services.objects.observeAll().map { l -> l.filter { it.kind == LiveObjectKind.QUIZ } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList<LiveObject>())
 
+    val progress = services.settings.gameProgress.stateIn(viewModelScope, SharingStarted.Eagerly, GameProgress())
+
     fun submit(game: String, score: Int, onRecord: (Boolean) -> Unit = {}) {
         viewModelScope.launch { onRecord(services.settings.submitScore(game, score)) }
+    }
+
+    /** Records a finished run in the game centre (best, totals, daily missions, achievements). */
+    fun finish(result: RunResult, onDone: (ArcadeOutcome) -> Unit = {}) {
+        viewModelScope.launch {
+            val record = services.settings.submitScore(result.game.id, result.score)
+            val unlocked = services.settings.updateGameProgress { GameCenter.record(it, result, LocalDate.now().toEpochDay()) }
+            onDone(ArcadeOutcome(record, unlocked))
+        }
+    }
+
+    /** Platformer level finished: stores its star rating, then records the run. */
+    fun completeLevel(level: Int, stars: Int, result: RunResult, onDone: (ArcadeOutcome) -> Unit) {
+        viewModelScope.launch {
+            val fromLevel = services.settings.updateGameProgress { GameCenter.completeLevel(it, level, stars) }
+            val record = services.settings.submitScore(result.game.id, result.score)
+            val unlocked = services.settings.updateGameProgress { GameCenter.record(it, result, LocalDate.now().toEpochDay()) }
+            onDone(ArcadeOutcome(record, fromLevel + unlocked))
+        }
+    }
+
+    fun setCosmetic(c: Cosmetic) {
+        viewModelScope.launch {
+            services.settings.updateGameProgress { p -> (if (c.isTrail) p.copy(trail = c) else p.copy(suit = c)) to Unit }
+        }
     }
     fun playing(p: Boolean) { services.presence.playing.value = p }
     override fun onCleared() { services.presence.playing.value = false }
@@ -121,6 +163,8 @@ fun GamesHubScreen(services: EfAiServices, scene: BlackHoleSceneController, acti
     val bestReflex by vm.bestReflex.collectAsStateWithLifecycle()
     val bestPuzzle by vm.bestPuzzle.collectAsStateWithLifecycle()
     val quizzes by vm.quizzes.collectAsStateWithLifecycle()
+    val progress by vm.progress.collectAsStateWithLifecycle()
+    val today = remember { LocalDate.now().toEpochDay() }
     LaunchedEffect(Unit) { scene.setFocus(SceneFocus.CONTENT) }
     Column(Modifier.fillMaxSize().background(Color(0xB3030510))) {
         SceneTopBar(stringResource(R.string.portal_play), onBack = actions.back)
@@ -131,6 +175,15 @@ fun GamesHubScreen(services: EfAiServices, scene: BlackHoleSceneController, acti
             return@Column
         }
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { DailyMissions(GameCenter.missionProgress(progress, today)) }
+            item { SectionTitle(stringResource(R.string.games_section_arcade)) }
+            item { GameCard(Icons.Filled.FlightTakeoff, R.string.game_glider, R.string.game_glider_desc, stringResource(R.string.arcade_best, progress.bestOf(GameId.GLIDER))) { actions.openGame(GameId.GLIDER.id) } }
+            item {
+                val stars = progress.levelStars.values.sum()
+                GameCard(Icons.Filled.Terrain, R.string.game_platformer, R.string.game_platformer_desc, stringResource(R.string.plat_stars, stars) + " · " + stringResource(R.string.ach_progress, progress.levelsCompleted, Platformer.LEVEL_COUNT)) { actions.openGame(GameId.PLATFORMER.id) }
+            }
+            item { GameCard(Icons.AutoMirrored.Filled.DirectionsRun, R.string.game_runner, R.string.game_runner_desc, stringResource(R.string.arcade_best, progress.bestOf(GameId.RUNNER))) { actions.openGame(GameId.RUNNER.id) } }
+            item { SectionTitle(stringResource(R.string.games_section_classic)) }
             item { GameCard(Icons.Filled.Bolt, R.string.game_reflex, R.string.game_reflex_desc, stringResource(R.string.games_best, bestReflex)) { actions.openGame("reflex") } }
             item { GameCard(Icons.Filled.GridOn, R.string.game_puzzle, R.string.game_puzzle_desc, stringResource(R.string.games_solved, bestPuzzle)) { actions.openGame("puzzle") } }
             item { GameCard(Icons.Filled.Quiz, R.string.game_quest, R.string.game_quest_desc, null) { actions.openGame("quest") } }
@@ -142,7 +195,85 @@ fun GamesHubScreen(services: EfAiServices, scene: BlackHoleSceneController, acti
                     }
                 }
             }
-            item { Text(stringResource(R.string.games_fair_note), style = MaterialTheme.typography.bodySmall, color = EfAiColors.textMuted) }
+            item { SectionTitle(stringResource(R.string.games_achievements)) }
+            items(GameCenter.ACHIEVEMENTS, key = { it.id }) { a -> AchievementRow(a, progress) }
+            item { SectionTitle(stringResource(R.string.games_cosmetics)) }
+            item { CosmeticPicker(progress, vm::setCosmetic) }
+            item {
+                SectionTitle(stringResource(R.string.games_stats))
+                Text(
+                    stringResource(R.string.games_stat_line, progress.plays.values.sum(), progress.seconds.values.sum() / 60),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            item { Text(stringResource(R.string.games_fair_note), style = MaterialTheme.typography.bodySmall, color = EfAiColors.textMuted, modifier = Modifier.navigationBarsPadding()) }
+        }
+    }
+}
+
+@Composable
+private fun DailyMissions(missions: List<Pair<Mission, Int>>) {
+    GlassPanel(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.games_daily), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.games_daily_note), style = MaterialTheme.typography.bodySmall, color = EfAiColors.textMuted)
+        missions.forEach { (m, v) ->
+            val done = v >= m.target
+            Column(Modifier.padding(top = 10.dp).semantics(mergeDescendants = true) {}) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(missionLabel(m), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text(
+                        if (done) stringResource(R.string.games_mission_done) else stringResource(R.string.ach_progress, v, m.target),
+                        style = MaterialTheme.typography.labelMedium, color = if (done) EfAiColors.success else EfAiColors.textMuted,
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = { (v.toFloat() / m.target).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(4.dp).clip(RoundedCornerShape(2.dp)),
+                    color = if (done) EfAiColors.success else EfAiColors.gold,
+                    trackColor = Color(0x22FFFFFF),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AchievementRow(a: Achievement, p: GameProgress) {
+    val unlocked = a.id in p.achievements
+    val value = a.progress(p).coerceAtMost(a.target)
+    GlassPanel(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, padding = 12.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (unlocked) Icons.Filled.EmojiEvents else Icons.Filled.Lock, null, tint = if (unlocked) EfAiColors.gold else EfAiColors.textMuted)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(achievementTitle(a.id), style = MaterialTheme.typography.bodyLarge, color = if (unlocked) EfAiColors.text else EfAiColors.textMuted)
+                a.reward?.let { Text(stringResource(R.string.ach_reward, cosmeticName(it)), style = MaterialTheme.typography.bodySmall, color = EfAiColors.textMuted) }
+            }
+            Text(stringResource(R.string.ach_progress, value, a.target), style = MaterialTheme.typography.labelMedium, color = if (unlocked) EfAiColors.success else EfAiColors.textMuted)
+        }
+    }
+}
+
+@Composable
+private fun CosmeticPicker(p: GameProgress, onPick: (Cosmetic) -> Unit) {
+    val owned = p.unlockedCosmetics
+    GlassPanel(Modifier.fillMaxWidth()) {
+        listOf(R.string.games_trail to Cosmetic.entries.filter { it.isTrail }, R.string.games_suit to Cosmetic.entries.filter { !it.isTrail }).forEach { (title, list) ->
+            Text(stringResource(title), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp, bottom = 6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                list.forEach { c ->
+                    val has = c in owned
+                    val selected = c == p.trail || c == p.suit
+                    val name = cosmeticName(c)
+                    Box(
+                        Modifier.size(44.dp).clip(CircleShape).background(Color(c.color).copy(alpha = if (has) 1f else 0.25f))
+                            .border(if (selected) 3.dp else 1.dp, if (selected) Color.White else EfAiColors.outline, CircleShape)
+                            .clickable(enabled = has, role = Role.RadioButton, onClickLabel = name) { onPick(c) }
+                            .semantics { contentDescription = name; stateDescription = if (selected) "✓" else if (has) "" else "🔒" },
+                        contentAlignment = Alignment.Center,
+                    ) { if (!has) Icon(Icons.Filled.Lock, null, tint = Color(0xCCFFFFFF), modifier = Modifier.size(18.dp)) }
+                }
+            }
         }
     }
 }
@@ -163,7 +294,7 @@ private fun GameCard(icon: ImageVector, title: Int, desc: Int, meta: String?, on
 }
 
 @Composable
-private fun rememberFeedback(settings: AppSettings): Pair<Blips?, (Int) -> Unit> {
+internal fun rememberFeedback(settings: AppSettings): Pair<Blips?, (Int) -> Unit> {
     val view = LocalView.current
     val blips = remember(settings.soundEnabled) { if (settings.soundEnabled) Blips() else null }
     DisposableEffect(blips) { onDispose { blips?.release() } }
@@ -195,7 +326,7 @@ fun ReflexGameScreen(services: EfAiServices, scene: BlackHoleSceneController, ba
         if (!running) return@LaunchedEffect
         game.start(withFrameMillis { it })
         while (running && !game.over) { now = withFrameMillis { it } }
-        if (game.over) { running = false; blips?.win(); vm.submit("reflex", game.score) { record = it } }
+        if (game.over) { running = false; blips?.win(); vm.finish(RunResult(GameId.REFLEX, game.score, 0, mapOf("score" to game.score))) { record = it.record } }
     }
 
     fun tap() {
@@ -296,7 +427,7 @@ fun PuzzleGameScreen(services: EfAiServices, scene: BlackHoleSceneController, ba
                                 .clickable(enabled = !puzzle.solved, role = Role.Button, onClickLabel = lbl) {
                                     puzzle.press(r, c); hint = null; tick++
                                     haptic(HapticFeedbackConstants.CLOCK_TICK)
-                                    if (puzzle.solved && !counted) { counted = true; blips?.win(); vm.submit("puzzle", best + 1) }
+                                    if (puzzle.solved && !counted) { counted = true; blips?.win(); vm.finish(RunResult(GameId.PUZZLE, best + 1, 0, mapOf("solved" to 1))) }
                                 }
                                 .semantics { contentDescription = lbl; stateDescription = st },
                         )
