@@ -1,0 +1,10 @@
+{
+  "title": "Kozmik Başlangıç Görevi",
+  "questions": [
+    {"prompt": "Kara deliğin çevresinde ışığın bile kaçamadığı sınıra ne denir?", "options": ["Olay ufku", "Foton küresi", "Akresyon diski", "Nötron yıldızı"], "answerIndex": 0, "explanation": "Olay ufku, içinden hiçbir şeyin geri dönemediği sınırdır."},
+    {"prompt": "Kara deliğin etrafında dönen, ısınıp parlayan madde halkası nedir?", "options": ["Kuyruklu yıldız", "Akresyon diski", "Asteroit kuşağı", "Nebula"], "answerIndex": 1, "explanation": "Akresyon diski sürtünmeyle ısınır ve çok parlak ışıma yapar."},
+    {"prompt": "Kütleçekiminin ışığı bükmesine ne ad verilir?", "options": ["Kırılma", "Yansıma", "Kütleçekimsel merceklenme", "Kızıla kayma"], "answerIndex": 2, "explanation": "Büyük kütleler uzay-zamanı büktüğü için ışık eğri yol izler."},
+    {"prompt": "Bize doğru hareket eden disk tarafı neden daha parlak görünür?", "options": ["Doppler ışıması", "Daha soğuk olduğu için", "Yıldızlar arkasında olduğu için", "Rastgele"], "answerIndex": 0, "explanation": "Göreli hızlarda bize yaklaşan madde ışığını öne doğru yoğunlaştırır."},
+    {"prompt": "Solucan delikleri bugün için nasıl bir kavramdır?", "options": ["Gözlenmiş ve kanıtlanmış", "Kuramsal / varsayımsal", "Güneş sisteminde bulunur", "Bir tür gezegen"], "answerIndex": 1, "explanation": "Solucan delikleri denklemlerde mümkün ama hiç gözlenmedi; EfAi'deki geçiş sanatsal bir yorumdur."}
+  ]
+}

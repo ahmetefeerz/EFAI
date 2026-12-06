@@ -1,0 +1,12 @@
+EfAi
+Copyright 2026 EfAi contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes software developed by third parties; see
+THIRD_PARTY_NOTICES.md for the list of dependencies and their licenses.
+
+All visual assets of EfAi (black-hole shaders, avatar shapes, icons, colors) were authored
+for this project and are covered by the same license. No third-party images, fonts, sounds
+or 3D models are bundled. Reference images used for art direction are NOT part of the
+repository or the app.

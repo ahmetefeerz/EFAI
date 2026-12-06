@@ -1,0 +1,100 @@
+package app.efai.domain.scene
+
+import app.efai.domain.model.AmbientTheme
+import app.efai.domain.model.AvatarConfig
+import app.efai.domain.model.AvatarMood
+import app.efai.domain.model.CinematicMode
+import app.efai.domain.model.DiskPalette
+import app.efai.domain.model.GraphicsProfile
+import app.efai.domain.model.PowerMode
+import app.efai.domain.model.QualityTier
+import app.efai.domain.chat.ThoughtShape
+import kotlinx.coroutines.flow.StateFlow
+
+/** Which screen the scene is behind. Drives framing, dimming and frame-rate. */
+enum class SceneFocus {
+    /** Home: full cinematic view, portals visible. */
+    HOME,
+    /** Chat/content over the scene: dimmed, slower idle, avatar small. */
+    CONTENT,
+    /** Avatar editor: avatar framed large. */
+    AVATAR_EDITOR,
+    /** Fully covered by an opaque screen: render at a trickle (or not at all). */
+    COVERED,
+}
+
+data class SceneAppearance(
+    val avatar: AvatarConfig = AvatarConfig(),
+    val palette: DiskPalette = DiskPalette.GOLDEN_HORIZON,
+    val particleDensity: Float = 0.7f,
+    val ambient: AmbientTheme = AmbientTheme.DEEP_SPACE,
+    /** Seasonal tint 0..3 (winter, spring, summer, autumn) or -1 for none. */
+    val season: Int = -1,
+)
+
+/** Low-frequency status the renderer publishes (only on change / about once a second, never per frame). */
+data class SceneStatus(
+    val running: Boolean = false,
+    val state: CinematicState = CinematicState.IDLE_ORBIT,
+    val effectiveTier: QualityTier = QualityTier.MEDIUM,
+    val averageFps: Float = 0f,
+    val recovering: Boolean = false,
+    /** True when the device can't run the 3D scene at all and the static fallback is shown. */
+    val fallback: Boolean = false,
+    /** Launch cinematic phase; DONE once the home scene is fully revealed. */
+    val introPhase: IntroPhase = IntroPhase.PENDING,
+)
+
+/**
+ * Narrow, semantic boundary between the Kotlin app and the real-time renderer. The app sends
+ * meaningful events; frame loops, uniforms, particles and GPU resources stay inside the renderer.
+ * No AI provider secret or chat content ever crosses this boundary.
+ */
+interface BlackHoleSceneController {
+    val status: StateFlow<SceneStatus>
+
+    fun onQuestionSubmitted(requestId: String, orbitSeed: Long, mode: CinematicMode)
+    fun onFirstToken(requestId: String)
+    fun onAnswerCompleted(requestId: String, shape: ThoughtShape)
+    fun onRequestFailed(requestId: String)
+    fun onRequestCancelled(requestId: String)
+    fun skipCinematic()
+    fun returnHome()
+    fun enterOrbit(orbitSeed: Long)
+
+    fun setQualityProfile(profile: GraphicsProfile, autoAdjust: Boolean, powerMode: PowerMode)
+    fun setReducedMotion(enabled: Boolean)
+    /** Phone-tilt camera parallax. Never active while reduced motion is on. */
+    fun setMotionParallax(enabled: Boolean)
+    fun setAppearance(appearance: SceneAppearance)
+    fun setAvatarMood(mood: AvatarMood)
+    fun setFocus(focus: SceneFocus)
+    /** Portal ring rotation in radians (user drag). */
+    fun setPortalRotation(rotation: Float)
+    /** A touch on the scene (normalised coordinates) — produces a small, local light response. */
+    fun onTouch(x: Float, y: Float)
+
+    /** Starts the launch cinematic chosen by [IntroPolicy] (NONE simply reveals the scene). */
+    fun startIntro(variant: IntroVariant)
+    /** The home screen is composed: the intro may finish (it holds near the horizon until then). */
+    fun releaseIntro()
+    /** Jump to the reveal (used when the renderer starts very late). */
+    fun skipIntro()
+    /** A new opening of the app: forget the previous intro and wait (black) for [startIntro]. */
+    fun prepareOpening()
+    /**
+     * Single tap during the long intro: hand over to the short one, blended from the picture on
+     * screen. Returns true if it switched (false: too late, the dive is already ending and simply
+     * continues into its own reveal).
+     */
+    fun requestShortIntro(): Boolean
+    /** Pinch or drag during the long intro: pauses the dive for free inspection. Returns false if too late. */
+    fun beginInspect(): Boolean
+    /** Inspection input: pan as a fraction of the view size, pinch [zoom] factor (>1 = closer). */
+    fun onInspectGesture(panX: Float, panY: Float, zoom: Float)
+    /** Finger lifted with velocity (view sizes per second): the camera glides to a soft stop. */
+    fun onInspectFling(velocityX: Float, velocityY: Float)
+
+    fun pause()
+    fun resume()
+}

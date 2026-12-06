@@ -1,0 +1,74 @@
+package app.efai.core.scene
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.opengl.GLSurfaceView
+import android.view.Choreographer
+import android.view.MotionEvent
+
+/**
+ * GLSurfaceView in RENDERMODE_WHEN_DIRTY driven by a Choreographer pacer: we only request a frame
+ * when the current cap (set by the renderer from tier/focus/idle/reduced-motion) says one is due.
+ * A cap of 0 stops requesting frames entirely (scene covered or paused) — no idle GPU work.
+ */
+@SuppressLint("ViewConstructor")
+internal class SceneView(context: Context, private val engine: SceneEngine) : GLSurfaceView(context) {
+
+    @Volatile private var fpsCap = 30
+    private val tilt = MotionTilt(context, engine)
+    private var lastRequestNs = 0L
+    private var running = false
+
+    private val frameCallback = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!running) return
+            val cap = fpsCap
+            if (cap > 0) {
+                // 0.5 ms slack so a 60 Hz cap on a 60 Hz display doesn't drop every other vsync.
+                val minInterval = 1_000_000_000L / cap - 500_000L
+                if (frameTimeNanos - lastRequestNs >= minInterval) {
+                    lastRequestNs = frameTimeNanos
+                    requestRender()
+                }
+            }
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    init {
+        setEGLContextClientVersion(3)
+        setEGLConfigChooser(8, 8, 8, 8, 0, 0)
+        preserveEGLContextOnPause = true
+        setRenderer(BlackHoleRenderer(engine, context.assets) { cap -> fpsCap = cap })
+        renderMode = RENDERMODE_WHEN_DIRTY
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        engine.onMotionAllowedChanged = { post { tilt.setActive(running && engine.motionAllowed) } }
+    }
+
+    fun start() {
+        if (running) return
+        running = true
+        onResume()
+        engine.resume()
+        fpsCap = 30
+        requestRender()
+        Choreographer.getInstance().postFrameCallback(frameCallback)
+        tilt.setActive(engine.motionAllowed)
+    }
+
+    fun stop() {
+        if (!running) return
+        running = false
+        tilt.setActive(false)
+        Choreographer.getInstance().removeFrameCallback(frameCallback)
+        engine.pause()
+        onPause()
+        engine.mutableStatus.value = engine.mutableStatus.value.copy(running = false)
+    }
+
+    /** Wakes the pacer immediately after a cap of 0 (e.g. focus returned from COVERED). */
+    fun nudge() { if (running) requestRender() }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean = false
+}

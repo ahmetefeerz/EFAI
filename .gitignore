@@ -1,0 +1,33 @@
+# Gradle / build
+.gradle/
+build/
+**/build/
+.kotlin/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Secrets — never commit
+.env
+*.env
+!.env.example
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+google-services.json
+
+# Release outputs are produced locally (see docs/RELEASE_GUIDE.md)
+release/*.apk
+release/*.aab
+release/*.idsig
+
+# Logs
+*.log

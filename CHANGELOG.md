@@ -1,0 +1,83 @@
+# Changelog
+
+Biçim: [Keep a Changelog](https://keepachangelog.com/), sürümleme: SemVer.
+
+## [Yayınlanmadı]
+
+### Eklendi
+- Ses seçici: 14 doğal ses (4 HD, 8 çok dilli, 2 standart) Kadın / Erkek sekmelerinde; dokununca
+  seçilir ve örnek çalar. Tanıtıma "Sesini seç" adımı (4 adım), Ayarlar'da aynı seçici.
+  Varsayılan ses Ava HD. Katalog paylaşılan protokolde; Ktor ve Vercel proxy aynı listeyi kabul eder.
+- Doğal okuma sesi: yanıtlar Microsoft Azure nöral sesleriyle (Türkçe: Emel / Ahmet) okunur; istek
+  EfAi sunucusundaki yeni `/v1/speech` üzerinden geçer, anahtar yalnızca sunucuda. Ayarlar'da
+  "Okuma sesi: Doğal / Telefonun sesi" ve "Ses: Kadın / Erkek". Sunucuda anahtar yoksa, kota
+  dolarsa veya ağ hatasında telefonun sesi kaldığı yerden devam eder. Günlük karakter sınırları
+  ücretsiz katmanı korur. Proxy ve Ktor backend 1.2.0.
+- Sesli konuşma: mikrofona dokunup konuş, soru kendiliğinden gönderilir ve yanıt telefonun ses
+  motoruyla okunur. Her yanıt için "Sesli oku" düğmesi; Ayarlar'da Kapalı / Sesli sorularda / Her
+  zaman seçeneği. Cihaz içi ses tanıma tercih edilir; EfAi sesi kendi sunucusuna göndermez.
+- Mesajlaşma tarzı sohbet: balonlar, saat, ✓/✓✓, gün ayırıcıları, yazıyor animasyonu, mikrofon/gönder
+  düğmesi.
+- Etkileşimli kara delik: uzun açılış sırasında iki parmakla yakınlaştırma, tek parmakla kamera
+  yörüngesi (momentum ve sınırlarla). 8 sn dokunulmazsa ana ekrana kendiliğinden geçilir.
+- AI yanıtları için Markdown görünümü: başlık, madde, alıntı, kod, tablo; 3+ sütunlu tablolar
+  telefonda satır kartları olarak. Ürün denetim raporu: `docs/PRODUCT_AUDIT.md`.
+- Vercel proxy (`efai-proxy.vercel.app`) canlıda; release paketleri bu adrese bağlı derlendi.
+  `/v1/status` artık yalnızca evet/hayır `checks` alanı (anahtar var mı, sır ≥32 karakter mi) döner;
+  hiçbir değer veya uzunluk göstermez.
+
+- Hareketle bakış: telefon eğildiğinde kamera kara deliğin çevresinde hafifçe döner (oyun dönüş
+  vektörü sensörü; ~7° yatay, ~4° dikey). Nötr duruş birkaç saniyede kullanıcıya uyar. Ayarlar ›
+  Deneyim'den kapatılabilir; hareket azaltma, açılış sineması ve soru geçişi sırasında devre dışı;
+  uygulama arka plandayken sensör bırakılır.
+
+### Değişti
+- Uzun açılış artık her açılışta (ve 30 sn+ arka plandan dönüşte) oynuyor; dokununca mevcut kısa
+  açılışa siyah ekran olmadan, çapraz geçişle devrediyor.
+- Proxy/backend prompt'u: yalnızca Markdown, HTML yok, tablolar en fazla 3 kısa sütun.
+- İmzalı release paketleri (`EfAi-0.1.0-release.apk/.aab`) kullanıcının yükleme anahtarıyla üretiliyor;
+  `scripts/sign-release.ps1` şifreyi yalnızca bellekte tutar ve derlemeden önce doğrular.
+- Uygulama kimliği (Play paket adı) `com.ahmetefe.efai` oldu (debug: `com.ahmetefe.efai.debug`).
+  Kotlin paketleri/namespace `app.efai` olarak kaldı; Play'de görünmez.
+
+### Düzeltildi
+- AI yanıtlarında ham `|` tablo metni ve `<br>` gibi HTML etiketleri görünüyordu.
+- Quiz seçenekleri dokunuşa tepki vermiyordu: cevap kaydediliyor ama ekran yenilenmiyordu
+  (LazyColumn öğeleri Compose'un izleyemediği düz alanı okuyordu). Oyna ve Benim Evrenim quiz
+  ekranları artık Compose durumuyla çalışıyor; telefonda doğrulandı.
+- Otomatik yanıt dili: model, soru İngilizce olsa bile Türkçe cevap verebiliyordu. Sistem talimatı
+  hem Ktor backend'de hem Vercel proxy'de "son mesajın dilinde yanıt ver" olarak sıkılaştırıldı.
+- Açılış sineması: 3 sn'lik gerçek zamanlı kara delik girişi (derin uzay → disk belirişi →
+  merceklenme → parçacık girdabı → olay ufku → ana ekrana kesintisiz geçiş). Video değil; ana sahneyi
+  çizen aynı renderer ile oynatılır ve karanlık merkez doğrudan gerçek ana ekrana açılır.
+- Akıllı açılış politikası: ilk açılış tam (3 sn), sonrakiler kısa (0,9 sn), arka plandan dönüş yok,
+  azaltılmış hareket/sinematik kapalı ise 0,45 sn sade geçiş. Dokunarak atlanabilir (TalkBack etiketi
+  "Girişi atla", 6 dilde).
+- İsteğe bağlı sessiz açılış sesi (cihazda sentezlenir, ek dosya yok); yalnızca ses ayarı açık, zil
+  modu normal ve görüşme yokken çalar.
+- Android 12+ sistem açılış ekranı siyah ve simgesiz: ikinci bir splash görünmez.
+
+## [0.1.0] — 2026-12-06
+
+İlk sürüm. Android emülatöründe doğrulandı; fiziksel cihazda henüz doğrulanmadı (bkz. docs/QUALITY_REPORT.md).
+
+### Düzeltildi (emülatör doğrulaması sırasında)
+- Otomatik grafik kademesi kare sınırı altında yükselmiyordu: kare aralığı yerine örneklenen gerçek
+  iş süresi (`glFinish`) kullanılıyor.
+- Backend, `Accept: text/event-stream` isteklerinde hata yanıtlarını 406'ya çeviriyordu.
+- Tanıtım başlığı kontrastı, gölge pusu, avatar parıltı kutusu, kapı etiketi kırpılması,
+  Ultra'da kromatik saçak ve disk moiresi.
+
+### Eklendi
+- Gerçek zamanlı GLES3 kara delik sahnesi, sinematik soru/yanıt akışı, Otomatik/Ultra/Yüksek/Orta/Düşük
+  profiller, termal ve kare süresine göre otomatik ayar, 2D yedek sahne.
+- 4 avatar ailesi ve canlı editör; disk paleti, ortam teması, parçacık yoğunluğu.
+- Akışlı sohbet, iptal, tekrar deneme, kopyalama, paylaşma, yıldızlama, devam seçenekleri,
+  Hızlı/Derin tercihi, Konuş/Keşfet/Üret giriş ekranları.
+- Canlı yanıtlar: plan, quiz, bilgi kartları, fikir tahtası, hikâye kartı (şema doğrulamalı).
+- Benim Evrenim: galaksi haritası/liste, arama, filtre, sabitleme, arşiv, silme, nesneler, dünya hafızası.
+- Oyunlar: Foton Yakala, Yıldız Söndür, Bilgi Görevi (çevrimdışı).
+- Sessiz eşlik (odak zamanlayıcı), konuşma tohumları, kozmik fotoğraf.
+- Şifreli yerel depolama, Markdown dışa aktarma, tüm veriyi silme, ayarları sıfırlama.
+- Ktor Groq proxy backend: anonim oturum, hız sınırı, günlük kota, model allowlist ve
+  yönlendirici, yedek model, SSE, log redaksiyonu, Dockerfile.

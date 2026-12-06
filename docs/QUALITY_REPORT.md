@@ -1,0 +1,216 @@
+# EfAi — Kalite Raporu (v0.1.0, 2026-12-06)
+
+Bu rapor yalnızca **gerçekten çalıştırılan** kontrolleri "geçti" olarak listeler. Yapılamayanlar
+nedenleriyle ayrı bölümdedir.
+
+## Ortam
+
+| Öğe | Değer |
+|---|---|
+| İşletim sistemi | Windows 11 Pro 10.0.26200 |
+| JDK | IntelliJ IDEA 2026.2.3 içindeki JBR 25 (jlink yok — bkz. DECISIONS D8) |
+| Gradle / AGP / Kotlin | 9.9.3 / 9.5.3 / 2.5.0 |
+| Android SDK | platforms android-36, 37.0, 37.2; build-tools 36.0.0, 37.0.0 |
+| Android emülatörü | Emulator 37.3.10, AVD `efai36` (pixel_7 profili, 1080×2400, 60 Hz), sistem imajı android-36 google_apis x86_64, WHPX, `-gpu host` |
+| Fiziksel Android cihaz | **Yok** |
+
+> **Emülatör uyarısı:** Emülatördeki GPU, ana bilgisayar GPU'sunun çeviri katmanıdır. Aşağıdaki FPS/süre
+> değerleri yalnızca *işlevsel* kanıttır (shader derlenir, akış çalışır, kare temposu tutarlıdır);
+> gerçek telefon performansını, ısınmayı veya pil tüketimini **temsil etmez**.
+
+## Geçen kontroller
+
+| Kontrol | Komut | Sonuç |
+|---|---|---|
+| Tüm modüllerin derlenmesi + birim testleri | `./gradlew test lintDebug` | **91/91 test geçti, 0 hata** |
+| — `shared:protocol` | | 8 test (JSON sözleşmesi, ileri uyumluluk) |
+| — `core:domain` | | 38 test (CinematicMachine, QualityGovernor — kare sınırı altında iş süresiyle yükseltme/düşürme dahil, oyun kuralları, StructuredValidator, sohbet mantığı) |
+| — `backend` | | 21 test (oturum/jeton, hız sınırı, günlük kota, model allowlist, ücretli model engeli, yönlendirme/yedek, 429/5xx/zaman aşımı, SSE, NOT_CONFIGURED, istek boyutu) |
+| — `core:data` (Robolectric) | | 16 test (SSE istemcisi, hata eşleme, 401 yenileme, çevrimdışı; ChatRepository: gönder, iptal, hata kaydı, tekrar dene, silme, taslak, yapısal görev) |
+| — `app` akış testleri (Robolectric + Compose) | `./gradlew :app:testDebugUnitTest` | 8 test: ilk açılış + atlanabilir tanıtım; ana ekrandan soru → akışlı yanıt + devam seçenekleri (mock sunucu); sunucu hatası dürüstçe gösterilir + tekrar dene; konuşmayı kalıcı silme; bulmaca oynanabilir + oyunları kapatma; refleks oyunu çevrimdışı başlar; grafik profili kalıcı; avatar değişikliği anında kaydedilir |
+| Android lint | `./gradlew lintDebug` | **0 hata.** Kalan uyarılar aşağıda |
+| Debug APK | `./gradlew :app:assembleDebug` | Üretildi, 24.396.136 bayt |
+| Release APK (R8 + kaynak küçültme) | `./gradlew :app:assembleRelease` | Üretildi, 2.438.249 bayt, **imzasız** (keystore.properties yok) |
+| Release AAB | `./gradlew :app:bundleRelease` | Üretildi, 5.738.660 bayt, **imzasız** (META-INF imza dosyası yok) |
+| APK imza doğrulama | `apksigner verify --print-certs -v` | Debug APK: **Verifies**, v2 şeması, 1 imzalayan (Android debug anahtarı). Release APK: doğrulama başarısız (beklenen: imzasız) |
+| Paket meta verisi | `aapt2 dump badging` | `com.ahmetefe.efai`, versionCode 1, versionName 0.1.0, minSdk 26, targetSdk 36, compileSdk 37 |
+| Backend fat JAR | `./gradlew -Pefai.jvmOnly=true :backend:buildFatJar` | `efai-backend.jar` 17,5 MB |
+| Backend duman testi (anahtarsız) | `java -jar efai-backend.jar` + curl | `/health` → `ok`; `/v1/status` → `configured:false`, tüm roller false; `/v1/session` → jeton; jetonsuz `/v1/chat` → 401. Başlangıç logunda anahtar yalnızca `groqKey=missing` olarak görünür, prompt/yanıt logu yok |
+| Gizli bilgi taraması (son paketler dahil) | `grep` (gsk_/sk-/AKIA/özel anahtar/ghp_/AIza kalıpları; .jks/.keystore/.env/keystore.properties dosyaları; APK dex+arsc içinde `gsk_` ve `api.groq.com`) | Temiz. Tek eşleşme `backend/.env.example` içindeki sahte yer tutucu `gsk_replace_me_with_your_own_key` |
+| Lisans kontrolü | Bağımlılık listesinin elle incelenmesi (THIRD_PARTY_NOTICES.md) | Hepsi Apache-2.0/MIT/EPL uyumlu; üçüncü taraf görsel/font/ses/model yok |
+
+SHA-256 özetleri: `release/SHA256SUMS.txt`.
+
+### Kalan lint uyarıları (bilinçli)
+
+- `OldTargetApi` — targetSdk 36 (API 37 davranışları gerçek cihazda test edilmeden yükseltilmedi).
+- `ObsoleteSdkInt` — `mipmap-anydpi-v26` klasörü (ad değiştirince AAPT simgeyi bulamadı; zararsız).
+- `Typos` (2) — Türkçe "adres", "adım adım" İngilizce sözlükle yanlış pozitif.
+- `PluralsCandidate` (4) — Türkçede sayıdan sonra isim tekil kalır; çoğul kaynağı gerekmez.
+- `UseKtx` (1) — `Bitmap.createBitmap` yerine KTX önerisi, işlevsel değil.
+
+## Emülatörde doğrulananlar (AVD `efai36`)
+
+| Kontrol | Yöntem | Sonuç |
+|---|---|---|
+| Debug APK kurulumu ve açılış | `adb install -r` + başlatıcı | Kuruldu, açıldı, çökme yok |
+| Shader derlemesi — 4 kademe | Ayarlar › Grafik'te Ultra/Yüksek/Orta/Düşük seçimi + `logcat` | Dördü de derlendi; `ShaderException` veya 2D'ye düşüş yok |
+| Sinematik akış | Yerel sahte sağlayıcı ile soru gönderme (aşağıya bkz.) | ORBIT → APPROACH → WORMHOLE → ARRIVAL → ANSWER gözle izlendi; akışlı yanıt, devam seçenekleri, canlı plan (işaretlenebilir) çalıştı |
+| Dürüst hata | Backend anahtarsız (`NOT_CONFIGURED`) | Sahte yanıt yok; "sunucu yapılandırılmamış" mesajı + tekrar dene + taslak korundu |
+| Evren haritası, oyunlar, avatar editörü, ayarlar | Elle gezinme (`uiautomator` ile dokunma) | Hepsi açıldı ve çalıştı; refleks ve bulmaca oynandı |
+| Kare temposu — elle seçilen kademe, etkileşim sırasında | `dumpsys SurfaceFlinger --timestats` (present→present), 15 sn | Ultra 61,85 FPS (p50 16 / p95 19 ms); Yüksek 61,88 FPS; Orta 30,45 FPS (45 sınırı 60 Hz ekranda 30'a iner); Düşük 30,45 FPS (p50 33 / p95 34 ms) |
+| Otomatik kademe | Taze kurulum, ana ekranda bekleme, Ayarlar'daki "Şu an" satırı | Düşük → Orta → Yüksek'e tırmandı (dengeli modun tavanı), salınım yok. Yüksek'te etkileşim sırasında 61,92 FPS (p50 16 / p95 18 ms), boşta tasarım gereği 30 FPS |
+| 3 dk kararlılık (Otomatik) | Ana ekran, sürekli sahne | Çökme/ANR yok; PSS ≈ 131 MB |
+| Soğuk başlangıç (`am start -W -S`, 10 tekrar) | TotalTime | 1052, 1068, 1097, 1097, 1098, 1111, 1167, 1211, 1240, 2140 ms → p50 ≈ 1105 ms, p90 1240 ms, en kötü 2140 ms (hedef <2,5 sn; yalnızca emülatör) |
+| Release (R8 + küçültme) çalışma zamanı | İmzasız release APK'nın geçici kopyası scratchpad'de yerel **debug** anahtarıyla imzalanıp kuruldu (kopya sonra silindi; `release/` içindeki dosya imzasız kaldı) | Açıldı (TotalTime 688 ms); tanıtım, oyunlar, Benim Evrenim, ayarlar çalıştı; yeniden başlatmada tercihler korundu; FATAL/serileştirme hatası yok. Release yalnızca HTTPS kabul ettiğinden sohbet bu yapıda yerel backend ile denenmedi |
+| Bellek (açılıştan 20 sn sonra) | `dumpsys meminfo` | TOTAL PSS 132.485 KB, RSS 230.332 KB |
+
+### Gerçek Groq ile uçtan uca test (2026-12-06)
+
+Backend, kullanıcının Groq anahtarıyla yalnızca ortam değişkeninden (`backend/.env`, git'e girmez)
+çalıştırıldı. Anahtarın gördüğü 11 modelden backend 3 sohbet modelini kullanılabilir buldu
+(`Model list refreshed: 3 usable of 11 visible`). Rol ataması: Hızlı `openai/gpt-oss-20b`,
+Derin ve yapısal `openai/gpt-oss-120b`, yedek `qwen/qwen3.8-27b`.
+
+| Kontrol | Sonuç |
+|---|---|
+| `/v1/status` | `configured:true`, dört rol de `true`, ücretli yönlendirme kapalı |
+| curl: Hızlı (akışsız) | HTTP 200, 0,69 sn, Türkçe yanıt |
+| curl: Derin (akışsız) | HTTP 200, 0,45 sn, Türkçe yanıt |
+| curl: SSE akışı | `meta` olayı sonra parça parça `delta` olayları; HTTP 200 |
+| Emülatörde uygulama: soru gönder | Akışlı gerçek yanıt (üst akış 562 ms); sinematik geçiş sürerken metin okunabilir; kopyala/paylaş/kaydet ve 6 devam seçeneği göründü (ekran 18) |
+| "Bunu göreve çevir" (yapısal çıktı) | `structured` rolü, gpt-oss-120b, 1,58 sn; şema doğrulamasından geçen 5 adımlı işaretlenebilir plan (ekran 19) |
+| Log gizliliği | Backend logunda yalnızca rol/model/durum/süre var; prompt ve yanıt metni yok (içerik kelimeleriyle grep: 0 eşleşme) |
+
+Gözlem: Testte bir akış yanıtı uydurma bir bilgi içerdi. Bu model davranışıdır; uygulamadaki
+"yapay zekâ hata yapabilir" bilgilendirmesi bu yüzden var. Ücretsiz katman kotası/limitleri bu kısa
+testte aşılmadı; 429 yolu birim testlerle doğrulandı, gerçek kotayla denenmedi.
+
+### Emülatörde bulunup düzeltilen hatalar
+
+| Hata | Düzeltme |
+|---|---|
+| `Accept: text/event-stream` isteğinde backend hataları 406 dönüyor, gerçek hata kodu kayboluyordu | Hata ve akışsız yanıtlar açıkça JSON `respondText`; regresyon testi eklendi |
+| Otomatik kademe kare sınırı altında hiç yükselmiyordu (aralık hep bütçeye eşit) | `QualityGovernor.onWorkSample`: her 20 karede `glFinish` ile gerçek iş süresi ölçülür; yükseltme/düşürme bununla karar verir; 3 regresyon testi |
+| Tanıtım başlığı koyu panelde siyah görünüyordu | Temada `LocalContentColor` varsayılanı |
+| Gölge bölgesinde kahverengi pus | Analitik parıltı yakalanan ışınlarda sıfırlandı |
+| Avatar parıltısında kare kutu kenarı | Kenar sönümlemesi |
+| Kapı etiketi ekran kenarında kırpılıyordu | Konum sınırlandı, 2 satır izin |
+| Ultra'da gökkuşağı yıldız saçakları ve disk moiresi | Kromatik sapma 0,0035 → 0,0012; filament gürültü frekansı düşürüldü |
+
+### Ekran görüntüleri (`docs/screenshots/`, hepsi emülatördeki gerçek uygulamadan)
+
+01–02 tanıtım, 03 ana ekran (son shader'lar, Otomatik/Yüksek), 04 yazarken, 05 anahtarsız backend hatası,
+06–10 sinematik akış ve canlı plan, 11 evren haritası, 12 ayarlar, 13 Ultra, 14–16 oyunlar, 17 avatar editörü, **18–19 gerçek Groq yanıtı ve yapısal plan**.
+
+**06–10 yerel sahte sağlayıcıyla alındı:** backend gerçek koduyla çalıştı ancak `GROQ_BASE_URL` yerel bir
+OpenAI uyumlu test sunucusuna (`127.0.0.1:9099`, sabit metin akıtır) yönlendirildi. Bu görüntülerdeki
+yanıt metni Groq modelinden **gelmemiştir**; amaç sahne ve arayüz akışını göstermektir.
+
+## Açılış sineması (emülatör `efai36`, debug APK, Auto → Low kademe)
+
+| Kontrol | Komut / yöntem | Sonuç |
+|---|---|---|
+| Birim testleri | `./gradlew test` | 107 test, 0 hata (`IntroSequenceTest` 7/7) |
+| Lint | `./gradlew lintDebug` | 0 hata; 2 uyarı (targetSdk 36 < 37, `mipmap-anydpi-v26` — AAPT, PNG yedeği olmadığından `-v26` olmadan uyarlanabilir simgeyi kabul etmiyor) |
+| FULL kare hızı | SurfaceFlinger timestats, `pm clear` sonrası soğuk açılış, 5 ölçüm | ort. 55,6–59,8 FPS, p50 16 ms, p95 18–22 ms; en kötü kare 86–134 ms (ilk kare/yüzey oluşumu) |
+| SHORT kare hızı | aynı, ikinci açılış, 3 ölçüm | ort. 49,8–52,4 FPS, p50 16 ms, p95 26–38 ms (pencere 30 FPS ana ekran sınırına geçişi de içerir) |
+| Soğuk başlangıç | `am start -W -S` | TotalTime 1184 ms |
+| Bellek / CPU (giriş sonrası ana ekran) | `dumpsys meminfo`, `top` | TOTAL PSS 128 MB (Java 17 MB, Native 14 MB); CPU %4 |
+| Görsel zaman çizelgesi | `screencap` 1,5 / 1,9 / 2,2 / 2,4 / 2,55 / 2,85 sn | Merceklenmiş kara delik → yaklaşma → gölge ekranı kaplar → karanlık → iris ana ekrana açılır. Beyaz flaş yok |
+| Sonraki açılış | `pm clear` olmadan açılış | 0,9 sn kısa giriş, ardından ana ekran |
+| Arka plandan dönüş | HOME → yeniden açma, 0,15 sn sonra görüntü | Giriş yok, ana ekran doğrudan |
+| Azaltılmış hareket | `animator_duration_scale 0` | Kamera yolculuğu yok; 0,45 sn solma |
+| Atla | giriş sırasında dokunma | ~1,15 sn'de ana ekran; dokunuş alttaki UI'ya geçmedi |
+| Ses / sessiz mod | `dumpsys audio` olay günlüğü | Normal zil modunda `AudioTrack` (USAGE_GAME) açılışta oluşturuldu, ~3,07 sn sonra serbest bırakıldı. `SILENT` modda hiç oluşturulmadı. Emülatör `-no-audio` ile çalıştığı için ses kulakla dinlenmedi |
+
+**Düzeltilenler:** (1) Low kademede (34 ışın adımı) uzak kamerada merceklenmiş arka disk görüntüsü
+yırtık görünüyordu — uzak bölgede adım büyütüldü ve bütçesi biten, içe düşen ışınlar gölgeye sayıldı.
+(2) Olay ufku sahnesinde kamera diskin içinde kaldığından alt yarıyı parlak bir plazma duvarı
+kaplıyordu — son uzaklık 4,2 → 2,6, disk enerjisi ve pozlama ufukta düşürüldü, dalış ekran merkezine
+hizalandı. (3) Giriş, Low kademenin 30 FPS sınırında oynuyordu — giriş süresince 60 FPS.
+
+**Doğrulanamayanlar:** 90/120 Hz ekran, gerçek mobil GPU, düşük/orta/üst sınıf cihaz ayrımı, pil ve
+GPU yükü ölçümü — fiziksel cihaz gerekir. Kod 90/120 Hz'de zaman tabanlıdır (kareye değil saate
+bağlı), ancak bu ölçülmedi. Robolectric testleri arada bir yoğun paralel yük altında (lint + tüm
+modüller) Windows'ta DataStore geçici dosya yeniden adlandırma ve zaman aşımı hatası verdi; tekrar
+çalıştırmalarda (2/2) geçti.
+
+## Canlı Vercel proxy (2026-12-06)
+
+| Kontrol | Sonuç |
+|---|---|
+| `GET https://efai-proxy.vercel.app/v1/status` | `configured:true`, 4 rol açık, `paidRoutingEnabled:false` |
+| `POST /v1/session` + akışlı `POST /v1/chat` (curl) | HTTP 200, ilk bayt 0,73 sn, toplam 0,86 sn; olaylar `meta → delta → done`, rol `fast` |
+| Kimlik | "Ben EfAi, Ahmet Efe Erzurum tarafından geliştirilen…" (TR); EN ve DE sorularına aynı dilde doğru kimlik |
+| Release APK (`-Pefai.backendUrl=https://efai-proxy.vercel.app`, R8 açık), emülatörde | Durum "Connected"; EN soruya EN akışlı yanıt, devam seçenekleri görünür |
+| `:backend:test` | Geçti |
+| Proxy `node --test` | **Çalıştırılmadı**: bu makinede Node kurulu değil; değişiklik canlı istekle doğrulandı |
+| Doğal ses — `:backend:test` (6 yeni test: ses/ses seçimi, NOT_CONFIGURED, doğrulama, günlük karakter bütçesi, sağlayıcı hata eşlemesi, SSML kaçışı) | Geçti (backend toplam 44) |
+| Doğal ses — tüm birim testleri (`testDebugUnitTest :backend:test :core:domain:test`) | 127 test, 0 hata |
+| Doğal ses — canlı proxy 1.2.0 (`dpl_7GTYLQUJ3EMTELbfEryNyvHYMREK`) | `/v1/status` `speech:false` (anahtar henüz yok); `/v1/speech` jetonsuz → 401, geçersiz dil → 400, anahtarsız → 503 NOT_CONFIGURED; sohbet akışı çalışıyor |
+| Doğal ses — canlı Azure (Azure for Students, F0, `swedencentral`) | `/v1/status` `speech:true`; `/v1/speech` TR cümle → 200 `audio/mpeg`, 31 KB, 1,1 sn |
+| Doğal ses — telefon (8H9XXONZVGUODM65) | Yanıtta "Sesli oku" → uygulamanın MediaPlayer'ı `USAGE_MEDIA/CONTENT_TYPE_SPEECH`, 24 kHz (Azure MP3) ile `started`; telefon TTS'ine düşme logu yok. Sesin kulakla kalite değerlendirmesi kullanıcıda |
+| Ses kataloğu — canlı proxy (`dpl_FYFAangYsRvPAfo5TjHrUatLvgoi`) | 14 sesin hepsi TR cümleyle 200 `audio/mpeg` (39–63 KB); HD sesler `swedencentral` F0'da çalışıyor |
+| Ses kataloğu — testler (`test assembleDebug`) | 128 test, 0 hata; `catalogVoicesAreMultilingualAndMatchTheVercelProxy` Ktor/Vercel kataloğunu karşılaştırır |
+| Ses kataloğu — telefon (8H9XXONZVGUODM65) | Ayarlar: Kadın/Erkek sekmeleri, eski ayar Ava HD'ye taşındı; Andrew HD'ye dokununca seçildi + örnek çaldı (durdur simgesi, 24 kHz MEDIA çıkışı). Tanıtım 4 adım, 3. adım "Sesini seç" çalışıyor |
+
+Not: emülatör testi için release APK'nin bir kopyası **debug anahtarıyla** imzalandı (yalnızca test). `release/` altındaki paketler imzasızdır; yayın imzası kullanıcı keystore'u ile yapılacak.
+
+## Fiziksel cihaz: Xiaomi 2602DPT53G (Android 16, 1268×2756, USB) — 2026-12-06
+
+| Kontrol | Sonuç |
+|---|---|
+| Release APK (proxy'ye bağlı, test imzalı) güncelleme kurulumu | Başarılı; mevcut veriler korundu |
+| Ana ekran | "Bağlı" durumu, kara delik + 5 gezegen düzgün çiziliyor |
+| Oyna › Mini Quiz (sohbetten üretilen) | Dokunuş çalışıyor: doğru cevap yeşil + "Doğru!", yanlış kırmızı + doğru şık yeşil, "İleri" sonraki soruya geçiyor |
+| Hareketle bakış sensörü | `dumpsys sensorservice`: uygulama süreci game_rotvec'i 20 ms ile kaydediyor; ana ekrandan çıkınca kayıt siliniyor |
+| Eğim hissi | Kullanıcı gözlemi bekleniyor (eğme fiziksel olarak test edilemedi) |
+| İmzalı release APK (yükleme anahtarı) | Telefonda Dosyalar uygulamasıyla kuruldu (USB kurulumu MIUI'da "USB üzerinden yükle" kapalı olduğu için reddedildi); kurulu `base.apk` SHA-256 = `release/EfAi-0.1.0-release.apk`; açılış "Bağlı", Türkçe akışlı yanıt ve doğru kimlik |
+
+Not: bu cihazda `uiautomator dump` sessizce eski dosyayı döndürüyor; inceleme ekran görüntüleriyle yapıldı.
+
+## Açılış etkileşimi ve Markdown (emülatör `efai36`, debug APK, proxy'ye bağlı) — 2026-12-06
+
+| Kontrol | Sonuç |
+|---|---|
+| Soğuk başlatmada uzun açılış | ✓ ~0,4 sn siyah → uzun dizi (~3,2 sn) → ana ekran (ekran görüntüsü serisi) |
+| Erken tek dokunuş | ✓ kısa diziye geçti, ~1 sn içinde ana ekran; siyah flaş görülmedi |
+| Tek parmakla sürükleme (`input swipe`) | ✓ açılış dondu, kamera eğimi değişti (disk kenardan görünüyor); UI gizli |
+| 8 sn hareketsizlik | ✓ kendiliğinden ana ekrana geçti |
+| 5 sn arka plan → dönüş | ✓ açılış yok |
+| 32 sn arka plan → dönüş | ✓ uzun açılış oynadı |
+| Pinch | **Test edilmedi** (adb tek parmak üretebiliyor); telefonda kullanıcı testi bekliyor |
+| 4 sütunlu karşılaştırma yanıtı | ✓ satır kartları; başlıklar kalın, ham `|`/`**` yok |
+| Canlı proxy, yeni prompt | ✓ karşılaştırma yanıtında HTML etiketi yok (model yine de 4 sütun üretebiliyor; istemci kartlarla gösteriyor) |
+| Birim testleri | 116 test, 0 hata (`testDebugUnitTest :core:domain:test :backend:test`) |
+
+FPS/kare süresi bu turda ölçülmedi.
+
+## Mesajlaşma görünümü ve ses (emülatör `efai36`) — 2026-12-06
+
+| Kontrol | Sonuç |
+|---|---|
+| Balonlar, saat, ✓✓, yazıyor noktaları, boşken mikrofon / yazınca gönder | ✓ ekran görüntüsü |
+| Sesli oku | ✓ Google TTS bağlandı, okuma başladı (düğme "durdur" oldu) ve bitince sıfırlandı. Ses duyulmadı: emülatör `-no-audio` |
+| Mikrofon | ✓ izin penceresi, "Dinliyorum…", sistem tanıyıcısı başladı (logcat `onStartListening`, en-US); sessizlikte kapandı. **Gerçek konuşmayla tanıma test edilmedi** (emülatörde mikrofon yok) |
+| Birim testleri | 121 test, 0 hata (yeni `SpeechTest`: Markdown→konuşma metni, tablo cümleleri, parçalama, dil tahmini, ayar) |
+
+## Yapılamayanlar (gerçek engeller)
+
+| Gereken | Durum | Neden / gereken girdi |
+|---|---|---|
+| Mobil GPU'da (Adreno/Mali) shader derlemesi ve görsel inceleme | **Yapılmadı** | Yalnızca emülatörün masaüstü GPU çevirisinde doğrulandı; mobil sürücüler farklı davranabilir |
+| Ultra/High/Medium/Low için gerçek cihaz FPS, GPU süresi, 10 dk termal test, pil | **Ölçülmedi** | Fiziksel cihaz gerekli. Emülatör değerleri gerçek telefonu temsil etmez |
+| Gerçek cihazda soğuk başlangıç, ilk 3D kare (<4 sn hedef), dokunma p95 | **Ölçülmedi** | Cihaz gerekli (emülatör soğuk başlangıcı yukarıda) |
+| TalkBack, büyük yazı, kesik, tablet düzeni | **Elle test edilmedi** | Klavye açılışı emülatörde görüldü (04); geri kalanı cihaz gerektirir. Kodda içerik açıklamaları, ≥48dp hedefler, 2D menü, inset yönetimi var |
+| Android cihaz üzerinde enstrümantasyon testleri | **Yapılmadı** | Cihaz gerekli; kritik akışlar bunun yerine Robolectric'te çalıştırıldı |
+
+## Ölçüm planı (cihaz geldiğinde)
+
+1. `adb install release/EfAi-0.1.0-debug.apk`; backend'i `10.0.2.2:8080` veya LAN adresinde çalıştır.
+2. Ayarlar › Grafik'te her profil için 2 dk idle + 5 soru akışı; `adb shell dumpsys gfxinfo com.ahmetefe.efai.debug framestats`
+   ve Perfetto izi (`android-profiler` becerisi) ile kare süresi p50/p95, GPU süresi.
+3. 10 dk sürekli sahnede `adb shell dumpsys thermalservice` ve FPS; Auto'nun düşüş/yükselişini kaydet.
+4. Soğuk başlangıç: `adb shell am start -W -S com.ahmetefe.efai.debug/app.efai.MainActivity` (TotalTime), 10 tekrar p50/p95.
+5. Sonuçları cihaz modeli, Android sürümü, ekran yenileme hızı ile bu tabloya ekle.

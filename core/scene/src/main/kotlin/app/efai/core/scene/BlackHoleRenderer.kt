@@ -1,0 +1,690 @@
+package app.efai.core.scene
+
+import android.content.res.AssetManager
+import android.graphics.Bitmap
+import android.opengl.GLES30
+import android.opengl.GLSurfaceView
+import android.opengl.Matrix
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import app.efai.core.scene.gl.GlProgram
+import app.efai.core.scene.gl.RenderTarget
+import app.efai.core.scene.gl.ShaderException
+import app.efai.core.scene.gl.ShaderLibrary
+import app.efai.domain.chat.ThoughtShape
+import app.efai.domain.model.AvatarMood
+import app.efai.domain.model.QualityTier
+import app.efai.domain.scene.CinematicMachine
+import app.efai.domain.scene.CinematicSnapshot
+import app.efai.domain.scene.IntroFrame
+import app.efai.domain.scene.IntroVariant
+import app.efai.domain.scene.IntroPhase
+import app.efai.domain.scene.IntroSequence
+import app.efai.domain.scene.PortalLayout
+import app.efai.domain.scene.PortalPlacement
+import app.efai.domain.scene.QualityGovernor
+import app.efai.domain.scene.QualitySettings
+import app.efai.domain.scene.SceneDirector
+import app.efai.domain.scene.SceneFocus
+import app.efai.domain.scene.SceneTargets
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+import kotlin.math.PI
+import kotlin.math.asin
+import kotlin.math.atan
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.math.tan
+
+/**
+ * GLES 3.0 renderer for the EfAi home scene. Runs entirely on the GLSurfaceView render thread.
+ *
+ * Per frame: drain semantic events -> advance the cinematic state machine -> sample camera targets
+ * -> smooth them (critically damped, dt-clamped so hitches never make the camera jump) ->
+ * scene pass (ray-marched lensing + disk + stars + tunnel + portals) at a reduced render scale ->
+ * dust particles -> avatar SDF -> bloom chain -> composite/tonemap at display resolution.
+ */
+internal class BlackHoleRenderer(
+    private val engine: SceneEngine,
+    assets: AssetManager,
+    private val onFrameBudgetChanged: (Int) -> Unit,
+) : GLSurfaceView.Renderer {
+
+    private val shaders = ShaderLibrary(assets)
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private class TierPrograms(val scene: GlProgram, val composite: GlProgram, val avatar: GlProgram)
+    private val tierPrograms = HashMap<QualityTier, TierPrograms>()
+    private var bloomDown: GlProgram? = null
+    private var bloomUp: GlProgram? = null
+    private var particles: GlProgram? = null
+    private var emptyVao = 0
+
+    private var surfaceW = 1
+    private var surfaceH = 1
+    private var sceneTarget: RenderTarget? = null
+    private val bloomTargets = ArrayList<RenderTarget>()
+    private var hdr = true
+    private var targetsKey = ""
+    private var initialisedOnce = false
+    private var failed = false
+
+    private val governor = QualityGovernor(engine.deviceClass) { SystemClock.uptimeMillis() }
+    private var snapshot = CinematicSnapshot()
+    private val target = SceneTargets()
+    private val cur = SceneTargets()
+    private var firstFrame = true
+
+    private var lastFrameNs = 0L
+    private var time = 0f
+    private var diskTime = 0f
+    private var orbitAccum = 0f
+    private var centerX = PortalLayout.CENTER_X
+    /** Smoothed phone tilt (see MotionTilt); 0 when the feature is off. */
+    private var tiltX = 0f
+    private var tiltY = 0f
+    private var centerY = 1f - PortalLayout.CENTER_Y
+    private var portalAlpha = 1f
+    private var dim = 0f
+    private var avatarX = 0.5f
+    private var avatarY = 0.57f
+    private var avatarSize = 0.085f
+    private var avatarAlpha = 1f
+    private var desat = 0f
+    private var energyMood = 1f
+
+    // Launch cinematic (see IntroSequence). Driven by a dt-clamped clock on this thread.
+    private val intro = IntroFrame()
+    private var introClockMs = 0f
+    private var introDone = false
+    private var introCamera = false
+    /** Engine opening this renderer has consumed; a new one restarts the clock. */
+    private var seenGeneration = -1
+    /** Variant actually playing (FULL can hand over to SHORT on a tap). */
+    private var playing: IntroVariant? = null
+    private val switchFrom = IntroFrame()
+    /** ms since the FULL -> SHORT hand-off, or < 0 when not blending. */
+    private var switchElapsedMs = -1f
+    // Free inspection (pinch / drag during FULL).
+    private var inspecting = false
+    private var inspectSettle = 0f
+    private var inspD0 = 20f
+    private var inspI0 = 8f
+    private var inspA0 = 0f
+    private var zoomS = 1f
+    private var yawS = 0f
+    private var pitchS = 0f
+
+    private val camPos = FloatArray(3)
+    private val camFwd = FloatArray(3)
+    private val camRight = FloatArray(3)
+    private val camUp = FloatArray(3)
+    private val view = FloatArray(16)
+    private val proj = FloatArray(16)
+    private val viewProj = FloatArray(16)
+    private val portalData = FloatArray(20)
+    private val portalCols = FloatArray(20)
+    private val placements = ArrayList<PortalPlacement>(5)
+
+    private var fpsFrames = 0
+    private var fpsWindowStartMs = 0L
+    private var lastPublishedTier: QualityTier? = null
+
+    // ---------------------------------------------------------------- lifecycle
+
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        if (initialisedOnce) engine.events += app.efai.domain.scene.CinematicEvent.RendererLost
+        // Any previous GL objects died with the old context; just forget them.
+        tierPrograms.clear(); bloomDown = null; bloomUp = null; particles = null
+        sceneTarget = null; bloomTargets.clear(); targetsKey = ""
+        failed = false
+        try {
+            val vao = IntArray(1)
+            GLES30.glGenVertexArrays(1, vao, 0)
+            emptyVao = vao[0]
+            bloomDown = shaders.build("fullscreen.vert", "bloom_down.frag")
+            bloomUp = shaders.build("fullscreen.vert", "bloom_up.frag")
+            particles = shaders.build("particles.vert", "particles.frag")
+            programsFor(governor.currentTier())
+        } catch (e: ShaderException) {
+            fail(e.message ?: "shader error")
+            return
+        }
+        if (initialisedOnce) engine.events += app.efai.domain.scene.CinematicEvent.RendererRecovered
+        initialisedOnce = true
+        lastFrameNs = 0L
+    }
+
+    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+        surfaceW = width.coerceAtLeast(1)
+        surfaceH = height.coerceAtLeast(1)
+        targetsKey = ""
+    }
+
+    private fun fail(reason: String) {
+        failed = true
+        engine.markFallback(reason)
+    }
+
+    /** Compiles the tier's programs once; on failure walks down the tiers before giving up. */
+    private fun programsFor(tier: QualityTier): TierPrograms {
+        tierPrograms[tier]?.let { return it }
+        val q = QualitySettings.of(tier)
+        val defines = mapOf(
+            "RAY_STEPS" to q.raySteps,
+            "OCTAVES" to q.diskOctaves,
+            "STAR_LAYERS" to q.starLayers,
+            "NEBULA" to if (tier == QualityTier.LOW) 0 else 1,
+            "ANALYTIC_GLOW" to if (q.bloomLevels == 0) 1 else 0,
+            "STREAK_SAMPLES" to when (tier) { QualityTier.ULTRA -> 12; QualityTier.HIGH -> 10; QualityTier.MEDIUM -> 7; QualityTier.LOW -> 5 },
+            "AVATAR_STEPS" to q.avatarSteps,
+        )
+        return try {
+            val p = TierPrograms(
+                scene = shaders.build("fullscreen.vert", "blackhole.frag", defines),
+                composite = shaders.build("fullscreen.vert", "composite.frag", defines),
+                avatar = shaders.build("avatar.vert", "avatar.frag", defines),
+            )
+            tierPrograms[tier] = p
+            p
+        } catch (e: ShaderException) {
+            if (tier == QualityTier.LOW) throw e
+            Log.w("EfAiScene", "Tier $tier failed to compile, trying lower", e)
+            programsFor(QualityTier.entries[tier.ordinal + 1]).also { tierPrograms[tier] = it }
+        }
+    }
+
+    private fun ensureTargets(q: QualitySettings) {
+        val shortSide = min(surfaceW, surfaceH)
+        val scaledShort = min((shortSide * q.renderScale).toInt(), q.maxShortSidePx).coerceAtLeast(160)
+        val scale = scaledShort.toFloat() / shortSide
+        val w = (surfaceW * scale).toInt().coerceAtLeast(16)
+        val h = (surfaceH * scale).toInt().coerceAtLeast(16)
+        val key = "$w x $h / ${q.bloomLevels}"
+        if (key == targetsKey) return
+        sceneTarget?.release(); bloomTargets.forEach { it.release() }; bloomTargets.clear()
+        var t = if (hdr) RenderTarget.create(w, h, true) else null
+        if (t == null) { hdr = false; t = RenderTarget.create(w, h, false) }
+        sceneTarget = t ?: run { fail("no render target"); return }
+        if (hdr) {
+            var bw = w / 2; var bh = h / 2
+            for (i in 0 until q.bloomLevels) {
+                if (bw < 8 || bh < 8) break
+                RenderTarget.create(bw, bh, true)?.let { bloomTargets += it }
+                bw /= 2; bh /= 2
+            }
+        }
+        targetsKey = key
+    }
+
+    // ---------------------------------------------------------------- frame
+
+    override fun onDrawFrame(gl: GL10?) {
+        if (failed) { GLES30.glClearColor(0f, 0f, 0f, 1f); GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT); return }
+        val nowNs = System.nanoTime()
+        val nowMs = SystemClock.uptimeMillis()
+        val dt = if (lastFrameNs == 0L) 0f else ((nowNs - lastFrameNs) / 1e9f).coerceIn(0f, 0.05f)
+        val intervalMs = if (lastFrameNs == 0L) 0f else (nowNs - lastFrameNs) / 1e6f
+        lastFrameNs = nowNs
+
+        // 1. Events and quality.
+        while (true) { val e = engine.events.poll() ?: break; snapshot = CinematicMachine.reduce(snapshot, e, nowMs) }
+        snapshot = CinematicMachine.tick(snapshot, nowMs)
+        val (profile, autoAdjust, powerMode) = engine.qualityConfig
+        governor.configure(profile, autoAdjust, powerMode)
+        governor.onThermalStatus(engine.thermalStatus)
+        governor.onBatterySaver(engine.batterySaver)
+        if (intervalMs in 1f..250f && engine.focus != SceneFocus.COVERED) governor.onFrame(intervalMs)
+        val q = governor.settings()
+        val programs = try { programsFor(q.tier) } catch (e: ShaderException) { fail(e.message ?: "shader"); return }
+        ensureTargets(q)
+        val scene = sceneTarget ?: return
+
+        // 1b. Launch intro: black until the app has chosen a variant, then a time-based sequence.
+        var introOn = false
+        if (engine.introGeneration != seenGeneration) {
+            seenGeneration = engine.introGeneration
+            introClockMs = 0f; introDone = false; playing = null
+            inspecting = false; switchElapsedMs = -1f
+        }
+        if (!introDone) {
+            val requested = engine.introVariant
+            if (requested == null) {
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+                GLES30.glViewport(0, 0, surfaceW, surfaceH)
+                GLES30.glClearColor(0f, 0f, 0f, 1f); GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+                publishIntro(IntroPhase.PENDING)
+                onFrameBudgetChanged(q.maxFps)
+                return
+            }
+            var variant = playing ?: requested.also { playing = it }
+            // Tap: FULL hands over to SHORT, entered where its camera matches the picture on screen
+            // and cross-faded from it. Too late for that: FULL simply finishes its own dive.
+            // Left alone for a while after looking around: carry on into the home screen with the
+            // same cross-faded hand-off a tap uses (never stranded on a UI-less screen).
+            if (inspecting && nowMs - engine.lastInteractionMs > INSPECT_RESUME_MS) engine.introShortRequested = true
+            if (engine.introShortRequested) {
+                engine.introShortRequested = false
+                if (IntroSequence.canSwitchToShort(variant, introClockMs)) {
+                    switchFrom.copyFrom(intro)
+                    introClockMs = IntroSequence.shortStartFor(intro.distance).toFloat()
+                    variant = IntroVariant.SHORT; playing = variant
+                    switchElapsedMs = 0f
+                    inspecting = false; engine.inspectActive = false
+                } else {
+                    engine.introSkipRequested = true
+                }
+            }
+            if (engine.introSkipRequested) {
+                engine.introSkipRequested = false
+                val reveal = IntroSequence.revealStartMs(variant).toFloat()
+                if (introClockMs < reveal) {
+                    // Jump to the reveal, cross-faded from the current picture (no hard cut).
+                    switchFrom.copyFrom(intro); switchElapsedMs = 0f
+                    introClockMs = reveal
+                    inspecting = false; engine.inspectActive = false
+                }
+            }
+            // Pinch / drag: the dive pauses where it is and the user looks around freely.
+            if (engine.inspectActive && !inspecting && IntroSequence.canInspect(variant, introClockMs)) {
+                inspecting = true; inspectSettle = 0f
+                inspD0 = intro.distance; inspI0 = intro.inclinationDeg; inspA0 = intro.azimuth
+                engine.inspectBaseDistance = inspD0
+                zoomS = engine.inspectZoom; yawS = engine.inspectYaw; pitchS = engine.inspectPitchDeg
+            }
+            if (!inspecting) {
+                val hold = IntroSequence.holdAtMs(variant).toFloat()
+                val next = introClockMs + dt * 1000f
+                // Not ready yet: stay alive near the horizon (disk keeps spinning) instead of freezing.
+                introClockMs = if (!engine.introReleased && hold > 0f && next >= hold) max(introClockMs, hold) else next
+            }
+            IntroSequence.sample(variant, introClockMs.toLong(), intro)
+            if (inspecting) {
+                inspectSettle = min(1f, inspectSettle + dt * 1000f / IntroSequence.INSPECT_SETTLE_MS)
+                val k = 1f - exp(-dt * 9f)
+                zoomS += (engine.inspectZoom - zoomS) * k
+                yawS += (engine.inspectYaw - yawS) * k
+                pitchS += (engine.inspectPitchDeg - pitchS) * k
+                val e = inspectSettle * inspectSettle * (3f - 2f * inspectSettle)
+                IntroSequence.inspect(intro, e, inspD0 / zoomS, inspI0 + pitchS, inspA0 + yawS)
+            }
+            if (switchElapsedMs >= 0f) {
+                switchElapsedMs += dt * 1000f
+                val w = IntroSequence.smooth(0f, IntroSequence.SWITCH_BLEND_MS, switchElapsedMs)
+                if (w < 1f) IntroSequence.blend(switchFrom, intro, w, intro) else switchElapsedMs = -1f
+            }
+            if (intro.phase == IntroPhase.DONE) introDone = true else introOn = true
+            publishIntro(intro.phase)
+        }
+
+        // 2. Camera targets + smoothing.
+        SceneDirector.sample(snapshot, nowMs, target)
+        if (firstFrame) { cur.copyFrom(target); firstFrame = false }
+        val reduced = snapshot.reducedMotion
+        val k = if (reduced) 3f else 5.5f
+        smooth(dt, k, if (reduced) 8f else 9f)
+        if (introOn) applyIntro()
+        val mood = engine.mood
+        val moodEnergy = when (mood) {
+            AvatarMood.THINKING -> 1.25f; AvatarMood.ANSWERING -> 1.15f; AvatarMood.ERROR -> 0.8f
+            AvatarMood.OFFLINE -> 0.75f; AvatarMood.DELIGHT -> 1.1f; else -> 1f
+        }
+        energyMood += (moodEnergy - energyMood) * (1f - exp(-dt * 2f))
+        val motionScale = if (reduced) 0.2f else 1f
+        time += dt
+        diskTime += dt * cur.diskEnergy * energyMood * motionScale
+        orbitAccum += dt * cur.orbitSpeed * motionScale
+        desat += ((if (mood == AvatarMood.OFFLINE) 0.3f else 0f) - desat) * (1f - exp(-dt * 2f))
+
+        // Focus framing.
+        val focus = engine.focus
+        val (tcx, tcy, tPortal, tDim) = when (focus) {
+            SceneFocus.HOME -> Quad(PortalLayout.CENTER_X, 1f - PortalLayout.CENTER_Y, 1f, 0f)
+            SceneFocus.CONTENT -> Quad(0.5f, 0.80f, 0f, 0.12f)
+            SceneFocus.AVATAR_EDITOR -> Quad(0.5f, 0.72f, 0f, 0.25f)
+            SceneFocus.COVERED -> Quad(0.5f, 0.6f, 0f, 0.5f)
+        }
+        val fk = 1f - exp(-dt * 4f)
+        centerX += (tcx - centerX) * fk; centerY += (tcy - centerY) * fk
+        // Phone tilt: eased so sensor noise never shows; muted during the intro and active cinematics.
+        val tiltGain = if (reduced || !engine.motionAllowed || introOn || snapshot.state.isActiveCinematic) 0f else 1f
+        val tk = 1f - exp(-dt * 6f)
+        tiltX += (engine.tiltX * tiltGain - tiltX) * tk
+        tiltY += (engine.tiltY * tiltGain - tiltY) * tk
+        portalAlpha += (tPortal - portalAlpha) * fk; dim += (tDim - dim) * fk
+        val uiAlpha = if (introOn) intro.uiAlpha else 1f
+        if (introOn && intro.cameraActive) {
+            // The dive is framed on the screen centre; the cut snaps back (hidden by the darkness).
+            centerX = tcx + (0.5f - tcx) * intro.centerMix
+            centerY = tcy + (0.5f - tcy) * intro.centerMix
+        }
+        val app = engine.appearance
+        val (tax, tay, tas) = when (focus) {
+            SceneFocus.HOME -> Triple(0.5f, 1f - 0.575f, 0.075f)
+            SceneFocus.CONTENT -> Triple(0.86f, 1f - 0.11f, 0.05f)
+            SceneFocus.AVATAR_EDITOR -> Triple(0.5f, 1f - 0.27f, 0.2f)
+            SceneFocus.COVERED -> Triple(0.5f, 0.5f, 0.05f)
+        }
+        avatarX += (tax - avatarX) * fk; avatarY += (tay - avatarY) * fk; avatarSize += (tas - avatarSize) * fk
+        avatarAlpha += ((if (app.avatar.visible) 1f else 0f) - avatarAlpha) * fk
+
+        computeCamera()
+        val aspect = surfaceW.toFloat() / surfaceH
+        val fov = FOV_TAN
+        val shadowAngle = asin(min(2.598f / cur.distance, 0.999f))
+        val shadowR = tan(shadowAngle) / (2f * fov)
+
+        // 3. Scene pass.
+        scene.bind()
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glBindVertexArray(emptyVao)
+        val pal = ScenePalettes.disk(app.palette)
+        val hueShift = cur.hueShift + ScenePalettes.seasonHueShift(app.season)
+        programs.scene.apply {
+            use()
+            f("uAspect", aspect); v2("uCenter", centerX, centerY); f("uFov", fov)
+            f("uPixelAngle", 2f * fov / scene.height)
+            v3("uCamPos", camPos); v3("uCamRight", camRight); v3("uCamUp", camUp); v3("uCamFwd", camFwd)
+            f("uTime", time); f("uDiskTime", diskTime); f("uLens", cur.lensStrength); f("uTunnel", cur.tunnelMix)
+            f("uDiskEnergy", cur.diskEnergy * energyMood); f("uHueShift", hueShift); f("uStarSeed", cur.starSeed)
+            f("uDesat", desat)
+            f("uRingBoost", ringBoost(nowMs)); f("uShadowR", shadowR)
+            v3("uPal0", pal.hot); v3("uPal1", pal.warm); v3("uPal2", pal.mid); v3("uPal3", pal.cold)
+            v3("uNebula", ScenePalettes.nebula(app.ambient, app.season))
+            fillPortals()
+            v4Array("uPortals", portalData, 5); v4Array("uPortalCol", portalCols, 5)
+            f("uPortalAlpha", portalAlpha * uiAlpha)
+            val shapeAge = (nowMs - engine.shapeAtMs) / 1000f
+            f("uShape", engine.shape.ordinal.toFloat())
+            f("uShapeAmt", if (engine.shape == ThoughtShape.PLAIN || reduced) 0f else (1f - shapeAge / 5f).coerceIn(0f, 1f) * 0.8f)
+            f("uLdr", if (hdr) 0f else 1f); f("uExposure", cur.exposure)
+        }
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+
+        // 4. Dust particles (additive).
+        val particleCount = (q.particleCount * app.particleDensity.coerceIn(0f, 1f)).toInt()
+        if (particleCount > 0 && cur.tunnelMix < 0.98f) {
+            GLES30.glEnable(GLES30.GL_BLEND)
+            GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
+            particles!!.apply {
+                use()
+                mat4("uViewProj", viewProj)
+                v2("uCenterNdc", centerX * 2f - 1f, centerY * 2f - 1f)
+                f("uTime", time); f("uDiskTime", diskTime); f("uFlow", cur.particleFlow)
+                f("uEnergy", cur.diskEnergy * energyMood * (1f - cur.tunnelMix))
+                f("uPointScale", scene.height * 0.02f); f("uShadowNdc", shadowR * 2f); f("uAspect", aspect)
+                f("uCamDist", cur.distance); v3("uCamPos", camPos); v3("uCamFwd", camFwd)
+                v3("uPal0", pal.hot); v3("uPal1", pal.warm); v3("uPal2", pal.mid); f("uHueShift", hueShift)
+                f("uIntensity", if (hdr) 1.6f else 0.6f)
+                f("uVortex", if (introOn) intro.vortex else 0f)
+            }
+            GLES30.glDrawArrays(GLES30.GL_POINTS, 0, particleCount)
+        }
+
+        // 5. Avatar.
+        if (avatarAlpha * uiAlpha > 0.01f) drawAvatar(programs.avatar, aspect, pal, nowMs, uiAlpha)
+        GLES30.glDisable(GLES30.GL_BLEND)
+
+        // 6. Bloom chain.
+        var bloomTex = scene.texture
+        if (hdr && bloomTargets.isNotEmpty()) {
+            val down = bloomDown!!; val up = bloomUp!!
+            var src = scene
+            for ((i, t) in bloomTargets.withIndex()) {
+                t.bind(); down.use()
+                bindTex(src.texture); down.i("uSrc", 0)
+                down.v2("uTexel", 1f / src.width, 1f / src.height)
+                down.f("uThreshold", if (i == 0) BLOOM_THRESHOLD else 0f)
+                GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+                src = t
+            }
+            GLES30.glEnable(GLES30.GL_BLEND)
+            GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
+            for (i in bloomTargets.size - 1 downTo 1) {
+                val from = bloomTargets[i]; val to = bloomTargets[i - 1]
+                to.bind(); up.use()
+                bindTex(from.texture); up.i("uSrc", 0)
+                up.v2("uTexel", 1f / from.width, 1f / from.height)
+                GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+            }
+            GLES30.glDisable(GLES30.GL_BLEND)
+            bloomTex = bloomTargets[0].texture
+        }
+
+        // 7. Composite to the screen.
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glViewport(0, 0, surfaceW, surfaceH)
+        programs.composite.apply {
+            use()
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, scene.texture); i("uScene", 0)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE1); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, bloomTex); i("uBloom", 1)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            f("uBloomAmt", if (bloomTargets.isEmpty()) 0f else BLOOM_AMOUNT)
+            f("uExposure", cur.exposure); v2("uCenter", centerX, centerY)
+            f("uStreak", if (reduced) 0f else cur.streak); f("uDim", dim)
+            val introChroma = if (introOn && q.tier != QualityTier.LOW) intro.chroma else 0f
+            f("uChroma", max(if (q.chromaticAberration && !reduced) 0.0012f else 0f, introChroma)) // stronger values fringe every star
+            if (introOn) v4("uIntro", intro.blackout, intro.reveal, intro.distortion, intro.fade) else v4("uIntro", 0f, 1f, 0f, 1f)
+            f("uAspect", aspect); f("uTime", time); f("uLdr", if (hdr) 0f else 1f)
+            val touchAge = (nowMs - engine.touchAtMs) / 1000f
+            val t = engine.touch
+            v4("uTouch", t[0], t[1], touchAge, if (engine.touchAtMs == 0L || reduced) 0f else 1f)
+            v3("uTouchCol", pal.hot)
+        }
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+
+        // Sample real GPU+CPU work (not vsync-paced interval) every WORK_SAMPLE_EVERY frames so the
+        // governor can upgrade under a frame cap and downgrade when work exceeds the budget.
+        if (++workFrameCounter >= WORK_SAMPLE_EVERY && engine.focus != SceneFocus.COVERED) {
+            workFrameCounter = 0
+            GLES30.glFinish()
+            governor.onWorkSample((System.nanoTime() - nowNs) / 1e6f)
+        }
+
+        engine.captureRequest?.let { cb -> engine.captureRequest = null; capture(cb) }
+        publishStatus(nowMs, q)
+    }
+
+    private var workFrameCounter = 0
+
+    private data class Quad(val a: Float, val b: Float, val c: Float, val d: Float)
+
+    private fun smooth(dt: Float, k: Float, kTunnel: Float) {
+        val a = 1f - exp(-dt * k)
+        val at = 1f - exp(-dt * kTunnel)
+        cur.distance += (target.distance - cur.distance) * a
+        cur.inclinationDeg += (target.inclinationDeg - cur.inclinationDeg) * a
+        cur.azimuth += angleDelta(target.azimuth, cur.azimuth) * a
+        cur.orbitSpeed += (target.orbitSpeed - cur.orbitSpeed) * a
+        cur.diskTiltDeg += (target.diskTiltDeg - cur.diskTiltDeg) * a
+        cur.lensStrength += (target.lensStrength - cur.lensStrength) * a
+        cur.tunnelMix += (target.tunnelMix - cur.tunnelMix) * at
+        cur.streak += (target.streak - cur.streak) * at
+        cur.diskEnergy += (target.diskEnergy - cur.diskEnergy) * a
+        cur.exposure += (target.exposure - cur.exposure) * a
+        cur.particleFlow += (target.particleFlow - cur.particleFlow) * a
+        cur.hueShift += (target.hueShift - cur.hueShift) * a
+        cur.breathing += (target.breathing - cur.breathing) * a
+        cur.starSeed = target.starSeed // star layout swaps are hidden inside the tunnel
+    }
+
+    private fun angleDelta(to: Float, from: Float): Float {
+        var d = (to - from) % (2f * PI.toFloat())
+        if (d > PI) d -= 2f * PI.toFloat()
+        if (d < -PI) d += 2f * PI.toFloat()
+        return d
+    }
+
+    /**
+     * During the camera part of the intro the sequence owns the camera outright (it is already a
+     * smooth, time-based curve). At the cut inside the darkness the camera snaps to the home orbit,
+     * hidden by the black core, so the reveal opens onto exactly the scene the home screen uses.
+     */
+    private fun applyIntro() {
+        if (intro.cameraActive) {
+            introCamera = true
+            cur.distance = intro.distance; cur.inclinationDeg = intro.inclinationDeg; cur.azimuth = intro.azimuth
+            cur.lensStrength = intro.lensStrength; cur.streak = intro.streak; cur.particleFlow = intro.particleFlow
+            cur.diskEnergy = intro.diskEnergy; cur.tunnelMix = 0f; cur.breathing = 0f; cur.exposure = intro.exposure
+            orbitAccum = 0f
+        } else {
+            if (introCamera) { cur.copyFrom(target); orbitAccum = 0f; introCamera = false }
+            cur.diskEnergy = intro.diskEnergy
+        }
+    }
+
+    private fun publishIntro(phase: IntroPhase) {
+        val st = engine.mutableStatus.value
+        if (st.introPhase != phase) engine.mutableStatus.value = st.copy(introPhase = phase)
+    }
+
+    private fun computeCamera() {
+        val b = cur.breathing
+        // Tilt turns the observer a little around the hole (up to ~7° sideways, ~4° vertically):
+        // the lensed disk and the star field shift with true 3D parallax, the silhouette stays put.
+        val az = cur.azimuth + orbitAccum + b * 0.02f * sin(time * 0.23f) + tiltX * TILT_YAW
+        val inc = Math.toRadians((cur.inclinationDeg + b * 0.35f * sin(time * 0.17f) + tiltY * TILT_PITCH_DEG).toDouble()).toFloat()
+        val d = cur.distance * (1f + 0.005f * b * sin(time * 0.31f))
+        camPos[0] = d * cos(inc) * sin(az); camPos[1] = d * sin(inc); camPos[2] = d * cos(inc) * cos(az)
+        val inv = 1f / sqrt(camPos[0] * camPos[0] + camPos[1] * camPos[1] + camPos[2] * camPos[2])
+        camFwd[0] = -camPos[0] * inv; camFwd[1] = -camPos[1] * inv; camFwd[2] = -camPos[2] * inv
+        // right = normalize(cross(fwd, worldUp))
+        var rx = -camFwd[2]; var ry = 0f; var rz = camFwd[0]
+        val rl = 1f / sqrt(rx * rx + rz * rz).coerceAtLeast(1e-5f)
+        rx *= rl; rz *= rl
+        // up = cross(right, fwd)
+        var ux = ry * camFwd[2] - rz * camFwd[1]
+        var uy = rz * camFwd[0] - rx * camFwd[2]
+        var uz = rx * camFwd[1] - ry * camFwd[0]
+        // Roll by the orbit's disk tilt.
+        val roll = Math.toRadians(cur.diskTiltDeg.toDouble()).toFloat()
+        val cr = cos(roll); val sr = sin(roll)
+        camRight[0] = rx * cr + ux * sr; camRight[1] = ry * cr + uy * sr; camRight[2] = rz * cr + uz * sr
+        camUp[0] = ux * cr - rx * sr; camUp[1] = uy * cr - ry * sr; camUp[2] = uz * cr - rz * sr
+        ry = 0f
+        ux = camUp[0]; uy = camUp[1]; uz = camUp[2]
+
+        val aspect = surfaceW.toFloat() / surfaceH
+        val fovyDeg = Math.toDegrees(2.0 * atan(FOV_TAN.toDouble())).toFloat()
+        Matrix.perspectiveM(proj, 0, fovyDeg, aspect, 0.1f, 300f)
+        Matrix.setLookAtM(view, 0, camPos[0], camPos[1], camPos[2], 0f, 0f, 0f, ux, uy, uz)
+        Matrix.multiplyMM(viewProj, 0, proj, 0, view, 0)
+    }
+
+    private fun fillPortals() {
+        PortalLayout.place(engine.portalRotation, placements)
+        for ((i, p) in placements.withIndex()) {
+            portalData[i * 4] = p.x
+            portalData[i * 4 + 1] = 1f - p.y
+            portalData[i * 4 + 2] = 0.034f * p.scale
+            portalData[i * 4 + 3] = 0.55f + 0.45f * p.depth
+            val c = ScenePalettes.portal(p.portal)
+            portalCols[i * 4] = c[0]; portalCols[i * 4 + 1] = c[1]; portalCols[i * 4 + 2] = c[2]
+            portalCols[i * 4 + 3] = i * 1.7f
+        }
+    }
+
+    private fun ringBoost(nowMs: Long): Float {
+        val age = (nowMs - engine.ringBoostAtMs) / 1000f
+        return if (engine.ringBoostAtMs == 0L || age > 2.5f) 0f else sin(age / 2.5f * PI.toFloat())
+    }
+
+    private fun drawAvatar(p: GlProgram, aspect: Float, pal: ScenePalettes.Disk, nowMs: Long, uiAlpha: Float) {
+        val a = engine.appearance.avatar
+        val halfH = avatarSize
+        val halfW = avatarSize / aspect
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        p.use()
+        p.v4("uRect", (avatarX - halfW) * 2f - 1f, (avatarY - halfH) * 2f - 1f, (avatarX + halfW) * 2f - 1f, (avatarY + halfH) * 2f - 1f)
+        p.f("uTime", time)
+        p.i("uFamily", a.family.ordinal); p.i("uMaterial", a.material.ordinal); p.i("uExpression", a.expression.ordinal)
+        p.i("uAccessory", a.accessory.ordinal); p.i("uMotion", a.motion.ordinal)
+        p.i("uMood", engine.mood.ordinal); p.f("uMoodTime", (nowMs - engine.moodChangedAtMs) / 1000f)
+        p.v3("uBase", ScenePalettes.hsvLinear(a.hue, 0.55f, 0.9f))
+        p.v3("uKeyCol", pal.hot[0] * 1.1f, pal.hot[1] * 1.0f, pal.hot[2] * 0.9f)
+        p.v3("uRimCol", pal.cold[0] * 1.4f, pal.cold[1] * 1.4f, pal.cold[2] * 1.6f)
+        var kx = (centerX - avatarX) * aspect; var ky = centerY - avatarY
+        val kl = sqrt(kx * kx + ky * ky).coerceAtLeast(1e-4f); kx /= kl; ky /= kl
+        p.v2("uKeyDir", kx, ky)
+        p.f("uLdr", if (hdr) 0f else 1f); p.f("uExposure", cur.exposure)
+        p.f("uAlpha", avatarAlpha * uiAlpha * (1f - cur.tunnelMix * 0.9f))
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+    }
+
+    private fun bindTex(tex: Int) {
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex)
+    }
+
+    private fun capture(cb: (Bitmap?) -> Unit) {
+        val bitmap = try {
+            val buf = ByteBuffer.allocateDirect(surfaceW * surfaceH * 4).order(ByteOrder.nativeOrder())
+            GLES30.glReadPixels(0, 0, surfaceW, surfaceH, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, buf)
+            val raw = Bitmap.createBitmap(surfaceW, surfaceH, Bitmap.Config.ARGB_8888)
+            buf.rewind(); raw.copyPixelsFromBuffer(buf)
+            val m = android.graphics.Matrix().apply { preScale(1f, -1f) }
+            Bitmap.createBitmap(raw, 0, 0, surfaceW, surfaceH, m, false).also { raw.recycle() }
+        } catch (e: Throwable) { Log.w("EfAiScene", "capture failed", e); null }
+        mainHandler.post { cb(bitmap) }
+    }
+
+    private fun publishStatus(nowMs: Long, q: QualitySettings) {
+        fpsFrames++
+        if (fpsWindowStartMs == 0L) fpsWindowStartMs = nowMs
+        val elapsed = nowMs - fpsWindowStartMs
+        val tierChanged = q.tier != lastPublishedTier
+        val st = engine.mutableStatus.value
+        val stateChanged = st.state != snapshot.effectiveState || st.recovering != snapshot.recovering || !st.running
+        if (elapsed >= 1000 || tierChanged || stateChanged) {
+            val fps = if (elapsed > 0) fpsFrames * 1000f / elapsed else st.averageFps
+            engine.mutableStatus.value = st.copy(
+                running = true, state = snapshot.effectiveState, effectiveTier = q.tier,
+                averageFps = if (elapsed >= 1000) fps else st.averageFps, recovering = snapshot.recovering, fallback = false,
+            )
+            if (elapsed >= 1000) { fpsFrames = 0; fpsWindowStartMs = nowMs }
+            if (tierChanged) { lastPublishedTier = q.tier }
+        }
+        onFrameBudgetChanged(frameCap(q, nowMs))
+    }
+
+    /** Frame-rate cap for the pacer: tier cap, lower while reading content or idle, zero when covered. */
+    private fun frameCap(q: QualitySettings, nowMs: Long): Int {
+        val active = snapshot.state.isActiveCinematic || !introDone
+        return when {
+            engine.focus == SceneFocus.COVERED -> 0
+            // Inspecting the hole: tier cap while the user interacts, calmer once they stop.
+            inspecting -> if (nowMs - engine.lastInteractionMs > INSPECT_IDLE_MS) min(q.maxFps, 30) else q.maxFps
+            // The ~3 s launch intro aims for 60 fps (or the tier's higher cap) even on tiers that idle
+            // at 30, unless the device is hot or saving battery; it then hands back to the tier cap.
+            !introDone && !engine.batterySaver && engine.thermalStatus < 2 -> max(q.maxFps, 60)
+            snapshot.reducedMotion -> 15
+            active -> q.maxFps
+            engine.focus == SceneFocus.CONTENT -> min(q.maxFps, 30)
+            nowMs - engine.lastInteractionMs > IDLE_AFTER_MS -> min(q.maxFps, 30)
+            else -> q.maxFps
+        }
+    }
+
+    companion object {
+        /** tan(half vertical field of view). */
+        const val FOV_TAN = 0.5f
+        const val IDLE_AFTER_MS = 20_000L
+        const val INSPECT_IDLE_MS = 4_000L
+        const val INSPECT_RESUME_MS = 8_000L
+        const val TILT_YAW = 0.12f
+        const val TILT_PITCH_DEG = 4f
+        /** Only genuinely hot plasma blooms; lower values haze the shadow (seen on the emulator). */
+        const val BLOOM_THRESHOLD = 2.2f
+        private const val WORK_SAMPLE_EVERY = 20
+        const val BLOOM_AMOUNT = 0.28f
+    }
+}

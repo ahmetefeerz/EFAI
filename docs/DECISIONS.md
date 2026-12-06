@@ -1,0 +1,254 @@
+# EfAi — Karar Kayıtları
+
+Her kayıt: karar, gerekçe, değerlendirilen alternatifler, durum. Tarihler 2026-12.
+
+## D1 — Renderer: Kotlin + özel OpenGL ES 3 ray-march renderer
+
+**Karar:** Kara delik sahnesi `core:scene` modülünde, kendi GL thread'inde çalışan özel bir
+OpenGL ES 3.0 renderer ile çizilir (tam ekran fragment shader'da ışın bükme + parçacık + SDF
+avatar + bloom). Uygulama kabuğu, durum ve iş mantığı Kotlin'dedir; renderer'a dar bir arayüz
+(`SceneEngine` olayları) ile bağlanır.
+
+**Gerekçe:** Bu sahnenin görsel değeri neredeyse tamamen *ekran uzayında hesaplanan* etkilerden
+gelir: bükülmüş ışık yolları, diskin üstte/altta görünmesi, foton halkası, wormhole tüneli.
+Bunlar üçgen tabanlı PBR sahne grafiği değil, piksel başına geodezik integrasyondur. Sahne
+grafiği motorlarının (Filament, Unity, Godot, Unreal) güçlü olduğu alanlar (mesh, PBR, gölge
+haritası) burada ikincildir; yine de bu motorlarda da aynı etki özel bir tam ekran shader ile
+yazılmak zorunda kalınırdı.
+
+| Seçenek | Görsel hedefe uygunluk | APK boyutu (tahmini ek) | Açılış / bellek | Android/Kotlin entegrasyonu | Lisans | Değerlendirme |
+|---|---|---|---|---|---|---|
+| **Özel GLES3 (seçildi)** | Ray-march doğrudan; tier başına shader varyantı | ~0 (shader metinleri KB) | En düşük; ilk kare yalnızca shader derlemesi | Doğal: GLSurfaceView, lifecycle, Compose ile yan yana | Kendi kodumuz (Apache-2.0) | Seçildi |
+| Filament | Özel materyal ile tam ekran shader mümkün; PBR/IBL hazır | +3–5 MB/ABI | Düşük-orta | İyi (Kotlin API) | Apache-2.0 | Uygun ikinci aday; avatar/gezegenler gerçek mesh'e geçerse yeniden değerlendirilecek |
+| Vulkan (native) | En yüksek kontrol, compute ile LUT | Küçük ama C++/NDK | Düşük | JNI köprüsü, cihaz parçalanması, daha uzun geliştirme | — | Şimdilik gereksiz risk; GLES3 cihaz kapsamı daha geniş |
+| Unity (UaaL) | Güçlü araçlar; shader yine elle | +20–40 MB | Yüksek açılış, ayrı süreç/aktivite yönetimi | "Unity as a Library" lifecycle köprüsü karmaşık | Ticari lisans şartları | Kotlin-first hedefle ve boyut/ısı bütçesiyle uyumsuz |
+| Unreal | AAA araçlar | +80 MB+ | Çok yüksek | Zayıf gömme desteği | Gelir payı | Uygun değil |
+| Godot | Açık kaynak, iyi 2D/3D | +25–35 MB | Orta-yüksek | Android'e gömme (library mode) olgunlaşmamış | MIT | Boyut/entegrasyon maliyeti kazancından büyük |
+
+**Risk ve doğrulama:** Bu ortamda GPU'lu Android cihaz/emülatör yoktu; shader'lar **gerçek bir
+GPU'da henüz derlenip ölçülmedi** (bkz. QUALITY_REPORT). Güvenlik ağı: tier derlenemezse bir
+alt tier denenir, o da olmazsa 2D statik sahne; sohbet her durumda çalışır.
+
+## D2 — Ana uygulama: Kotlin, Jetpack Compose, Material 3, elle DI
+
+Hilt/Koin yerine `EfAiServices` (tek nesne, lazy alanlar, testlerde override) seçildi:
+tek kişilik/küçük ekip projesinde kod üretimi ve ek derleme süresi gereksiz. Feature modülleri
+birbirini görmez; navigasyon `app`'te. ViewModel + StateFlow; tek seferlik efektler Channel ile.
+
+## D3 — Backend: Ktor (CIO), durumsuz bellek içi sınırlar
+
+Kotlin ekosistemini korumak için Ktor. Sohbet içeriği sunucuda saklanmaz. Hız sınırı ve
+günlük kota bellekte (tek örnek için yeterli); çok örnekli dağıtımda Redis gibi paylaşılan
+bir depo gerekir (ROADMAP). Oturum: hesap yok, HMAC imzalı anonim jeton.
+
+## D4 — Model seçimi sunucu yapılandırmasında
+
+Hiçbir model kimliği uygulamaya veya backend koduna gömülmez. Operatör, kendi Groq hesabında
+ücretsiz ve erişilebilir olanları `MODELS_FAST/DEEP/STRUCTURED/FALLBACK` ile verir; backend
+hesabın model listesini periyodik okuyup erişilemeyenleri atlar. Ücretli modeller
+`ALLOW_PAID_MODELS=false` (varsayılan) iken asla kullanılmaz. Kullanıcı yalnızca "Hızlı / Derin"
+görür. **Gerekçe:** Groq'un ücretsiz katmanı ve model kataloğu değişkendir; kod içinde sabit
+kimlik yanlış/ücretli modele gitme riski taşır.
+
+## D5 — Yerel şifreleme: alan düzeyinde AES-GCM (Keystore)
+
+SQLCipher yerine içerik alanları uygulama katmanında şifrelendi: ek native kütüphane yok,
+APK küçük, Room ile uyumlu. **Sınır:** metadata (zaman damgaları, durum, renk/ikon, sabitleme)
+açıktır; arama şifre çözülmüş veriler üzerinde bellekte yapılır (yüzlerce konuşma için yeterli).
+Root'lu cihazda çalışan uygulama sürecinden koruma sağlamaz. `allowBackup=false`.
+
+## D6 — Yapısal "canlı yanıtlar" şema doğrulamalı, kod çalıştırmasız
+
+Plan/quiz/kart/fikir/hikâye için model JSON üretir; `StructuredValidator` alan sayısı, uzunluk
+ve tipleri doğrular, geçersizse ham metin gösterilir. LLM'den gelen kod veya shader asla
+çalıştırılmaz; mini görevler önceden tanımlı quiz mekaniğiyle oynanır.
+
+## D7 — compileSdk 37.2, targetSdk 36, minSdk 26
+
+Compose BOM 2026.11.01'in AAR metadata'sı compileSdk 37.1+ istiyor; bu yüzden
+`release(37) { minorApiLevel = 2 }`. targetSdk 36 tutuldu çünkü API 37 davranış değişiklikleri
+gerçek cihazda test edilmedi (lint `OldTargetApi` uyarısı bilinçli). minSdk 26: adaptive icon,
+GLES3 yaygınlığı, Keystore AES-GCM.
+
+## D8 — Java kaynağı yok, configuration cache kapalı
+
+Geliştirme ortamındaki JBR 25'te `jlink` yok; AGP'nin Java derlemesi için JDK image üretmesi
+başarısız oluyordu. `BuildConfig` kapatıldı, backend adresi `resValue` ile verildi; configuration
+cache de aynı nedenle kapatıldı. Tam JDK kullanan bir geliştirici ikisini de açabilir.
+
+## D9 — Sinematik zamanlama UI'dan bağımsız
+
+İstek hemen gönderilir; sinematik olayları izler. Tünel tek sefer oynar (≥1.5 sn), yanıt
+gecikirse tekrar etmez. Toplam tam akış ~4.2 sn; "Kısa" modda ~1.5 sn; "Kapalı" veya azaltılmış
+harekette anlık yumuşak geçiş. Kullanıcı her an "Geçişi atla" diyebilir.
+
+## D10 — Ses (TTS/STT) bu sürümde yok — *D21 ile değişti*
+
+Groq'un ses modellerinin ücretsiz katmanda bu hesapta erişilebilirliği doğrulanmadı ve ses
+verisinin sunucuya gönderilmesi ek gizlilik kararı gerektirir. Sahte düğme bırakılmadı; oyun
+efektleri cihazda sentezlenen kısa tonlardır (kapatılabilir). ROADMAP'te.
+
+## D11 — Yaratıcı eklemeler (şimdi / sonra / uygun değil)
+
+| Fikir | Karar | Not |
+|---|---|---|
+| Konuşma tohumları | **Şimdi** | Mesajdan yeni dal; köken bağlantısı (`seedFrom`) saklanır. |
+| Sessiz eşlik | **Şimdi** | Odak zamanlayıcısı; avatar sessiz eşlik eder, bildirim yağdırmaz. |
+| Dünya hafızası | **Şimdi** | Kullanıcının elle eklediği ≤20 not; görünür, düzenlenebilir, kapatılabilir, sıfırlanabilir. Otomatik profil çıkarımı yok. |
+| Evrensel anlık geçiş | **Şimdi** | Mesaja basılı tut → göreve çevir / oyunlaştır / kart / fikir / hikâye / gezegen. |
+| Kozmik fotoğraf | **Şimdi** | Sahne karesi + isteğe bağlı başlık; sohbet içeriği eklenmez. |
+| Düşünce fiziği | **Şimdi** | Yanıt bitince metnin biçimine göre (kod → kristal, madde listesi veya yapısal nesne → takımyıldız, uzun anlatı → nebula) sahnede ~5 sn süren hafif bir ışık katmanı. Yalnızca görsel metafor; doğruluk göstergesi değil. Azaltılmış harekette kapalı. |
+| Yerel mevsimler | **Sonra** | Tema seçimi var; tarihe bağlı otomatik varyasyon sonraki sürüm. Konum takibi asla. |
+| Cihaz içi küçük LLM | **Sonra** | İlk sürümde gerekmiyor; ayrı, indirilebilir sağlayıcı olarak tasarlanacak. |
+
+## D12 — Lisans: Apache-2.0
+
+İzin verici, patent hükmü içeren, Android ekosistemiyle uyumlu. Tüm görsel varlıklar
+prosedürel/kodla üretildi; üçüncü taraf görsel, font, ses veya 3D model yok. Referans
+görseller depoya alınmadı ve kopyalanmadı.
+
+## D13 — Referans görsellere erişim
+
+Kaynak makinedeki iki referans yolu oturumda erişilebilir değildi/kullanılmadı; sanat yönü
+brief'teki yazılı çözümlemeye göre uygulandı: parlak bükülmüş disk + üstte/altta görünen ışık
+(1. referans), radyal yıldız akışı/tünel (2. referans). İmza/yazı/watermark kopyalanmadı.
+
+## D14 — Otomatik kalite: kare aralığı değil, örneklenen iş süresi
+
+**Sorun (emülatörde bulundu):** Kare hızı sınırlıyken (ör. Düşük = 30 FPS) ardışık kareler arası süre
+her zaman bütçeye eşittir; yalnızca aralığa bakan yönetici "rahat" olduğunu hiç göremez ve hiç
+yükselmez. Elle Ultra 60 FPS çalışırken Otomatik 3+ dk Düşük'te kaldı.
+
+**Karar:** Renderer her 20 karede bir karenin sonunda `glFinish()` çağırıp kare başından itibaren
+geçen gerçek CPU+GPU süresini `QualityGovernor.onWorkSample` ile bildirir. En az 6 örnek varsa
+yükseltme ve düşürme kararı bu sürenin p90'ıyla verilir; yoksa eski aralık p90'ı kullanılır.
+Histerezis (25 sn rahatlık, 3 sn aşım, 8 sn bekleme) aynen korunur.
+
+**Alternatifler:** GPU timer query (`EXT_disjoint_timer_query`) — her cihazda yok, sonuçlar
+gecikmeli ve kaybolabilir; ileride varsa tercih edilebilir. Her karede `glFinish` — boru hattını
+sürekli boşaltır, maliyetli. Sınırı geçici olarak kaldırıp ölçmek — görünür kare hızı değişimi.
+
+**Bedel:** 20 karede bir kısa boru hattı boşaltması (emülatörde ölçülebilir kare kaybı yok).
+**Ek not:** Orta kademenin 45 FPS sınırı 60 Hz ekranda vsync nedeniyle fiilen 30 FPS'e iner;
+90/120 Hz ekranlarda 45 tutturulabilir. Boşta (etkileşimsiz) sahne tasarım gereği 30 FPS'tir.
+
+## D15 — Açılış sineması: video değil, aynı renderer
+
+**Karar:** Giriş, ana sahneyi çizen GLES renderer'da saf Kotlin bir zaman çizelgesiyle (`IntroSequence`)
+oynatılır. Kesim tam karanlıkta yapılır; iris gerçek ana ekrana açılır.
+
+**Gerekçe:** Video veya Lottie ikinci bir splash gibi görünür, ana sahneye "morph" edemez, APK'yı
+büyütür ve kalite kademelerine uyum sağlamaz. Aynı renderer shader'ları zaten derlediği için giriş ek
+shader derlemesi gerektirmez; ilk karede derlenen program ana ekranda da kullanılır.
+
+**Alternatifler:** MP4 video (sabit çözünürlük, 90/120 Hz'de takılma, ana sahneyle dikiş yeri);
+Android 12 `SplashScreen` animasyonlu simgesi (1 sn sınırı, 3D yok); Compose Canvas (gerçek
+merceklenme yok).
+
+**Politika (D17 ile değişti):** İlk açılış 3 sn, sonrakiler 0,9 sn (brief 0,5–1 sn istiyor), arka plandan dönüşte yok,
+azaltılmış hareket/sinematik kapalı ise 0,45 sn solma. Ses varsayılan açık ama zil sessiz/titreşim
+veya görüşme sırasında çalmaz; ses cihazda sentezlenir (lisans gerektiren dosya yok).
+
+## D16 — Hareketle bakış (telefon eğimi)
+
+**Karar:** `TYPE_GAME_ROTATION_VECTOR` (yoksa `TYPE_ROTATION_VECTOR`) ile eğim okunur; kamera
+azimutuna en fazla ~7°, eğimine ~4° eklenir. Nötr açı ~3 sn zaman sabitiyle kullanıcıyı izler.
+**Gerekçe:** Pusulasız sensör manyetik kayma yapmaz; kamerayı döndürmek ekranda kaydırılan bir
+katmandan farklı olarak merceklenmiş diske ve yıldızlara gerçek 3D paralaks verir. Yavaş merkezleme,
+yatarken ya da eğik tutarken sahnenin kenara kaymasını önler.
+**Sınırlar:** Varsayılan açık, Ayarlar'dan kapatılabilir. Hareket azaltma, açılış sineması ve
+yaklaşma/solucan deliği geçişinde etkisiz. Sensör yalnızca sahne çizilirken kayıtlıdır; veri
+saklanmaz veya gönderilmez. Ek kare maliyeti yoktur (boşta 30 fps sınırı aynen geçerli).
+**Alternatifler:** İvmeölçer tek başına (titrek, döndürmede yanlış), ekranı kaydıran 2D paralaks
+(kara deliğin 3D hissini vermez) — reddedildi.
+
+## D17 — Uzun açılış her açılışta; dokununca mevcut kısa açılışa devir
+
+**Karar:** "Açılış" = yeni etkinlik (`savedInstanceState == null`) veya ≥30 sn arka plandan dönüş.
+Her açılışta uzun (FULL) dizi oynar; "bir kez görüldü" kaydı kaldırıldı. Döndürme/yeniden oluşturma
+ve kısa arka plan gezileri açılış sayılmaz. Uzun açılışın ilk 2,2 sn'sinde tek dokunuş, mevcut kısa
+(SHORT) diziye kameranın o anki mesafesine en yakın noktadan girer ve 350 ms boyunca ekrandaki
+kareden çapraz geçişle devralınır (kamera log-mesafe, açılar en kısa yoldan). Daha geç dokunuş uzun
+açılışın kendi açılma anına aynı yumuşak geçişle atlar.
+**Gerekçe:** Denetim brief'i her açılışta uzun açılış ve "yeni animasyon yazmadan" kesintisiz kısa
+geçiş istiyor. Zaman çizelgesi saf Kotlin olduğu için devir birim test edilebilir.
+**Alternatifler:** Süreç başına bir kez (eski davranış; brief'e aykırı); dokununca sert atlama
+(görünür kesik); kısa açılışı baştan oynatmak (kamera geri sıçrar) — reddedildi.
+
+## D18 — Açılış sırasında kara deliği inceleme (pinch / sürükleme)
+
+**Karar:** Uzun açılışın erken bölümünde iki parmak = kara deliğe merkezli yakınlaştırma (3,2–90),
+tek parmak dokunma eşiğini aşınca = yörünge (yatay azimut, dikey eğim −35°…60°), bırakınca momentum.
+İnceleme sırasında açılış saati durur, efektler 600 ms'de temiz değerlere iner, UI gizli kalır; disk,
+parçacıklar ve merceklenme sürer. 8 sn dokunulmazsa D17'deki devirle ana ekrana geçilir.
+**Pinch ≠ dokunuş:** jestte ikinci parmak bir kez belirdiyse veya hareket eşiği aşıldıysa dokunuş
+sayılmaz; dokunuş ayrıca <400 ms olmalı.
+**Pil:** inceleme sırasında tier sınırı, 4 sn hareketsizlikte 30 FPS.
+**Sınır:** inceleme yalnızca ilk ~2,2 sn içinde başlar (sonrasında kamera karanlık çekirdeğe dalar).
+
+## D19 — AI yanıtları: güvenli Markdown alt kümesi, HTML yok
+
+**Karar:** `core:domain` içinde bağımlılıksız bir ayrıştırıcı (`Markdown.parse`): paragraf, başlık,
+madde, kod bloğu, alıntı, tablo, ayırıcı. HTML asla çizilmez: `<br>` satır sonuna, `<b>/<i>/<code>`
+Markdown'a çevrilir, diğer etiketler silinir, entity'ler çözülür; kod blokları olduğu gibi kalır.
+Telefonda 2 sütuna kadar tablo çerçeveli ızgara, 3+ sütun satır başına kart. Proxy/backend prompt'u
+HTML'i yasaklar ve tabloları ≤3 kısa sütuna sınırlar.
+**Alternatifler:** WebView/HTML (güvenlik, performans, tema uyumsuzluğu); üçüncü taraf Markdown
+kütüphanesi (boyut, HTML desteği kapatılması gereken yüzey) — reddedildi.
+
+## D20 — Sohbet görünümü: mesajlaşma uygulaması hissi
+
+**Karar:** İlk test kullanıcıları ChatGPT/Gemini'deki "WhatsApp gibi konuşma" hissini bulamadı.
+Yanıtlar tam genişlikte panel yerine sol tarafta EfAi'nin küçük kara delik yüzüyle balon oldu;
+kullanıcı mesajı sağda kuyruklu balon. Her balonda saat; kullanıcı balonunda ✓ (gönderildi) / altın
+✓✓ (yanıtlandı). Gün ayırıcıları (Bugün/Dün/tarih), aynı kişinin ardışık mesajları gruplanır,
+"düşünüyor" metni yerine üç noktalı yazıyor animasyonu (TalkBack'e metin olarak okunur).
+Kopyala/paylaş/sesli oku yalnızca son yanıtın altında; eski mesajlarda uzun basma menüsünde.
+Yazma alanı hap biçiminde; tek yuvarlak düğme boşken mikrofon, metin varken gönder, yanıt gelirken
+durdur.
+**Alternatif:** Panel görünümünü koruyup yalnızca renk değiştirmek — kullanıcı geri bildirimini
+çözmüyordu.
+
+## D21 — Sesli konuşma: cihazın kendi STT/TTS motorları
+
+**Karar:** Mikrofona dokun → konuş → metin otomatik gönderilir → yanıt bitince telefonun TTS
+motoruyla sesli okunur. Ayar: "Yanıtları sesli oku" = Kapalı / Sesli sorularda (varsayılan) / Her
+zaman. Tanıma dili seçili yanıt dili, yoksa telefon dili; okuma dili yanıt metninden tahmin edilir
+(`Speech.guessLanguage`). Markdown okunmaz: tablolar "Başlık: değer" cümlelerine çevrilir, kod
+blokları atlanır. Okuma arka plana geçince ve konuşmadan çıkınca durur; yeni soru okumayı keser.
+**Gizlilik:** Android 12+ cihaz içi tanıyıcı varsa o kullanılır (dil yoksa sistem tanıyıcısına bir
+kez düşülür). EfAi sesi kendi sunucusuna göndermez. Sistem tanıyıcısı sesi sağlayıcısında
+işleyebilir; PRIVACY_DATA_MAP'te açıkça yazıldı.
+**Alternatifler:** Groq Whisper (sesi sunucumuza taşır, ücretsiz kota ve ek gizlilik yükü);
+uygulama içi model (boyut/ısı) — şimdilik reddedildi. Eller serbest sürekli sesli mod (cevap bitince
+mikrofonu kendiliğinden açmak) sonraki adım olarak bırakıldı.
+
+## D22 — Doğal okuma sesi: Azure AI Speech (sunucu üzerinden), telefon sesi yedek
+
+**Sorun:** Telefonların yerleşik Türkçe TTS sesi robotik; test kullanıcısı "profesyonel" ses istedi.
+**Karar:** Yanıtlar varsayılan olarak Microsoft Azure AI Speech nöral sesleriyle okunur
+(tr-TR-EmelNeural / tr-TR-AhmetNeural; EN/DE/FR/ES/AR için eşdeğerleri). İstek uygulamadan doğrudan
+Azure'a değil, EfAi sunucusunun `/v1/speech` uç noktasına gider; Azure anahtarı yalnızca sunucu
+ortamındadır (`AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`). Uygulama metni 400 karakterlik parçalara
+böler, ilk parça çalarken sonrakini indirir (ilk ses hızlı başlar). Anahtar yoksa, kota dolarsa
+veya ağ hatasında okuma **telefonun kendi sesiyle kaldığı yerden** sürer; "ayarlanmamış" cevabında
+10 dk, kota cevabında `Retry-After` kadar bulut sesi denenmez.
+**Ücretsiz katman koruması:** Azure F0 ayda 0,5 M karakter verir. Sunucu varsayılanı günlük toplam
+15.000, kullanıcı başı 4.000 karakter (`SPEECH_DAILY_CHARS`, `SPEECH_CHARS_PER_USER_DAY`); aşılınca
+`QUOTA_EXHAUSTED` ve telefon sesi. Metin SSML'e XML-kaçışlı yazılır (enjeksiyon testli), en fazla
+1.500 karakter, metin ve ses loglanmaz/saklanmaz; telefonda ses yalnızca çalınırken tek bir geçici
+önbellek dosyasında durur.
+**Ayarlar:** Okuma sesi = Doğal / Telefonun sesi. `/v1/status` → `speech`.
+**Ses kataloğu (güncelleme):** Kullanıcı Emel'i yeterince doğal bulmadı. 14 ses örneklenip dinletildi;
+karar: hepsi seçilebilir, **Kadın / Erkek** sekmelerinde gruplanır. Katalog `shared/protocol`
+`VoiceCatalog` içinde (Ktor ve Vercel aynı anahtarları kabul eder; `BackendTest` iki listeyi
+karşılaştırır): Ava HD, Emma HD, Andrew HD, Brian HD (Azure "Dragon HD", en doğal), çok dilli
+Ava/Emma/Andrew/Brian/Seraphina/Florian/Vivienne/Remy (`<lang xml:lang>` ile hedef dili konuşur,
+hafif aksan olabilir) ve "Standart" (yanıt dilinin yerel sesi, ör. Emel/Ahmet). Varsayılan Ava HD;
+eski "Erkek" ayarı Andrew HD'ye taşınır. Tanıtıma 3. adım olarak **"Sesini seç"** eklendi: sese
+dokunmak seçer ve kısa bir örnek çalar; Ayarlar'da aynı seçici var. Örnek dinleme telefon sesine
+düşmez (yanıltıcı olurdu), doğal ses yoksa bunu açıkça söyler. Örnek ~50 karakterdir, aynı günlük
+karakter bütçesinden düşer.
+**Alternatifler:** ElevenLabs (en doğal, ama ücretsiz kota çok küçük ve ticari kullanım kısıtlı);
+Google Cloud TTS (benzer kalite, kart zorunlu); cihaz içi nöral TTS modeli (APK boyutu/ısı) — reddedildi.
+Sağlayıcı `SpeechSynth` arayüzünün arkasında; değiştirmek uygulamayı etkilemez.

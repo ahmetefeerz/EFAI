@@ -1,0 +1,431 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Default language: Turkish. Add values-xx/strings.xml to localise; no UI text lives in code. -->
+<resources>
+    <string name="app_name" translatable="false">EfAi</string>
+
+    <!-- Common actions -->
+    <string name="action_back">Geri</string>
+    <string name="action_add">Ekle</string>
+    <string name="action_archive">Arşivle</string>
+    <string name="action_unarchive">Arşivden çıkar</string>
+    <string name="action_cancel">Vazgeç</string>
+    <string name="action_copy">Kopyala</string>
+    <string name="action_create">Oluştur</string>
+    <string name="action_delete">Kalıcı olarak sil</string>
+    <string name="action_export">Dışa aktar / paylaş</string>
+    <string name="action_more">Diğer seçenekler</string>
+    <string name="action_next">İleri</string>
+    <string name="action_previous">Geri</string>
+    <string name="action_ok">Tamam</string>
+    <string name="action_pin">Sabitle</string>
+    <string name="action_unpin">Sabitlemeyi kaldır</string>
+    <string name="action_rename">Yeniden adlandır</string>
+    <string name="action_reset">Sıfırla</string>
+    <string name="action_retry">Tekrar dene</string>
+    <string name="action_save">Kaydet</string>
+    <string name="action_send">Gönder</string>
+    <string name="action_share">Paylaş</string>
+    <string name="action_start">Başla</string>
+    <string name="action_stop">Yanıtı durdur</string>
+
+    <!-- Connection -->
+    <string name="conn_unknown">Kontrol ediliyor</string>
+    <string name="conn_not_configured">Sunucu ayarlı değil</string>
+    <string name="conn_offline">Çevrimdışı</string>
+    <string name="conn_connected">Bağlı</string>
+    <string name="conn_limited">Sınırlı</string>
+    <string name="conn_quota">Kota doldu</string>
+    <string name="conn_server">Sunucuya ulaşılamıyor</string>
+    <string name="conn_details">Bağlantı ayrıntıları</string>
+    <string name="conn_explain">EfAi\'nin dünyası, avatarı, oyunları ve kayıtlı sohbetleri internet olmadan da çalışır. Yalnızca yeni yapay zekâ yanıtları için EfAi sunucusuna bağlanılır. “Sınırlı”, ücretsiz modellerin bir kısmının geçici olarak meşgul olduğu; “Kota doldu”, ücretsiz kullanım sınırına ulaşıldığı anlamına gelir.</string>
+    <string name="conn_flow_title">Verilerin nereye gidiyor?</string>
+    <string name="conn_flow_body">• Sohbetlerin, nesnelerin ve hafıza notların yalnızca bu cihazda, cihaza bağlı bir anahtarla şifrelenmiş olarak saklanır.\n• Mesaj gönderdiğinde, o sohbetin son kısmı (ve hafıza açıksa notların) şifreli bağlantıyla EfAi sunucusuna, oradan da yapay zekâ sağlayıcısına (Groq) iletilir.\n• EfAi sunucusu sohbet içeriğini saklamaz ve günlüklere yazmaz; yalnızca istek sayısı ve hata kodu gibi içeriksiz bilgileri tutar.\n• Reklam, reklam kimliği veya üçüncü taraf analitik yoktur.\n• Uygulamanın içinde hiçbir yapay zekâ sağlayıcı anahtarı bulunmaz.</string>
+    <string name="conn_server_title">Sunucu adresi</string>
+    <string name="conn_server_body">EfAi kendi sunucunu kullanmana izin verir. Boş bırakırsan bu sürümle gelen varsayılan adres kullanılır. Yalnızca güvendiğin bir sunucu gir.</string>
+    <string name="conn_use_default">Varsayılanı kullan</string>
+
+    <!-- Home -->
+    <string name="home_avatar">Karakter</string>
+    <string name="home_settings">Ayarlar</string>
+    <string name="home_menu">Menü (tüm alanlar)</string>
+    <string name="home_menu_title">Nereye gitmek istersin?</string>
+    <string name="home_composer_hint">EfAi\'ye bir şey sor…</string>
+
+    <string name="portal_talk">Konuş</string>
+    <string name="portal_explore">Keşfet</string>
+    <string name="portal_create">Üret</string>
+    <string name="portal_play">Oyna</string>
+    <string name="portal_universe">Benim Evrenim</string>
+    <string name="portal_talk_desc">Sohbet et, geçmiş konuşmalara dön</string>
+    <string name="portal_explore_desc">Öğren, araştır, fikir dalları aç</string>
+    <string name="portal_create_desc">Yazı, plan, fikir, kod ve hikâye üret</string>
+    <string name="portal_play_desc">Kısa oyunlar, sohbetlerden görevler</string>
+    <string name="portal_universe_desc">Gezegenlerin, nesnelerin ve hafızan</string>
+
+    <!-- Focus timer ("silent companionship") -->
+    <string name="focus_title">Sessiz eşlik</string>
+    <string name="focus_desc">Konuşmadan odak zamanlayıcısı başlat</string>
+    <string name="focus_dialog_body">Kara delik sakin yörüngesinde seninle kalır. Bildirim göndermez; süre bitince burada haber verir.</string>
+    <string name="focus_minutes">%1$d dk</string>
+    <string name="focus_running">Odak: %1$d:%2$02d</string>
+    <string name="focus_stop">Bitir</string>
+    <string name="focus_done_title">Odak süresi tamamlandı</string>
+    <string name="focus_done_body">Güzel bir çalışma oldu. Kısa bir mola iyi gelebilir.</string>
+
+    <!-- Cosmic photo -->
+    <string name="photo_title">Kozmik fotoğraf</string>
+    <string name="photo_desc">Sahnenin görüntüsünü paylaş (sohbet içeriği dahil edilmez)</string>
+    <string name="photo_dialog_body">Yalnızca kara delik sahnesi kaydedilir; sohbetlerin görüntüye girmez. İstersen kısa bir başlık ekleyebilirsin.</string>
+    <string name="photo_caption_hint">Başlık (isteğe bağlı)</string>
+    <string name="photo_failed">Görüntü alınamadı. 3D sahne kapalı olabilir.</string>
+
+    <!-- Chat -->
+    <string name="chat_new">Yeni sohbet</string>
+    <string name="chat_hint">Mesajını yaz…</string>
+    <string name="chat_thinking">EfAi düşünüyor…</string>
+    <string name="chat_building_object">Yanıt yapılandırılıyor…</string>
+    <string name="chat_cancelled">Yanıt durduruldu — bu kısmi bir yanıttır.</string>
+    <string name="chat_disclaimer">EfAi bir yapay zekâdır ve hata yapabilir. Sağlık, hukuk veya para konularında profesyonel bir uzmana danış.</string>
+    <string name="chat_offline_draft_kept">Çevrimdışısın. Mesajın taslak olarak saklandı; bağlantı gelince gönderebilirsin.</string>
+    <string name="chat_open_object">Canlı nesneyi aç</string>
+    <string name="chat_save_answer">Yanıtı kaydet</string>
+    <string name="chat_unsave_answer">Kaydı kaldır</string>
+    <string name="chat_answer_saved">Yanıt Benim Evrenim\'e kaydedildi</string>
+    <string name="chat_save_planet">Gezegen olarak kaydet</string>
+    <string name="chat_saved_planet">Bu konuşma artık evreninde bir gezegen</string>
+    <string name="chat_seed_origin">Bu dal şu fikirden doğdu:</string>
+    <string name="chat_skip_transition">Geçişi atla</string>
+
+    <string name="tier_fast">Hızlı</string>
+    <string name="tier_deep">Derin</string>
+
+    <string name="cont_explain">Açıkla</string>
+    <string name="cont_shorter">Daha kısa</string>
+    <string name="cont_example">Örnek ver</string>
+    <string name="cont_task">Bunu göreve çevir</string>
+    <string name="cont_game">Mini oyun yap</string>
+    <string name="cont_planet">Gezegen olarak kaydet</string>
+
+    <string name="quick_title">Anlık geçiş</string>
+    <string name="quick_task">Göreve çevir</string>
+    <string name="quick_game">Oyunlaştır (quiz)</string>
+    <string name="quick_cards">Bilgi kartlarına çevir</string>
+    <string name="quick_ideas">Fikir tahtası yap</string>
+    <string name="quick_story">Hikâye kartı yap</string>
+    <string name="quick_seed">Bu fikirden yeni dal başlat</string>
+    <string name="quick_memory">Dünya hafızasına ekle</string>
+    <string name="prompt_flashcards">Bunu çalışabileceğim bilgi kartlarına çevir.</string>
+    <string name="prompt_ideas">Bundan bir fikir tahtası oluştur.</string>
+    <string name="prompt_story">Bundan kısa bir hikâye/karakter kartı oluştur.</string>
+
+    <string name="delete_conversation_title">Konuşma kalıcı olarak silinsin mi?</string>
+    <string name="delete_conversation_body">Mesajlar ve bu konuşmadan doğan canlı nesneler bu cihazdan kalıcı olarak silinir. Bu işlem geri alınamaz.</string>
+
+    <string name="err_offline">İnternet bağlantısı yok. Mesajın saklandı; bağlanınca “Tekrar dene”ye dokun.</string>
+    <string name="err_not_configured">EfAi sunucusunda yapay zekâ sağlayıcısı henüz ayarlanmamış. Sunucu sahibinin yapılandırması gerekiyor.</string>
+    <string name="err_no_backend">Bu sürümde sunucu adresi tanımlı değil. Ayarlar › Bağlantı bölümünden bir sunucu adresi girebilirsin.</string>
+    <string name="err_rate_limited">Kısa sürede çok istek gönderildi. Biraz bekleyip tekrar dene.</string>
+    <string name="err_quota">Ücretsiz kullanım kotası şu an dolu. Daha sonra tekrar dene.</string>
+    <string name="err_server">Yapay zekâ servisine şu an ulaşılamıyor. Daha sonra tekrar dene.</string>
+    <string name="err_timeout">Yanıt çok uzun sürdü ve zaman aşımına uğradı.</string>
+    <string name="err_unauthorized">Oturum yenilenemedi. Tekrar dene.</string>
+    <string name="err_bad_request">Bu istek gönderilemedi (çok uzun olabilir). Mesajı kısaltıp tekrar dene.</string>
+    <string name="err_invalid">Gelen yanıt beklenen biçimde değildi, bu yüzden gösterilmedi.</string>
+    <string name="err_interrupted">Yanıt yarıda kesildi.</string>
+    <string name="err_unknown">Beklenmeyen bir hata oluştu.</string>
+
+    <!-- Explore / Create / Talk -->
+    <string name="talk_intro">Aklına ne gelirse sor. Her konuşma evreninde küçük bir gezegene dönüşür.</string>
+    <string name="explore_intro">Bir konuyu keşfet: öğren, araştır, yeni fikir dalları aç. İstediğin cümleyi sonra yeni bir dala dönüştürebilirsin.</string>
+    <string name="explore_hint">Ne keşfetmek istersin?</string>
+    <string name="explore_suggestions">Başlangıç fikirleri</string>
+    <string name="explore_s1">Kara delikler ışığı nasıl büker? Basitçe anlat.</string>
+    <string name="explore_s2">Yeni bir dil öğrenmek için 4 haftalık bir yol haritası öner.</string>
+    <string name="explore_s3">Fotosentez adım adım nasıl çalışır?</string>
+    <string name="explore_s4">Uyku kalitesini etkileyen alışkanlıklar nelerdir?</string>
+    <string name="explore_s5">Yapay zekâ modelleri metni nasıl üretir? Sezgisel bir açıklama yap.</string>
+    <string name="create_intro">Ne üretmek istediğini seç ve konuyu yaz. Plan, fikir tahtası, hikâye ve bilgi kartları düzenlenebilir canlı nesnelere dönüşür.</string>
+    <string name="create_hint">Konu veya istek…</string>
+    <string name="create_writing">Yazı</string>
+    <string name="create_plan">Plan</string>
+    <string name="create_ideas">Fikir tahtası</string>
+    <string name="create_code">Kod</string>
+    <string name="create_story">Hikâye kartı</string>
+    <string name="create_cards">Bilgi kartları</string>
+    <string name="create_writing_prefix">Şu konuda iyi yapılandırılmış bir metin yaz:</string>
+    <string name="create_code_prefix">Şu görev için açıklamalı, çalışır kod yaz:</string>
+    <string name="mode_recent">Son konuşmalar</string>
+
+    <!-- Universe -->
+    <string name="uni_tab_planets">Gezegenler</string>
+    <string name="uni_tab_objects">Nesneler</string>
+    <string name="uni_tab_saved">Kayıtlı</string>
+    <string name="uni_tab_memory">Hafıza</string>
+    <string name="uni_search">Konuşmalarda ara</string>
+    <string name="uni_map">Harita</string>
+    <string name="uni_list">Liste</string>
+    <string name="uni_f_all">Tümü</string>
+    <string name="uni_f_pinned">Sabitlenenler</string>
+    <string name="uni_f_planets">Gezegenler</string>
+    <string name="uni_f_archived">Arşiv</string>
+    <string name="uni_unplanet">Gezegenlikten çıkar</string>
+    <string name="uni_empty_title">Henüz gezegen yok</string>
+    <string name="uni_empty_body">Bir sohbet başlattığında burada küçük bir gezegen olarak belirir.</string>
+    <string name="uni_hidden_planet">Konuşma galaksisi, %1$d gezegen. Erişilebilir liste için Liste görünümünü seç.</string>
+    <string name="uni_titles_hidden">Başlıklar gizlilik için gizli (Ayarlar › Gizlilik)</string>
+    <string name="uni_new_plan">Yeni plan</string>
+    <string name="uni_plan_title_hint">Plan başlığı</string>
+    <string name="uni_objects_empty_title">Canlı nesne yok</string>
+    <string name="uni_objects_empty_body">Bir yanıtı “Göreve çevir”, “Mini oyun yap” veya anlık geçiş menüsüyle plana, quize, kartlara ya da fikir tahtasına dönüştürebilirsin.</string>
+    <string name="uni_saved_empty_title">Kayıtlı yanıt yok</string>
+    <string name="uni_saved_empty_body">Bir yanıtın altındaki yer imi simgesiyle onu buraya kaydedebilirsin.</string>
+
+    <string name="memory_title">Dünya hafızası</string>
+    <string name="memory_body">Kapalıyken hiçbir not gönderilmez. Açıkken yalnızca buraya senin eklediğin notlar yanıtlara bağlam olarak gönderilir. Gizli profil çıkarılmaz.</string>
+    <string name="memory_hint">Hatırlanmasını istediğin bir tercih (ör. “Örnekleri Kotlin ile ver”)</string>
+    <string name="memory_clear">Tüm hafızayı sil</string>
+    <string name="memory_clear_body">Bütün hafıza notları bu cihazdan kalıcı olarak silinir.</string>
+    <string name="memory_added">Dünya hafızasına eklendi</string>
+    <string name="memory_full">Not eklenemedi (boş ya da hafıza dolu)</string>
+
+    <string name="obj_plan">Görev gezegeni</string>
+    <string name="obj_quiz">Quiz</string>
+    <string name="obj_cards">Bilgi kartları</string>
+    <string name="obj_ideas">Fikir tahtası</string>
+    <string name="obj_story">Hikâye kartı</string>
+    <string name="plan_progress">%1$d / %2$d adım tamamlandı</string>
+    <string name="plan_add_hint">Yeni adım ekle</string>
+    <string name="cards_progress">Kart %1$d / %2$d</string>
+    <string name="cards_flip">Kartı çevir</string>
+    <string name="cards_tap_hint">Çevirmek için karta dokun</string>
+    <string name="ideas_add_hint">Yeni fikir</string>
+    <string name="ideas_move_left">Sola taşı</string>
+    <string name="ideas_move_right">Sağa taşı</string>
+    <string name="ideas_move_up">Yukarı taşı</string>
+    <string name="ideas_move_down">Aşağı taşı</string>
+    <string name="story_character">Karakter</string>
+    <string name="story_setting">Mekân</string>
+
+    <string name="quiz_progress">Soru %1$d / %2$d</string>
+    <string name="quiz_correct">Doğru!</string>
+    <string name="quiz_wrong">Bu sefer olmadı.</string>
+    <string name="quiz_result">%1$d / %2$d doğru</string>
+    <string name="quiz_result_note">Sorular yapay zekâ tarafından üretildiyse hata içerebilir.</string>
+    <string name="quiz_play_game">Oyun olarak oyna</string>
+
+    <!-- Games -->
+    <string name="games_off_title">Oyunlar kapalı</string>
+    <string name="games_off_body">Oyunları Ayarlar › Deneyim bölümünden yeniden açabilirsin.</string>
+    <string name="games_best">En iyi skor: %1$d</string>
+    <string name="games_solved">Çözülen bulmaca: %1$d</string>
+    <string name="games_from_chats">Sohbetlerinden doğan görevler</string>
+    <string name="games_fair_note">Reklam, enerji, seri baskısı veya ödeme yok. Ne zaman istersen oyna, ne zaman istersen bırak.</string>
+    <string name="games_new_record">Yeni kişisel rekor!</string>
+    <string name="game_reflex">Foton Yakala</string>
+    <string name="game_reflex_desc">Foton parlak yaya girdiğinde dokun. Zamanlama oyunu.</string>
+    <string name="game_puzzle">Yıldız Söndür</string>
+    <string name="game_puzzle_desc">Bir yıldıza dokunmak onu ve komşularını değiştirir. Hepsini söndür.</string>
+    <string name="game_quest">Kozmik görev</string>
+    <string name="game_quest_desc">Çevrimdışı başlangıç görevi ya da sohbetlerinden üretilen quizler.</string>
+    <string name="game_assist">Yardımlı mod</string>
+    <string name="game_relaxed">Rahat mod (hak sınırı yok)</string>
+    <string name="game_again">Yeniden oyna</string>
+    <string name="reflex_score">Skor %1$d · Kalan hak %2$d</string>
+    <string name="reflex_hit">İsabet</string>
+    <string name="reflex_miss">Iska</string>
+    <string name="reflex_over">Oyun bitti — skor %1$d</string>
+    <string name="reflex_tap_area">Oyun alanı. Foton parlak yaya girdiğinde iki kez dokun.</string>
+    <string name="reflex_help">İpucu: Yardımlı mod yayı genişletir ve fotonu yavaşlatır; rahat mod hak sınırını kaldırır.</string>
+    <string name="puzzle_status">Yanan yıldız %1$d · Hamle %2$d</string>
+    <string name="puzzle_cell">Satır %1$d, sütun %2$d</string>
+    <string name="puzzle_lit">yanıyor</string>
+    <string name="puzzle_dark">sönük</string>
+    <string name="puzzle_solved">Çözüldü! %1$d hamle.</string>
+    <string name="puzzle_hint">İpucu</string>
+    <string name="puzzle_new">Yeni bulmaca</string>
+    <string name="puzzle_help">Her bulmaca çözülebilir. İpucu, çözüme ait bir yıldızı vurgular.</string>
+    <string name="quest_loading">Görev bulunamadı.</string>
+
+    <!-- Avatar & world -->
+    <string name="av_title">Karakter ve sahne</string>
+    <string name="av_visible">Karakteri göster</string>
+    <string name="av_visible_desc">Kapalıyken EfAi yalnızca kara delikle temsil edilir.</string>
+    <string name="av_family">Form</string>
+    <string name="av_family_puff">Küre</string>
+    <string name="av_family_prism">Prizma</string>
+    <string name="av_family_cog">Jiroskop</string>
+    <string name="av_family_sprout">Lotus</string>
+    <string name="av_color">Renk</string>
+    <string name="av_material">Yüzey</string>
+    <string name="av_mat_matte">Mat</string>
+    <string name="av_mat_glossy">Parlak</string>
+    <string name="av_mat_metal">Metal</string>
+    <string name="av_mat_glow">Işık yayan</string>
+    <string name="av_expression">Işık tonu</string>
+    <string name="av_exp_cheerful">Canlı</string>
+    <string name="av_exp_curious">Odaklı</string>
+    <string name="av_exp_serene">Sakin</string>
+    <string name="av_exp_sleepy">Loş</string>
+    <string name="av_accessory">Detay</string>
+    <string name="av_acc_none">Yok</string>
+    <string name="av_acc_halo">Halka</string>
+    <string name="av_acc_moons">Uydular</string>
+    <string name="av_acc_visor">Işık bandı</string>
+    <string name="av_motion">Hareket</string>
+    <string name="av_motion_float">Süzülme</string>
+    <string name="av_motion_bounce">Nefes</string>
+    <string name="av_motion_orbit">Dönüş</string>
+    <string name="world_palette">Disk paleti</string>
+    <string name="pal_golden">Altın Ufuk</string>
+    <string name="pal_cold">Soğuk Nebula</string>
+    <string name="pal_red">Kızıl Dev</string>
+    <string name="pal_aurora">Aurora</string>
+    <string name="world_ambient">Ortam teması</string>
+    <string name="amb_deep">Derin uzay</string>
+    <string name="amb_violet">Mor sis</string>
+    <string name="amb_glacier">Buzul</string>
+    <string name="world_particles">Parçacık / ışık yoğunluğu</string>
+    <string name="world_reactions">Durum tepkileri</string>
+
+    <!-- Onboarding -->
+    <string name="onb_skip">Atla</string>
+    <string name="onb_start">Başla</string>
+    <string name="onb_welcome_title">EfAi\'ye hoş geldin</string>
+    <string name="onb_welcome_body">Merkezdeki kara delik EfAi\'nin kendisi. Bir soru sorduğunda kamera ona yaklaşır, kısa bir geçitten geçer ve yanıt yeni bir yörüngede belirir. Çevredeki gezegenler uygulamanın bölümleridir; sahneyi sürükleyerek çevirebilirsin.</string>
+    <string name="onb_avatar_title">Karakterini tasarla</string>
+    <string name="onb_avatar_body">İsteğe bağlı. Formu ve yüzeyi seç ya da daha sonra karakterini EfAi\'ye anlatarak oluştur.</string>
+    <string name="onb_privacy_title">Verilerin sende kalır</string>
+    <string name="onb_privacy_body">Sohbetlerin cihazında şifreli saklanır. Reklam ve takip yok. Yapay zekâ hata yapabilir; önemli kararlar için uzmana danış. Hareketleri azaltma, grafik kalitesi ve gizlilik ayarları her zaman Ayarlar\'da.</string>
+
+    <!-- Settings -->
+    <string name="set_graphics">Grafik ve hareket</string>
+    <string name="set_profile">Grafik profili</string>
+    <string name="set_profile_desc">Otomatik, cihazın kare süresine, ısısına ve pil durumuna göre kaliteyi ayarlar.</string>
+    <string name="gp_auto">Otomatik</string>
+    <string name="gp_ultra">Ultra</string>
+    <string name="gp_high">Yüksek</string>
+    <string name="gp_medium">Orta</string>
+    <string name="gp_low">Düşük</string>
+    <string name="set_scene_status">Şu an: %1$s · ~%2$d FPS</string>
+    <string name="set_scene_fallback">2D sade sahne</string>
+    <string name="set_auto_adjust">Isınmada kaliteyi düşür</string>
+    <string name="set_auto_adjust_desc">Elle seçilen profilde bile cihaz aşırı ısınırsa kaliteyi geçici olarak azaltır.</string>
+    <string name="set_power">Performans modu</string>
+    <string name="pm_auto">Otomatik</string>
+    <string name="pm_quality">Yüksek kalite</string>
+    <string name="pm_battery">Pil tasarrufu</string>
+    <string name="set_reduced_motion">Hareketi azalt</string>
+    <string name="set_reduced_motion_desc">Kamera yolculuğu yerine yumuşak, anlık geçişler kullanılır.</string>
+    <string name="rm_system">Sistemi izle</string>
+    <string name="rm_on">Açık</string>
+    <string name="rm_off">Kapalı</string>
+    <string name="set_cinematic">Soru geçiş animasyonu</string>
+    <string name="set_cinematic_desc">Yanıt hiçbir zaman animasyonu beklemez; geçişi her an atlayabilirsin.</string>
+    <string name="cm_full">Tam</string>
+    <string name="cm_short">Kısa</string>
+    <string name="cm_off">Kapalı</string>
+    <string name="set_seasons">Yerel mevsimler</string>
+    <string name="set_seasons_desc">Dünya renkleri tarihe göre hafifçe değişir. Konum kullanılmaz.</string>
+    <string name="set_open_avatar">Karakter ve sahne düzenleyicisi</string>
+    <string name="set_ai">Yapay zekâ</string>
+    <string name="set_default_tier">Varsayılan yanıt tarzı</string>
+    <string name="set_tier_desc">Hızlı günlük sohbet için; Derin daha ayrıntılı analiz içindir. Sunucu, ücretsiz katmanda erişilebilen uygun modeli seçer.</string>
+    <string name="set_language">Yanıt dili</string>
+    <string name="lang_auto">Mesajıma göre</string>
+    <string name="lang_tr" translatable="false">Türkçe</string>
+    <string name="lang_en" translatable="false">English</string>
+    <string name="lang_de" translatable="false">Deutsch</string>
+    <string name="lang_fr" translatable="false">Français</string>
+    <string name="lang_es" translatable="false">Español</string>
+    <string name="lang_ar" translatable="false">العربية</string>
+    <string name="set_connection">Bağlantı</string>
+    <string name="set_experience">Deneyim</string>
+    <string name="set_reactions_desc">Kara delik ve avatar, uygulamanın durumuna (dinliyor, düşünüyor, hata…) göre hafifçe tepki verir. Duygu tahmini yapılmaz.</string>
+    <string name="set_sound">Ses efektleri</string>
+    <string name="set_haptics">Titreşim</string>
+    <string name="set_games">Oyunlar</string>
+    <string name="set_games_desc">Kapatınca Oyna alanı gizlenir.</string>
+    <string name="set_replay_onboarding">Tanıtımı yeniden göster</string>
+    <string name="set_privacy">Gizlilik ve veriler</string>
+    <string name="set_hide_titles">Haritada başlıkları gizle</string>
+    <string name="set_hide_titles_desc">Galaksi haritasında konuşma başlıkları görünmez.</string>
+    <string name="set_privacy_map">Veri haritası</string>
+    <string name="set_export_all">Tüm verilerimi dışa aktar</string>
+    <string name="set_reset">Ayarları sıfırla</string>
+    <string name="set_reset_body">Grafik, avatar ve diğer tercihler varsayılana döner. Sohbetlerin silinmez.</string>
+    <string name="set_delete_all">Tüm verileri sil</string>
+    <string name="set_delete_all_body">Tüm sohbetler, canlı nesneler, kayıtlı yanıtlar ve hafıza notları bu cihazdan kalıcı olarak silinir. Bu işlem geri alınamaz.</string>
+    <string name="set_about">Hakkında</string>
+    <string name="about_body">EfAi, Ahmet Efe Erzurum tarafından geliştirilen açık kaynaklı (Apache-2.0) bir yapay zekâ dünyasıdır. Yanıtlar, sunucunun ücretsiz katmanda erişebildiği modellerden gelir ve hata içerebilir. Görseller gerçek zamanlı ve sanatsal bir yorumdur; bilimsel simülasyon değildir.</string>
+    <string name="set_licenses">Açık kaynak lisansları</string>
+    <string name="source_url" translatable="false"></string>
+    <string name="set_source">Kaynak kod</string>
+
+    <string name="privacy_body">Cihazda (şifreli, AES-256-GCM, Android Keystore anahtarı):\n• Konuşma başlıkları, mesajlar, taslaklar\n• Canlı nesneler (plan, quiz, kartlar, fikirler, hikâyeler)\n• Dünya hafızası notları\n\nCihazda (şifresiz, hassas değil):\n• Ayarlar, avatar seçimi, oyun rekorları\n• Rastgele anonim kurulum kimliği (yalnızca sunucu oturumu için)\n\nSunucuya giden (yalnızca mesaj gönderdiğinde):\n• Sohbetin son kısmı, seçilen görev türü, yanıt dili\n• Dünya hafızası açıksa notların\n• Anonim oturum belirteci\n\nSunucuda saklanmayan: mesaj içerikleri, yanıtlar, kişisel bilgiler.\nSunucuda geçici tutulan: istek sayaçları (kötüye kullanım koruması), içeriksiz hata günlükleri.\n\nYedekleme: Android bulut yedeklemesi kapalıdır (şifreleme anahtarı cihaza bağlıdır).\nPanoya kopyalama yalnızca sen istediğinde yapılır. Paylaşım ve dışa aktarma yalnızca senin başlattığın işlemlerdir.\n\nTümünü silmek için: Ayarlar › Gizlilik ve veriler › Tüm verileri sil.</string>
+
+    <string name="licenses_body">EfAi — Apache License 2.0.\n\nKullanılan açık kaynak bileşenler:\n• Kotlin, kotlinx.coroutines, kotlinx.serialization — Apache-2.0 (JetBrains)\n• AndroidX: Core, Activity, Lifecycle, Navigation, Room, DataStore, Compose, Material 3, Material Icons — Apache-2.0 (Google)\n• Ktor istemci — Apache-2.0 (JetBrains)\n• OkHttp, Okio — Apache-2.0 (Square)\n\nSahne, shader\'lar, avatarlar, ikon ve ses efektleri EfAi için özgün olarak prosedürel üretilmiştir; üçüncü taraf görsel, model veya ses varlığı kullanılmamıştır.\n\nAyrıntılı liste: depo kökündeki THIRD_PARTY_NOTICES.md.</string>
+    <!-- Documents (Fast mode only) -->
+    <string name="doc_attach">Belge ekle (Hızlı mod)</string>
+    <string name="doc_remove">Belgeyi kaldır</string>
+    <string name="doc_chip_hint">%1$d karakter · yalnızca bu oturumda, cihazda tutulur</string>
+    <string name="doc_attached">Belge eklendi. Sorunu yazabilirsin.</string>
+    <string name="doc_truncated">Belge uzun; ilk 24.000 karakteri kullanılacak.</string>
+    <string name="doc_unsupported">Desteklenen biçimler: TXT, MD, CSV, JSON ve DOCX.</string>
+    <string name="doc_empty">Belgede okunabilir metin bulunamadı.</string>
+    <string name="doc_failed">Belge okunamadı.</string>
+    <string name="doc_fast_only">Belgeler yalnızca Hızlı modda kullanılabilir. Derin moda geçmek için önce belgeyi kaldır.</string>
+    <!-- Character design by conversation -->
+    <string name="design_title">EfAi ile tasarla</string>
+    <string name="design_body">Karakterini kendi cümlelerinle anlat; EfAi formu, rengi, yüzeyi ve hareketi seçip sahnede canlandırır. Sonra “daha koyu olsun” gibi düzeltmeler isteyebilirsin.</string>
+    <string name="design_hint">Örn. lacivert, metalik, sakin bir kristal</string>
+    <string name="design_hint_more">Ne değişsin? Örn. biraz daha parlak, halkasız</string>
+    <string name="design_create">Tasarla</string>
+    <string name="design_refine">Güncelle</string>
+    <string name="design_undo">Öncekine dön</string>
+    <string name="design_busy">EfAi karakterini tasarlıyor…</string>
+    <string name="design_err_offline">Tasarım için internet bağlantısı gerekiyor. Elle düzenleme çevrimdışı da çalışır.</string>
+    <string name="design_err_quota">Ücretsiz kullanım şu an yoğun. Biraz sonra tekrar dene.</string>
+    <string name="design_err_invalid">EfAi geçerli bir tasarım döndürmedi. Tarifi biraz değiştirip tekrar dene.</string>
+    <string name="design_err_generic">Tasarım şu an oluşturulamadı. Tekrar dene.</string>
+    <string name="av_swatch">Renk %1$d</string>
+    <string name="intro_skip">Girişi atla</string>
+    <string name="set_motion_parallax">Hareketle bakış</string>
+    <string name="set_motion_parallax_desc">Telefonu eğdiğinde kamera kara deliğin çevresinde hafifçe döner. Sensör verisi yalnızca cihazda kullanılır; hareket azaltma açıkken devre dışıdır.</string>
+    <string name="voice_mic">Sesle konuş</string>
+    <string name="voice_listening">Dinliyorum…</string>
+    <string name="voice_stop_listening">Dinlemeyi bitir</string>
+    <string name="voice_cancel">Sesli girişi iptal et</string>
+    <string name="voice_no_match">Seni duyamadım, tekrar dener misin?</string>
+    <string name="voice_network">Ses tanıma için internet bağlantısı gerekiyor.</string>
+    <string name="voice_permission_denied">Sesle konuşmak için mikrofon izni gerekiyor.</string>
+    <string name="voice_unavailable">Bu cihazda ses tanıma bulunamadı.</string>
+    <string name="voice_error">Ses tanıma başarısız oldu, tekrar dene.</string>
+    <string name="voice_read_aloud">Sesli oku</string>
+    <string name="voice_stop_reading">Okumayı durdur</string>
+    <string name="set_voice_replies">Yanıtları sesli oku</string>
+    <string name="set_voice_replies_desc">Sesle sorduğunda yanıt sesli okunur; istersen her zaman ya da hiçbir zaman.</string>
+    <string name="voice_replies_off">Kapalı</string>
+    <string name="voice_replies_voice">Sesli sorularda</string>
+    <string name="voice_replies_always">Her zaman</string>
+    <string name="chat_today">Bugün</string>
+    <string name="chat_yesterday">Dün</string>
+    <string name="chat_copied">Kopyalandı</string>
+    <string name="set_voice_engine">Okuma sesi</string>
+    <string name="set_voice_engine_desc">Doğal ses için yanıt metni EfAi sunucusu üzerinden Microsoft Azure\'a gönderilir, saklanmaz. Kullanılamazsa telefonun sesi devreye girer.</string>
+    <string name="voice_engine_natural">Doğal</string>
+    <string name="voice_engine_device">Telefonun sesi</string>
+    <string name="set_voice_gender">Ses</string>
+    <string name="voice_gender_female">Kadın</string>
+    <string name="voice_gender_male">Erkek</string>
+    <string name="voice_standard">Standart</string>
+    <string name="voice_desc_standard">Yanıt dilinin yerel sesi</string>
+    <string name="voice_desc_hd">En doğal; tüm dilleri konuşur</string>
+    <string name="voice_desc_multi">Çok dilli; hafif aksan olabilir</string>
+    <string name="voice_preview_sample">Merhaba, ben EfAi. Bugün birlikte neyi keşfedelim?</string>
+    <string name="voice_preview_lang">tr</string>
+    <string name="voice_preview_play">%1$s sesini dinle</string>
+    <string name="voice_preview_stop">Örneği durdur</string>
+    <string name="voice_preview_unavailable">Doğal ses şu an kullanılamıyor; yanıtlar telefonun sesiyle okunacak.</string>
+    <string name="onb_voice_title">Sesini seç</string>
+    <string name="onb_voice_body">EfAi yanıtlarını bu sesle okur. Bir sese dokun ve dinle; sonra Ayarlar\'dan değiştirebilirsin.</string>
+</resources>
