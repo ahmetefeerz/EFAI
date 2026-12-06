@@ -11,6 +11,20 @@
 5. Doğrula: `curl https://SUNUCU/health` → `ok`; `curl https://SUNUCU/v1/status` → `"configured":true`.
 6. Tek örnek çalıştır (hız sınırları bellekte; çok örnek için ROADMAP'e bak).
 
+### Yanıt bildirimleri deposu (Vercel proxy, Upstash Redis)
+
+Uygulama içi "Bu yanıtı bildir" kayıtları ve saatlik sayaçlar için bir KV deposu gerekir; yoksa
+`/v1/report` 503 `NOT_CONFIGURED` döner.
+
+1. Vercel › proje › **Storage** › **Upstash for Redis** › plan **Free** (500 K komut/ay, 250 MB),
+   bölge proxy ile aynı (`iad1`). Prod Pack ve ücretli planlar kapalı kalsın.
+2. **Connect a Project** › ortamlar Production (+Preview), **Custom Prefix `KV`** → oluşan
+   değişkenler `KV_REST_API_URL` ve `KV_REST_API_TOKEN` (proxy bunları ya da
+   `UPSTASH_REDIS_REST_URL`/`TOKEN` adlarını okur).
+3. Yeniden dağıt; `GET /v1/status` → `checks.reportsStoreSet: true`.
+4. Kayıtlar `efai:reports` listesinde en çok 1000 adet ve 90 gün tutulur. İsteğe bağlı olarak
+   `REPORT_WEBHOOK_URL` (https) ile bir moderasyon kanalına da gönderilir.
+
 ### Doğal okuma sesi (isteğe bağlı, Azure AI Speech)
 
 1. <https://portal.azure.com> → **Create a resource** → **Speech** (Azure AI services).
@@ -90,6 +104,8 @@ apksigner verify --print-certs EfAi-0.1.0-release.apk
 
 | Dosya | Tür | İmza |
 |---|---|---|
+| `EfAi-0.2.2-release.aab` | release bundle, versionCode 4 | **Yükleme anahtarıyla imzalı** — Play Console'a yüklenecek güncel dosya |
+| `EfAi-0.2.2-release.apk` | release, R8 küçültülmüş | Yükleme anahtarıyla imzalı (v2, `apksigner verify` geçti) |
 | `EfAi-0.1.0-release.aab` | release bundle, `com.ahmetefe.efai` | **Yükleme anahtarıyla imzalı** — Play Console'a yüklenecek dosya |
 | `EfAi-0.1.0-release.apk` | release, R8 küçültülmüş | Yükleme anahtarıyla imzalı (APK Signature Scheme v2) — doğrudan kurulum |
 | `EfAi-0.1.0-test.apk` | release, test kopyası | Android debug anahtarı — yalnızca geliştirme testi; imzalı sürümle üst üste kurulamaz |

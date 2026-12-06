@@ -290,6 +290,16 @@ Dört profil de aynı kompozisyonu koruyor (gölge, foton halkası, bükülmüş
 Silme akışı (animasyonlar 4× yavaşlatılarak yakalandı): menü → kart kara deliğe doğru çekilip
 küçülüyor → boş liste + "Geri al" çubuğu: [`screenshots/21-delete-blackhole.jpg`](screenshots/21-delete-blackhole.jpg).
 
+## 0.2.2 turu: yanıt bildirme, ek ücretsiz sağlayıcılar, KV deposu — 2026-12-07
+
+| Kontrol | Sonuç |
+|---|---|
+| Release 0.2.2 imzası | `apksigner verify --print-certs EfAi-0.2.2-release.apk` → v2 imzalayan `CN=Ahmet Efe Erzurum, O=EfAi, C=TR`, sertifika SHA-256 `3501c0af…8e47ed00` (yükleme anahtarı). AAB: `keytool -printcert -jarfile` aynı sertifika. Dosya özetleri `release/SHA256SUMS.txt` |
+| Canlı proxy (Vercel, `iad1`, commit `9878dd0`) | `/health` 200; `/v1/status` → `serverVersion 1.4.0`, `configured:true`, dört rol açık, `paidRoutingEnabled:false`, `reportsStoreSet:true`, `activeProviders:["groq"]` |
+| Canlı `/v1/report` | Oturum belirteciyle `POST` → **200** `{"id":"b419cafb1b9a"}` (operatör testi kaydı); belirteçsiz 401; depo yokken 503 `NOT_CONFIGURED` (KV bağlanmadan önce görüldü) |
+| KV deposu | Upstash Redis **Free** planı, `iad1`, Prod Pack kapalı; Vercel'e `KV_` önekiyle bağlı |
+| Dağıtım notu | Git kaynaklı dağıtımda `projectSettings.rootDirectory = proxy-vercel` verilmezse depo kökü derlenip tüm yollar 404 döndü; kök dizinle yeniden dağıtılınca düzeldi |
+
 ## Yapılamayanlar (gerçek engeller)
 
 | Gereken | Durum | Neden / gereken girdi |
