@@ -13,7 +13,7 @@ ortam değişkenindedir.
 
 ## İndir
 
-Hazır paketler [Releases](https://github.com/ahmetefeerz/EfAi/releases) sayfasında:
+Hazır paketler [Releases](https://github.com/ahmetefeerz/EFAI/releases) sayfasında:
 
 - **`EfAi-0.1.0-release.apk`**: Android telefona doğrudan kurulur (Android 8.0+). Bilinmeyen
   kaynaklardan kuruluma izin vermen gerekebilir.

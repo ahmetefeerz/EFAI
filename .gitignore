@@ -28,6 +28,7 @@ google-services.json
 release/*.apk
 release/*.aab
 release/*.idsig
+release/*.zip
 
 # Logs
 *.log
