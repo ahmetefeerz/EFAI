@@ -55,6 +55,19 @@ class GliderGame(seed: Long, val aspect: Double = 0.5, val assist: Boolean = fal
     /** Gap centre including drift, for drawing and collision. */
     fun gapY(g: Gate) = g.gapCenter + g.drift * sin(time * 1.3 + g.phase)
 
+    // Render interpolation: the simulation advances in fixed ticks, so on 90/144 Hz screens a frame
+    // gets 1 or 2 ticks unevenly. Drawing between the last two ticks keeps motion smooth.
+    private var prevY = y
+    private var prevTime = 0.0
+    private var lastDx = 0.0
+    /** 0..1 progress from the previous tick to the current one. */
+    val alpha get() = clock.fraction()
+    val renderY get() = prevY + (y - prevY) * alpha
+    val renderTime get() = prevTime + (time - prevTime) * alpha
+    /** Add to every gate's x when drawing. */
+    val renderShift get() = lastDx * (1 - alpha)
+    fun renderGapY(g: Gate) = g.gapCenter + g.drift * sin(renderTime * 1.3 + g.phase)
+
     fun flap() {
         if (over) return
         started = true
@@ -71,6 +84,7 @@ class GliderGame(seed: Long, val aspect: Double = 0.5, val assist: Boolean = fal
     fun drainEvents(): List<Event> = if (events.isEmpty()) emptyList() else ArrayList(events).also { events.clear() }
 
     private fun tick(dt: Double) {
+        prevY = y; prevTime = time; lastDx = 0.0
         if (over) { crashAge += dt; vy = min(vy + gravity * dt, 1.6); y = min(1.2, y + vy * dt); return }
         if (!started) { time += dt; y = 0.45 + 0.015 * sin(time * 3); return }
         time += dt
@@ -80,6 +94,7 @@ class GliderGame(seed: Long, val aspect: Double = 0.5, val assist: Boolean = fal
         vy = min(vy + (gravity + pull) * dt, 1.3)
         y += vy * dt
         val dx = speed * dt
+        lastDx = dx
         for (g in gates) g.x -= dx
         nextGateX -= dx
         while (nextGateX < aspect * 2.5) spawn()

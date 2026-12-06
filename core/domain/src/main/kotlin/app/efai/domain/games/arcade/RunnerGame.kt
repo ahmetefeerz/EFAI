@@ -62,6 +62,17 @@ class RunnerGame(seed: Long) {
     val missions: List<RunMission>
     private var nextRowZ = 40.0
 
+    // Render interpolation between the last two fixed ticks (smooth on 90/144 Hz screens).
+    private var prevDist = 0.0
+    private var prevTime = 0.0
+    private var prevHeight = 0.0
+    private var prevLaneX = 0.0
+    val alpha get() = clock.fraction()
+    val rDist get() = prevDist + (dist - prevDist) * alpha
+    val rTime get() = prevTime + (time - prevTime) * alpha
+    val rHeight get() = prevHeight + (height - prevHeight) * alpha
+    val rLaneX get() = prevLaneX + (laneX - prevLaneX) * alpha
+
     val speed get() = 14.0 + 18.0 * (1 - exp(-dist / 2600.0))
     val sliding get() = slideLeft > 0
     val airborne get() = height > 0.05
@@ -115,6 +126,7 @@ class RunnerGame(seed: Long) {
     fun drainEvents(): List<Event> = if (events.isEmpty()) emptyList() else ArrayList(events).also { events.clear() }
 
     private fun tick(dt: Double) {
+        prevDist = dist; prevTime = time; prevHeight = height; prevLaneX = laneX
         laneX += (lane - laneX) * min(1.0, dt * 14)
         if (over || !started) { time += dt; return }
         time += dt

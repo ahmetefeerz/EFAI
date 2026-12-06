@@ -4,6 +4,21 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/), sürümleme: SemVer.
 
 ## [Unreleased]
 
+## [0.2.3] — Yayınlanmadı
+
+### Düzeltildi
+- **Kara deliğin merkezi tamamen karanlık.** Disk tozu parçacıkları, görünüm çevrilince (kara delik ekran
+  merkezinden kayınca) gölgenin üstüne çiziliyordu. Gizleme artık ekran merkezine göre değil, 3D görüş
+  çizgisinin deliğe en yakın geçişine göre yapılıyor (ana gölgeyle aynı kriter). Gölge kenarı ile diskin iç
+  görüntüsü arasındaki ince mercek bandında yıldızlar ve toz yumuşakça sönüyor.
+- **Oyunlarda takılma.** Foton Kanadı, Ufuk Koşusu ve Kuasar Yolu fiziği sabit 120 Hz adımla ilerliyor. 90 ve
+  144 Hz ekranlarda karelere 1 ya da 2 adım düzensiz düştüğü için hareket titriyordu. Çizim artık son iki
+  adım arasında ara değerle yapılıyor; fizik ve testlerin istediği belirlenimcilik aynı kaldı. Kuasar
+  Yolu kamerası kare hızından bağımsız izliyor.
+- **Oyun sırasında 3D sahne durduruluyor.** Tam ekran oyunlar opak olduğu halde arkadaki kara delik tam
+  hızda çiziliyordu; artık oyun açıkken sahne çizimi duruyor (GPU ve ısı yükü).
+- İmzalama betiği: yanlış şifrede artık "anahtarı sil" önermiyor (anahtar Play'de kullanılıyor).
+
 ## [0.2.2] — Yayınlanmadı
 
 ### Eklendi

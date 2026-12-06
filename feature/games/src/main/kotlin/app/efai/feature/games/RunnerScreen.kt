@@ -103,7 +103,8 @@ fun RunnerScreen(services: EfAiServices, scene: BlackHoleSceneController, back: 
     val swipePx = with(LocalDensity.current) { 36.dp.toPx() }
     val area = stringResource(R.string.runner_area)
 
-    LaunchedEffect(Unit) { scene.setFocus(SceneFocus.CONTENT) }
+    // The game covers the whole screen: stop the 3D scene so it doesn't compete for the GPU.
+    LaunchedEffect(Unit) { scene.setFocus(SceneFocus.COVERED) }
     DisposableEffect(Unit) { vm.playing(true); onDispose { vm.playing(false) } }
     PauseOnBackground { paused = true }
     LaunchedEffect(zoneBanner) { if (zoneBanner != null) { kotlinx.coroutines.delay(2200); zoneBanner = null } }
@@ -247,7 +248,7 @@ private fun DrawScope.drawRunner(g: RunnerGame, suit: Color, trail: Color, reduc
     val w = size.width; val h = size.height
     val horizon = h * 0.30f
     val f = h * 0.75f
-    val camX = g.laneX * LANE_W * 0.55
+    val camX = g.rLaneX * LANE_W * 0.55
     fun sx(x: Double, d: Double) = (w / 2 + (x - camX) * f / d).toFloat()
     fun sy(y: Double, d: Double) = (horizon + (CAM_H - y) * f / d).toFloat()
 
@@ -271,7 +272,7 @@ private fun DrawScope.drawRunner(g: RunnerGame, suit: Color, trail: Color, reduc
     drawPath(track, Brush.verticalGradient(listOf(look.skyBottom, look.track), startY = horizon, endY = h))
     // Lane lines and moving dashes.
     for (lx in doubleArrayOf(-LANE_W * 0.5, LANE_W * 0.5)) {
-        var z = 8.0 - (g.dist % 8.0)
+        var z = 8.0 - (g.rDist % 8.0)
         while (z < far) {
             val d0 = z + CAM_BACK; val d1 = z + 3.5 + CAM_BACK
             drawLine(look.accent.copy(alpha = 0.35f), Offset(sx(lx, d0), sy(0.0, d0)), Offset(sx(lx, d1), sy(0.0, d1)), (0.07 * f / d0).toFloat().coerceAtLeast(1f))
@@ -281,7 +282,7 @@ private fun DrawScope.drawRunner(g: RunnerGame, suit: Color, trail: Color, reduc
     for (lx in doubleArrayOf(-edge, edge)) drawLine(look.accent.copy(alpha = 0.7f), Offset(sx(lx, near), sy(0.0, near)), Offset(sx(lx, far), sy(0.0, far)), 3f)
     // Side pylons every 12 m for a sense of speed.
     run {
-        var z = 12.0 - (g.dist % 12.0)
+        var z = 12.0 - (g.rDist % 12.0)
         while (z < 120.0) {
             val d = z + CAM_BACK
             for (side in intArrayOf(-1, 1)) {
@@ -297,13 +298,13 @@ private fun DrawScope.drawRunner(g: RunnerGame, suit: Color, trail: Color, reduc
     // Obstacles and pickups, far to near.
     val drawables = ArrayList<Pair<Double, () -> Unit>>(g.obstacles.size + g.items.size)
     for (o in g.obstacles) {
-        val d = o.z - g.dist + CAM_BACK
+        val d = o.z - g.rDist + CAM_BACK
         if (d < CAM_BACK - 0.6 || d > far) continue
-        drawables += d to { drawObstacle(o, d, LANE_W, ::sx, ::sy, f, look, g.time, reduced) }
+        drawables += d to { drawObstacle(o, d, LANE_W, ::sx, ::sy, f, look, g.rTime, reduced) }
     }
     for (it in g.items) {
         if (it.taken) continue
-        val d = it.z - g.dist + CAM_BACK
+        val d = it.z - g.rDist + CAM_BACK
         if (d < CAM_BACK - 0.6 || d > far) continue
         drawables += d to {
             val c = Offset(sx(it.x * LANE_W, d), sy(it.height, d))
@@ -325,8 +326,8 @@ private fun DrawScope.drawRunner(g: RunnerGame, suit: Color, trail: Color, reduc
     // The runner, seen from behind.
     val d = CAM_BACK
     val s = (f / d).toFloat()
-    val x = sx(g.laneX * LANE_W, d)
-    val footY = sy(g.height, d)
+    val x = sx(g.rLaneX * LANE_W, d)
+    val footY = sy(g.rHeight, d)
     val ground = sy(0.0, d)
     drawOval(Color(0x66000000), Offset(x - 0.35f * s, ground - 0.06f * s), Size(0.7f * s, 0.12f * s))
     // Trail streaks.
@@ -336,7 +337,7 @@ private fun DrawScope.drawRunner(g: RunnerGame, suit: Color, trail: Color, reduc
         drawCircle(Color(0xFFF3F1EC), 0.24f * s, Offset(x, footY - 0.7f * s))
         drawRoundRect(Color(0xFF8C93AE), Offset(x - 0.22f * s, footY - 0.6f * s), Size(0.44f * s, 0.3f * s), CornerRadius(0.08f * s))
     } else {
-        val ph = if (reduced) 0f else sin(g.dist * 1.7).toFloat()
+        val ph = if (reduced) 0f else sin(g.rDist * 1.7).toFloat()
         val legLift = if (g.airborne) 0.15f else 0f
         drawRoundRect(suit.copy(alpha = 0.9f), Offset(x - 0.26f * s, footY - (0.75f - 0.12f * ph + legLift) * s), Size(0.2f * s, (0.75f - 0.12f * ph) * s), CornerRadius(0.08f * s))
         drawRoundRect(suit, Offset(x + 0.06f * s, footY - (0.75f + 0.12f * ph + legLift) * s), Size(0.2f * s, (0.75f + 0.12f * ph) * s), CornerRadius(0.08f * s))

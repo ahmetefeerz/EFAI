@@ -8,9 +8,7 @@ uniform float uDiskTime;
 uniform float uFlow;         // 0..1 particles streaming past the camera (approach)
 uniform float uEnergy;
 uniform float uPointScale;
-uniform float uShadowNdc;    // shadow radius in NDC-y units
-uniform float uAspect;
-uniform float uCamDist;
+uniform float uShadowB;      // critical impact parameter 3*sqrt(3)/2 Rs * lens
 uniform vec3 uCamPos;
 uniform vec3 uCamFwd;
 uniform vec3 uPal0;
@@ -53,10 +51,16 @@ void main() {
     vec4 clip = uViewProj * vec4(p, 1.0);
     clip.xy += uCenterNdc * clip.w;
 
-    // Never draw dust on top of the shadow when it is actually behind the hole.
-    vec2 ndc = clip.xy / clip.w - uCenterNdc;
-    bool behind = dot(p - uCamPos, uCamFwd) > uCamDist;
-    float inShadow = (behind && length(ndc * vec2(uAspect, 1.0)) < uShadowNdc * 1.15) ? 0.0 : 1.0;
+    // Never draw dust on top of the shadow when it is behind the hole. Same criterion as the main
+    // pass: the sight line from the camera is captured when its impact parameter about the hole
+    // (at the origin) is below the critical b_c. Works wherever the hole sits on screen (look-around).
+    vec3 toP = p - uCamPos;
+    float tp = length(toP);
+    vec3 dir = toP / max(tp, 1e-4);
+    float tc = -dot(uCamPos, dir);                 // distance along the sight line to closest approach
+    float b = length(cross(uCamPos, dir));
+    // Fades across the same dark band the main pass keeps star-free (b_c .. 1.45 b_c).
+    float inShadow = tp > tc ? smoothstep(uShadowB * 1.05, uShadowB * 1.45, b) : 1.0;
 
     gl_Position = clip;
     gl_PointSize = clamp(uPointScale * (0.5 + 1.8 * h(id * 7.7)) / max(clip.w, 0.4), 1.0, 14.0);

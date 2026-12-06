@@ -71,7 +71,8 @@ fun GliderScreen(services: EfAiServices, scene: BlackHoleSceneController, back: 
     var frame by remember { mutableIntStateOf(0) }
     val tapArea = stringResource(R.string.glider_tap_area)
 
-    LaunchedEffect(Unit) { scene.setFocus(SceneFocus.CONTENT) }
+    // The game covers the whole screen: stop the 3D scene so it doesn't compete for the GPU.
+    LaunchedEffect(Unit) { scene.setFocus(SceneFocus.COVERED) }
     DisposableEffect(Unit) { vm.playing(true); onDispose { vm.playing(false) } }
     PauseOnBackground { paused = true }
 
@@ -100,7 +101,7 @@ fun GliderScreen(services: EfAiServices, scene: BlackHoleSceneController, back: 
                     haptic(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS)
                 }
             }
-            trail.addFirst(game.y.toFloat()); if (trail.size > 26) trail.removeLast()
+            trail.addFirst(game.renderY.toFloat()); if (trail.size > 26) trail.removeLast()
             if (game.over && game.crashAge > 1.0) finish()
             frame++
         }
@@ -160,7 +161,7 @@ private fun DrawScope.drawGlider(g: GliderGame, trail: ArrayDeque<Float>, trailC
         Brush.radialGradient(listOf(Color(0x33E7A86A), Color.Transparent), center = Offset(size.width * 0.82f, h * 0.22f), radius = h * 0.35f),
         radius = h * 0.35f, center = Offset(size.width * 0.82f, h * 0.22f),
     )
-    val drift = (g.time * 0.04).toFloat()
+    val drift = (g.renderTime * 0.04).toFloat()
     for (s in STARS) {
         val depth = s[2] / 2.4f
         var x = (s[0] - drift * depth) % 1f; if (x < 0) x += 1f
@@ -168,10 +169,11 @@ private fun DrawScope.drawGlider(g: GliderGame, trail: ArrayDeque<Float>, trailC
     }
     // Gates: plasma pylons with a hot core and a soft rim.
     val gw = (GliderGame.GATE_W * unit).toFloat()
+    val shift = g.renderShift
     for (gate in g.gates) {
-        val cx = (gate.x * unit).toFloat()
+        val cx = ((gate.x + shift) * unit).toFloat()
         if (cx < -gw * 2 || cx > size.width + gw * 2) continue
-        val c = g.gapY(gate)
+        val c = g.renderGapY(gate)
         val top = ((c - gate.gap / 2) * unit).toFloat()
         val bottom = ((c + gate.gap / 2) * unit).toFloat()
         val plasma = Brush.horizontalGradient(listOf(Color(0xFF3A1C5C), Color(0xFFE79A6A), Color(0xFF3A1C5C)), startX = cx - gw / 2, endX = cx + gw / 2)
@@ -181,13 +183,13 @@ private fun DrawScope.drawGlider(g: GliderGame, trail: ArrayDeque<Float>, trailC
         drawRoundRect(Color(0x66FFE2C0), Offset(cx - gw * 0.12f, bottom), Size(gw * 0.24f, h - bottom + 20f), CornerRadius(gw))
         if (gate.well) {
             val mid = Offset(cx, ((top + bottom) / 2))
-            val pulse = if (reduced) 1f else (0.85f + 0.15f * sin(g.time * 4).toFloat())
+            val pulse = if (reduced) 1f else (0.85f + 0.15f * sin(g.renderTime * 4).toFloat())
             drawCircle(Color(0x558FC7C9), radius = (bottom - top) * 0.32f * pulse, center = mid, style = Stroke(3f))
             drawCircle(Color(0x228FC7C9), radius = (bottom - top) * 0.22f, center = mid)
         }
         if (gate.star) {
             val sc = Offset(cx, ((top + bottom) / 2))
-            drawStar(sc, h * 0.022f, EfAiColors.gold, (g.time * 2).toFloat())
+            drawStar(sc, h * 0.022f, EfAiColors.gold, (g.renderTime * 2).toFloat())
         }
     }
     // Trail.
@@ -198,7 +200,7 @@ private fun DrawScope.drawGlider(g: GliderGame, trail: ArrayDeque<Float>, trailC
         drawCircle(trailColor.copy(alpha = 0.35f * a), (GliderGame.R * unit).toFloat() * (0.4f + 0.6f * a), Offset(px - i * step, y * h))
     }
     // Probe: a small craft tilted by vertical speed.
-    val py = (g.y * unit).toFloat()
+    val py = (g.renderY * unit).toFloat()
     val r = (GliderGame.R * unit).toFloat()
     val tilt = (g.vy * 40).toFloat().coerceIn(-35f, 60f)
     rotate(tilt, Offset(px, py)) {

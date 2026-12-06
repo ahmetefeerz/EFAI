@@ -245,7 +245,11 @@ void main() {
         }
         // Background (stars) is weighted by the analytic shadow mask; rays well inside it skip the
         // star field entirely.
-        vec3 bg = (bgVis > 0.0 && alpha < 0.97 && uDebug != 2) ? starField(normalize(v)) * bgVis : vec3(0.0);
+        // Readability over strict physics: the thin band of lensed sky between the shadow edge and the
+        // disk's inner image reads as "inside the hole", so stars fade out across it and the centre
+        // stays fully dark.
+        float starVis = bgVis * smoothstep(bc * 1.03, bc * 1.45, b);
+        vec3 bg = (starVis > 0.0 && alpha < 0.97 && uDebug != 2) ? starField(normalize(v)) * starVis : vec3(0.0);
         if (bgVis < 1.0) captured = true;
         col = acc + bg * (1.0 - alpha);
         occl = max(alpha, 1.0 - bgVis);

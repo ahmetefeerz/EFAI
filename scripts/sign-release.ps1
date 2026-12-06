@@ -42,8 +42,9 @@ for ($try = 1; $try -le 3; $try++) {
 }
 if (-not $plain) {
     Write-Host ""
-    Write-Host "Still wrong after 3 tries. If you no longer know the password, this key has never been uploaded" -ForegroundColor Yellow
-    Write-Host "to Play, so it is safe to start over: delete $ks and run this script again." -ForegroundColor Yellow
+    Write-Host "Still wrong after 3 tries. Do NOT delete ${ks}: builds signed with it are already on Google Play" -ForegroundColor Yellow
+    Write-Host "(closed test, 0.2.2). If the password is lost, request an upload key reset in Play Console" -ForegroundColor Yellow
+    Write-Host "(Setup > App signing) instead of creating a new key." -ForegroundColor Yellow
     Write-Host "Tip: use only English letters and digits (no ı, ş, ğ, ü, ö, ç) to avoid keyboard encoding issues." -ForegroundColor Yellow
     exit 1
 }

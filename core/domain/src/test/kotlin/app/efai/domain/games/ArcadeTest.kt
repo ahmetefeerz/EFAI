@@ -31,6 +31,44 @@ class ArcadeTest {
         assertEquals(12, t)
     }
 
+    // ---------- Render interpolation (smooth motion on 90/144 Hz screens) ----------
+
+    /** Per-frame on-screen advance must be even even when frames get 1 or 2 ticks unevenly. */
+    private fun steadiness(deltas: List<Double>): Double = deltas.max() / deltas.min()
+
+    @Test
+    fun runnerRenderDistanceAdvancesEvenlyAt90And144Hz() {
+        for (hz in listOf(90, 144)) {
+            val r = RunnerGame(seed = 5); r.start()
+            repeat(hz) { r.update(1.0 / hz) } // reach a steady speed
+            val raw = ArrayList<Double>(); val smooth = ArrayList<Double>()
+            var lastRaw = r.dist; var lastSmooth = r.rDist
+            repeat(hz / 2) {
+                r.update(1.0 / hz)
+                raw += r.dist - lastRaw; smooth += r.rDist - lastSmooth
+                lastRaw = r.dist; lastSmooth = r.rDist
+            }
+            assertTrue(raw.min() == 0.0 || steadiness(raw) > 1.4, "$hz Hz: raw ticks should be uneven (test premise)")
+            assertTrue(steadiness(smooth) < 1.05, "$hz Hz: drawn motion uneven: ${steadiness(smooth)}")
+        }
+    }
+
+    @Test
+    fun gliderRenderShiftAdvancesEvenlyAt90Hz() {
+        val g = GliderGame(seed = 9, assist = true); g.flap()
+        repeat(30) { g.update(1.0 / 90) }
+        val gate = g.gates.first()
+        var last = gate.x + g.renderShift
+        val d = ArrayList<Double>()
+        repeat(30) {
+            g.update(1.0 / 90)
+            if (g.over) return@repeat
+            val now = gate.x + g.renderShift
+            d += last - now; last = now
+        }
+        assertTrue(d.size > 10 && steadiness(d) < 1.05, "gate motion uneven: $d")
+    }
+
     // ---------- Glider ----------
 
     private fun flyGlider(hz: Int): GliderGame {

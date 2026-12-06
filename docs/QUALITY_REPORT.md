@@ -318,3 +318,15 @@ küçülüyor → boş liste + "Geri al" çubuğu: [`screenshots/21-delete-black
 3. 10 dk sürekli sahnede `adb shell dumpsys thermalservice` ve FPS; Auto'nun düşüş/yükselişini kaydet.
 4. Soğuk başlangıç: `adb shell am start -W -S com.ahmetefe.efai.debug/app.efai.MainActivity` (TotalTime), 10 tekrar p50/p95.
 5. Sonuçları cihaz modeli, Android sürümü, ekran yenileme hızı ile bu tabloya ekle.
+
+## 0.2.3 turu: kara delik merkezi ve oyun akıcılığı — 2026-12-07
+
+| Kontrol | Komut / ortam | Sonuç |
+|---|---|---|
+| Birim testleri | `./gradlew testDebugUnitTest :core:domain:test` | Hepsi geçti. `avatarEditorChangesApplyImmediately` bir kez 5 sn zaman aşımına düştü; değişmeyen ekran, `--rerun-tasks` ile iki tekrarda geçti (zamanlama kaynaklı dalgalanma). |
+| Yeni testler | `ArcadeTest`: `runnerRenderDistanceAdvancesEvenlyAt90And144Hz`, `gliderRenderShiftAdvancesEvenlyAt90Hz` | Geçti. Ham tik ilerlemesi 90/144 Hz'de düzensiz (test önkoşulu); çizilen ilerleme kareler arasında %5'ten az sapıyor. |
+| Lint | `./gradlew :app:lintDebug` | 0 hata. |
+| Kara delik gölgesi | Emülatör `efai36` (1080×2400, 60 Hz, Low profil), görünüm sürüklenip delik ekran kenarına getirildi | Önce: gölge kenarındaki mercek bandında toz ve yıldız noktaları. Sonra: merkez ve bant karanlık. |
+| Oyun kare istatistiği | `dumpsys gfxinfo`, Ufuk Koşusu ~12 sn, aynı girdiler | 0.2.2: %0,56 takılan kare; 0.2.3: %1,6. İkisi de gürültü seviyesinde. Emülatör 60 Hz olduğu ve gfxinfo GL yüzeyini ölçmediği için 90/144 Hz titremesini burada göstermek mümkün değil; gerçek cihaz doğrulaması bekliyor. |
+| İmza | `apksigner verify --print-certs` | v2, sertifika SHA-256 `3501c0af…8e47ed00` (Play'e yüklenen upload anahtarıyla aynı). |
+| Güncelleme kurulumu | `adb install -r EfAi-0.2.3-release.apk` 0.2.2 üzerine | Başarılı, versionName 0.2.3, versionCode 5. |

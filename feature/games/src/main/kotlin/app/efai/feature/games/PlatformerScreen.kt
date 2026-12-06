@@ -83,7 +83,8 @@ fun PlatformerScreen(services: EfAiServices, scene: BlackHoleSceneController, ba
     val vm: GamesViewModel = viewModel { GamesViewModel(services) }
     val progress by vm.progress.collectAsStateWithLifecycle()
     var level by rememberSaveable { mutableStateOf<Int?>(null) }
-    LaunchedEffect(Unit) { scene.setFocus(SceneFocus.CONTENT) }
+    // The game covers the whole screen: stop the 3D scene so it doesn't compete for the GPU.
+    LaunchedEffect(Unit) { scene.setFocus(SceneFocus.COVERED) }
     DisposableEffect(Unit) { vm.playing(true); onDispose { vm.playing(false) } }
 
     val current = level
@@ -135,10 +136,11 @@ private fun PlatformerPlay(vm: GamesViewModel, level: Int, onLevel: (Int?) -> Un
     var shards by remember(game) { mutableIntStateOf(0) }
     var deaths by remember(game) { mutableIntStateOf(0) }
     var frame by remember { mutableIntStateOf(0) }
-    val cam = remember(game) { FloatArray(1) { -1f } }
+    val cam = remember(game) { floatArrayOf(-1f, 1f / 60f) } // [0] camera x, [1] last frame seconds
     PauseOnBackground { paused = true; game.left = false; game.right = false; game.jump(false) }
 
     FrameLoop(running = !paused && !finished, key = game) { dt ->
+        cam[1] = dt.toFloat()
         game.update(dt)
         for (e in game.drainEvents()) when (e) {
             Platformer.Event.JUMP, Platformer.Event.DOUBLE_JUMP, Platformer.Event.BOUNCE -> blips?.jump()
@@ -211,10 +213,11 @@ private fun DrawScope.drawPlatformer(g: Platformer, cam: FloatArray, suit: Color
     val tile = min(size.height / g.height, size.width / 12f)
     val oy = size.height - g.height * tile
     val viewW = size.width / tile
-    val target = (g.px + Platformer.PW / 2 - viewW * 0.4).toFloat().coerceIn(0f, max(0f, g.width - viewW))
-    cam[0] = if (cam[0] < 0f) target else cam[0] + (target - cam[0]) * 0.12f
+    val target = (g.rPx + Platformer.PW / 2 - viewW * 0.4).toFloat().coerceIn(0f, max(0f, g.width - viewW))
+    // Frame-rate independent follow (same feel as 0.12 per frame at 60 Hz).
+    cam[0] = if (cam[0] < 0f) target else cam[0] + (target - cam[0]) * (1f - kotlin.math.exp(-cam[1].coerceIn(0f, 0.1f) * 7.7f))
     val cx = cam[0]
-    val t = g.time.toFloat()
+    val t = g.rTime.toFloat()
 
     // Backdrop: deep space, parallax stars, a far black hole on the horizon.
     drawRect(Brush.verticalGradient(listOf(Color(0xFF0A0F26), Color(0xFF03040C))))
@@ -233,7 +236,7 @@ private fun DrawScope.drawPlatformer(g: Platformer, cam: FloatArray, suit: Color
 }
 
 private fun DrawScope.drawWorld(g: Platformer, tile: Float, cx: Float, viewW: Float, suit: Color, reduced: Boolean) {
-    val t = g.time.toFloat()
+    val t = g.rTime.toFloat()
     fun sx(x: Double) = ((x - cx) * tile).toFloat()
     val c0 = max(0, floor(cx).toInt() - 1)
     val c1 = min(g.width - 1, ceil(cx + viewW).toInt() + 1)
@@ -308,14 +311,14 @@ private fun DrawScope.drawWorld(g: Platformer, tile: Float, cx: Float, viewW: Fl
     }
     // Moving platforms.
     for (m in g.movers) {
-        val x = sx(m.x)
+        val x = sx(g.rX(m))
         if (x > size.width || x + m.w * tile < 0) continue
-        drawRoundRect(Color(0xFF3B3570), Offset(x, (m.y * tile).toFloat()), Size((m.w * tile).toFloat(), (m.h * tile).toFloat()), CornerRadius(tile * 0.12f))
-        drawRoundRect(Color(0xFFA9A2D8), Offset(x, (m.y * tile).toFloat()), Size((m.w * tile).toFloat(), tile * 0.07f), CornerRadius(tile * 0.05f))
+        drawRoundRect(Color(0xFF3B3570), Offset(x, (g.rY(m) * tile).toFloat()), Size((m.w * tile).toFloat(), (m.h * tile).toFloat()), CornerRadius(tile * 0.12f))
+        drawRoundRect(Color(0xFFA9A2D8), Offset(x, (g.rY(m) * tile).toFloat()), Size((m.w * tile).toFloat(), tile * 0.07f), CornerRadius(tile * 0.05f))
     }
     // Drones.
     for (d in g.drones) if (d.alive) {
-        val dx = sx(d.x); val dy = (d.y * tile).toFloat()
+        val dx = sx(g.rX(d)); val dy = (d.y * tile).toFloat()
         val w = (d.w * tile).toFloat(); val h = (d.h * tile).toFloat()
         drawOval(Color(0xFF59607E), Offset(dx, dy + h * 0.2f), Size(w, h * 0.7f))
         drawCircle(Color(0xFFFF8A8A), h * 0.16f, Offset(dx + w * (if (d.dir > 0) 0.7f else 0.3f), dy + h * 0.5f))
@@ -323,10 +326,10 @@ private fun DrawScope.drawWorld(g: Platformer, tile: Float, cx: Float, viewW: Fl
         drawLine(Color(0xAAB9BFD3), Offset(dx + w / 2 - w * 0.45f * blade, dy + h * 0.1f), Offset(dx + w / 2 + w * 0.45f * blade, dy + h * 0.1f), tile * 0.05f)
     }
     // Player.
-    if (g.respawnIn <= 0) drawAstronaut(g, sx(g.px), (g.py * tile).toFloat(), tile, suit, reduced)
+    if (g.respawnIn <= 0) drawAstronaut(g, sx(g.rPx), (g.rPy * tile).toFloat(), tile, suit, reduced)
     else {
         val k = (g.respawnIn / 0.7).toFloat()
-        drawCircle(Color(0xFFFFC080).copy(alpha = 0.5f * k), tile * (1.6f - k), Offset(sx(g.px) + tile * 0.35f, (g.py * tile).toFloat() + tile * 0.45f), style = Stroke(tile * 0.08f))
+        drawCircle(Color(0xFFFFC080).copy(alpha = 0.5f * k), tile * (1.6f - k), Offset(sx(g.rPx) + tile * 0.35f, (g.rPy * tile).toFloat() + tile * 0.45f), style = Stroke(tile * 0.08f))
     }
 }
 

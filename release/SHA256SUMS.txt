@@ -3,3 +3,5 @@
 b702ec408c08fb83a6454f312467ed76a286e67ace543de404e09fdb693927ed *EfAi-0.1.0-source.zip
 b87d2bca7854606927a003daf98693468e181534aa77509d357c80bf1db5ef38 *EfAi-0.2.2-release.apk
 ffd0fa88e4960c966b2bd30fda3f82d2e1af6f422f2b6e364675d7d9d845bf9c *EfAi-0.2.2-release.aab
+035ef55c4cb139d18dfba5a656c3af7f61b2af28dd58cbcab272dd5d3ac5869e *EfAi-0.2.3-release.apk
+a2da0491bb2f6f03f9c58ba3417ec8780ffad840cd6beb2dc97197e4f39b8f7a *EfAi-0.2.3-release.aab

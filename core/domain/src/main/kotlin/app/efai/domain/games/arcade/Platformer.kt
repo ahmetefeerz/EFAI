@@ -24,12 +24,14 @@ class Platformer(val level: Int) {
 
     class Mover(val vertical: Boolean, val ox: Double, val oy: Double, val range: Double, val speed: Double) {
         var x = ox; var y = oy; var dx = 0.0; var dy = 0.0
+        internal var prevX = ox; internal var prevY = oy
         val w = if (vertical) 2.0 else 2.0
         val h = 0.35
     }
 
     class Drone(var x: Double, val y: Double, var dir: Double) {
         var alive = true
+        internal var prevX = x
         val w = 0.8
         val h = 0.6
     }
@@ -104,6 +106,19 @@ class Platformer(val level: Int) {
     val stars: Int get() = 1 + (if (shards >= ceil(totalShards * 0.8)) 1 else 0) + (if (deaths <= 1) 1 else 0)
     val score: Int get() = shards * 10 + (if (finished) stars * 100 + max(0, 240 - time.toInt()) else 0)
 
+    // Render interpolation between the last two fixed ticks (smooth on 90/144 Hz screens).
+    // Declared after init so they start at the spawn point.
+    private var prevPx = px
+    private var prevPy = py
+    private var prevTime = 0.0
+    val alpha get() = clock.fraction()
+    val rPx get() = prevPx + (px - prevPx) * alpha
+    val rPy get() = prevPy + (py - prevPy) * alpha
+    val rTime get() = prevTime + (time - prevTime) * alpha
+    fun rX(m: Mover) = m.prevX + (m.x - m.prevX) * alpha
+    fun rY(m: Mover) = m.prevY + (m.y - m.prevY) * alpha
+    fun rX(d: Drone) = d.prevX + (d.x - d.prevX) * alpha
+
     fun jump(pressed: Boolean) {
         if (pressed && !jumpHeld) buffer = JUMP_BUFFER
         jumpHeld = pressed
@@ -122,6 +137,9 @@ class Platformer(val level: Int) {
     }
 
     private fun tick(dt: Double) {
+        prevPx = px; prevPy = py; prevTime = time
+        for (m in movers) { m.prevX = m.x; m.prevY = m.y }
+        for (d in drones) d.prevX = d.x
         if (finished) return
         time += dt
         // World: crumbling blocks, movers, drones.
@@ -153,6 +171,7 @@ class Platformer(val level: Int) {
             respawnIn -= dt
             if (respawnIn <= 0) {
                 px = spawnX; py = spawnY; vx = 0.0; vy = 0.0; jumpsUsed = 0; riding = null
+                prevPx = px; prevPy = py // teleport: no smear across the level
                 events += Event.RESPAWN
             }
             return
