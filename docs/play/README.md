@@ -88,9 +88,9 @@ inside the script because Pillow here has no libraqm.
 - Promo video: optional in Play, not made.
 - Uploading to Play Console: needs the owner's developer account.
 
-## Play Console: first setup (0.2.1, versionCode 3)
+## Play Console: first setup (0.2.2, versionCode 4)
 
-Upload `release/EfAi-0.2.1-release.aab`, signed with the upload key
+Upload `release/EfAi-0.2.2-release.aab`, signed with the upload key
 (`CN=Ahmet Efe Erzurum, O=EfAi, C=TR`, SHA-256 `35:01:C0:AF:…:47:ED:00`). Keep Play App Signing on.
 
 **Create app:** Name `EfAi: 3D Yapay Zekâ Evreni` (26 characters; `EfAi: 3D AI Universe` in en-US) · Default language Türkçe ·
@@ -127,12 +127,13 @@ Full description (tr):
 | Privacy policy | `https://github.com/ahmetefeerz/EFAI/blob/main/PRIVACY.md` (live once pushed) |
 | Ads | No ads |
 | App access | All features available without login |
+| Data safety: reports | *Other user-generated content* (a reported answer and note) is **collected** when the user sends a report. It is used for safety/moderation, not shared, and kept for at most 90 days. |
 | Data safety: collected | *Messages* (App activity › other user-generated content). Sent to the server only to generate an answer and not stored, so mark it **processed ephemerally**. Used for app functionality. Not shared for advertising. Encrypted in transit. |
 | Data safety: audio | Recognition runs through the phone's speech service, and EfAi does not receive audio. Check whether the owner wants to list *Voice* conservatively. |
 | Data safety: deletion | Users delete data in the app (Settings › Delete all data). There is no account, so there is no account deletion. |
 | Target audience | 13+ (generative AI chat) |
 | Content rating (IARC) | Generative AI with user-written prompts: answer "yes" to user-generated/AI content questions |
-| AI-generated content | Play requires an in-app way to report offensive AI output. **EfAi 0.2.1 does not have one yet.** Add it before production review (closed testing can start). |
+| AI-generated content | From 0.2.2, every answer has *Report answer* (reason, optional note, optional answer text) and is sent to `/v1/report`. The server needs a store: KV and/or `REPORT_WEBHOOK_URL`. |
 | Category | Productivity (or Entertainment) |
 
 **New personal developer accounts:** Production access needs a closed test with at least 12 testers

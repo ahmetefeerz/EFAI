@@ -1,5 +1,8 @@
 package app.efai.feature.chat
 
+import app.efai.protocol.Limits
+import app.efai.protocol.ReportReason
+import app.efai.protocol.ReportRequest
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.efai.core.data.EfAiServices
@@ -79,6 +82,24 @@ class ChatViewModel(private val services: EfAiServices, val conversationId: Stri
     /** Read one answer aloud, or stop it if it is the one playing. */
     fun speak(m: Message) { viewModelScope.launch { services.speaker.toggle(m.id, m.content, fallbackLanguage()) } }
     fun stopSpeaking() = services.speaker.stop()
+
+    /**
+     * Reports an AI answer to the operator. Only the reason, the optional note and (if the user
+     * leaves it on) this one answer are sent. [done] receives true when the server stored it.
+     */
+    fun report(m: Message, reason: ReportReason, note: String, includeAnswer: Boolean, done: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val req = ReportRequest(
+                reason = reason,
+                note = note.trim().take(Limits.MAX_REPORT_NOTE_CHARS),
+                answer = if (includeAnswer) m.content.take(Limits.MAX_REPORT_ANSWER_CHARS) else null,
+                modelRole = m.modelRole?.take(16),
+                language = fallbackLanguage().takeIf { it in Limits.LANGUAGES },
+            )
+            val ok = Limits.validate(req) == null && runCatching { services.client.report(req) }.isSuccess
+            done(ok)
+        }
+    }
 
     suspend fun recognitionLanguage(): String = services.recognitionLanguage()
     fun setListening(on: Boolean) { services.presence.listening.value = on }

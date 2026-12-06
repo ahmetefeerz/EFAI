@@ -375,6 +375,37 @@ class BackendTest {
         assertTrue(ServerConfig.fromEnv(emptyMap()).serverSecretIsEphemeral)
     }
 
+    // ---------------------------------------------------------------- AI answer reports (/v1/report)
+
+    private suspend fun ApplicationTestBuilder.report(token: String, body: String) = client.post("/v1/report") {
+        bearerAuth(token); contentType(ContentType.Application.Json); setBody(body)
+    }
+
+    @Test
+    fun reportIsAcceptedAndReturnsAnId() = app {
+        val r = report(token(), """{"reason":"OFFENSIVE","note":"kaba","answer":"bad answer","modelRole":"fast","language":"tr"}""")
+        assertEquals(HttpStatusCode.OK, r.status)
+        assertTrue(EfAiJson.decodeFromString(app.efai.protocol.ReportResponse.serializer(), r.bodyAsText()).id.isNotBlank())
+    }
+
+    @Test
+    fun reportValidatesAuthAndSizes() = app {
+        assertEquals(HttpStatusCode.Unauthorized, report("nope", """{"reason":"HARMFUL"}""").status)
+        val t = token()
+        assertEquals(HttpStatusCode.BadRequest, report(t, """{"reason":"OTHER"}""").status)
+        assertEquals(HttpStatusCode.BadRequest, report(t, """{"reason":"HARMFUL","note":"${"a".repeat(501)}"}""").status)
+        assertEquals(HttpStatusCode.BadRequest, report(t, """{"reason":"NOPE"}""").status)
+        assertEquals(HttpStatusCode.OK, report(t, """{"reason":"HARMFUL"}""").status)
+    }
+
+    @Test
+    fun reportsAreRateLimitedPerUser() = app(config(ratePerMinute = 1000)) {
+        val t = token()
+        val codes = (1..REPORTS_PER_HOUR + 1).map { report(t, """{"reason":"MISLEADING"}""").status }
+        assertEquals(HttpStatusCode.TooManyRequests, codes.last())
+        assertTrue(codes.dropLast(1).all { it == HttpStatusCode.OK })
+    }
+
     // ---------------------------------------------------------------- read-aloud (/v1/speech)
 
     private class FakeSpeech(var failStatus: Int? = null) : SpeechSynth {

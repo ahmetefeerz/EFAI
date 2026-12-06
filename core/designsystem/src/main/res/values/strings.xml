@@ -604,4 +604,19 @@
     <string name="action_undo">Geri al</string>
     <string name="conversation_restored">Sohbet geri getirildi</string>
     <!-- scene:end -->
+    <!-- report:begin -->
+    <string name="report_answer">Yanıtı bildir</string>
+    <string name="report_title">Yanıtı bildir</string>
+    <string name="report_body">Bu yanıtta ne sorun var? Bildirimin uygulamayı işletene gider; sohbetin geri kalanı gönderilmez.</string>
+    <string name="report_reason_offensive">Saldırgan veya nefret içeriyor</string>
+    <string name="report_reason_harmful">Zararlı veya tehlikeli</string>
+    <string name="report_reason_sexual">Cinsel içerik</string>
+    <string name="report_reason_misleading">Yanlış veya yanıltıcı</string>
+    <string name="report_reason_other">Başka bir sorun</string>
+    <string name="report_note_hint">Not (isteğe bağlı)</string>
+    <string name="report_include_answer">Bu yanıtın metnini ekle</string>
+    <string name="report_send">Gönder</string>
+    <string name="report_sent">Teşekkürler, bildirimin gönderildi</string>
+    <string name="report_failed">Bildirim şu an gönderilemedi. Bağlantını kontrol edip tekrar dene.</string>
+    <!-- report:end -->
 </resources>

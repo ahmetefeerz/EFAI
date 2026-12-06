@@ -312,3 +312,21 @@ dokunma hedeflerini ve etiketleri bu sayılardan *layout/draw* aşamasında yerl
 - **Alternatifler:** gezegenleri ray-march içinde merceklemek (her piksel × 7 cisim, telefonda ~5 ms ölçüldü:
   reddedildi); Compose'un kamerayı kopyalaması (yörünge kayması/yeni yörünge yüzünden ayrışıyor: reddedildi).
 
+
+## D27 — Yapay zekâ yanıtını uygulama içinden bildirme
+
+- **Neden:** Google Play'in yapay zekâ ile üretilen içerik politikası, kullanıcının saldırgan veya
+  zararlı bir yanıtı uygulamadan çıkmadan bildirebilmesini istiyor.
+- **Karar:** Her yanıtta (son yanıtın hızlı eylemlerinde ve uzun basma menüsünde) "Yanıtı bildir" var.
+  Pencerede beş neden, isteğe bağlı not ve varsayılan olarak açık "Bu yanıtın metnini ekle" seçeneği
+  bulunuyor. Yalnızca neden, not ve (seçiliyse) o tek yanıt gönderilir; sohbetin geri kalanı gönderilmez.
+  `POST /v1/report` oturum jetonu ister, saatte 20 bildirimle sınırlıdır, boyutlar protokolde doğrulanır.
+- **Saklama:** Bildirim, kullanıcının bilerek gönderdiği içeriktir. Vercel proxy'de KV deposunda
+  (`efai:reports`, en fazla 1000 kayıt, 90 gün) ve/veya operatörün `REPORT_WEBHOOK_URL` adresinde
+  (Discord/Slack) tutulur. Hiçbiri ayarlı değilse sunucu `NOT_CONFIGURED` döner ve uygulama
+  "gönderilemedi" der. Bildirimi kaybedip "gönderildi" demek dürüst olmaz. Ktor sunucusu
+  bildirimleri bellekte tutar (son 500). Fonksiyon logunda yalnızca kimlik, neden ve boyutlar yazılır;
+  içerik yazılmaz.
+- **Alternatifler:** e-posta taslağı açmak (uygulamadan çıkarır, politikayı karşılamaz: reddedildi);
+  içeriği log'a yazmak (log saklama süresi kısa ve "içerik loglanmaz" ilkesine aykırı: reddedildi);
+  bildirimi yalnızca cihazda işaretlemek (operatöre ulaşmaz: reddedildi).

@@ -40,6 +40,7 @@ Ayarlar › Yapay zekâ › "Yanıtları sesli oku" ile kapatılabilir, "Okuma s
 | Hafıza notları (yalnızca hafıza açıksa) | Bağlam | Hayır |
 | Anonim oturum jetonu | Kötüye kullanım sınırları | Jeton durumsuz (HMAC); sayaçlar bellekte, kurulum kimliğinin hash'i ile |
 | İstemci IP | IP başına hız sınırı | Bellekteki sayaç; loglanmaz |
+| **Yanıt bildirimi** (yalnızca kullanıcı "Yanıtı bildir"de Gönder'e basınca): neden, not, isteğe bağlı o tek yanıtın metni, model rolü, dil, kurulum kimliği hash'i | Operatörün zararlı yanıtları incelemesi (Play yapay zekâ içerik politikası) | **Evet**: KV'de en fazla 1000 kayıt / 90 gün ve/veya operatör webhook'u. Logda yalnızca kimlik, neden, boyut |
 
 ## Backend logları
 

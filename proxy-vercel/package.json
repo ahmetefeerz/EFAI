@@ -1,6 +1,6 @@
 {
   "name": "efai-proxy",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "description": "EfAi Groq proxy for Vercel (same protocol as backend/). Secrets only in Vercel env vars.",
   "license": "Apache-2.0",

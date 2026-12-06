@@ -4,6 +4,17 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/), sürümleme: SemVer.
 
 ## [Unreleased]
 
+## [0.2.2] — Yayınlanmadı
+
+### Eklendi
+- **Yanıtı bildir:** her yapay zekâ yanıtı uygulama içinden bildirilebiliyor. Beş neden, isteğe bağlı not ve
+  yanıt metnini ekleme seçeneği var; sohbetin geri kalanı gönderilmez. Sunucuda `POST /v1/report`
+  (oturum jetonu, saatte 20, KV deposu ve/veya operatör webhook'u). Google Play yapay zekâ içerik politikası için.
+- Gizlilik politikası (`PRIVACY.md`, Türkçe/İngilizce).
+
+### Düzeltildi
+- Release lint: karakter stüdyosunda yapılandırmaya duyarsız `getString` çağrıları.
+
 ## [0.2.1] — Yayınlanmadı
 
 ### Eklendi
@@ -27,7 +38,7 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/), sürümleme: SemVer.
   sonra erken bitiyor; opak diskin arkasındaki yıldızlar hesaplanmıyor.
 - Disk dokusu önceden pişirilmiş mipmap'li gürültü dokusundan örnekleniyor (uzak diskte titreme/moiré yok).
 
-### Düzeltildi
+### Düzeltildi (stüdyo)
 - Karakter stüdyosundan dönünce ana ekranın son karede donup kalması (sahne "örtülü" iken kare hızı 0'a iniyor ve bir daha uyanmıyordu). Kara delik yukarıda, avatar dev boyutta ve gezegenler görünmez kalıyordu.
 
 ### Eklendi (stüdyo)

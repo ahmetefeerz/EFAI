@@ -580,4 +580,19 @@
     <string name="action_undo">تراجع</string>
     <string name="conversation_restored">استُعيدت المحادثة</string>
     <!-- scene:end -->
+    <!-- report:begin -->
+    <string name="report_answer">الإبلاغ عن الإجابة</string>
+    <string name="report_title">الإبلاغ عن هذه الإجابة</string>
+    <string name="report_body">ما المشكلة في هذه الإجابة؟ يصل بلاغك إلى مشغّل التطبيق، ولا تُرسل بقية المحادثة.</string>
+    <string name="report_reason_offensive">مسيء أو يحض على الكراهية</string>
+    <string name="report_reason_harmful">ضار أو خطير</string>
+    <string name="report_reason_sexual">محتوى جنسي</string>
+    <string name="report_reason_misleading">خاطئ أو مضلل</string>
+    <string name="report_reason_other">شيء آخر</string>
+    <string name="report_note_hint">ملاحظة (اختيارية)</string>
+    <string name="report_include_answer">تضمين نص هذه الإجابة</string>
+    <string name="report_send">إرسال</string>
+    <string name="report_sent">شكرًا، تم إرسال بلاغك</string>
+    <string name="report_failed">تعذّر إرسال البلاغ الآن. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <!-- report:end -->
 </resources>

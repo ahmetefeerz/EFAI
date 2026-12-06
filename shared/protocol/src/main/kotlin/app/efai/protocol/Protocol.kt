@@ -186,6 +186,26 @@ object VoiceCatalog {
     fun find(key: String): VoiceOption? = ALL.firstOrNull { it.key == key }
 }
 
+/** Why a user flags an AI answer (Play AI-generated content policy: in-app reporting). */
+@Serializable
+enum class ReportReason { OFFENSIVE, HARMFUL, SEXUAL, MISLEADING, OTHER }
+
+/**
+ * A user's report about one AI answer. [answer] is included only when the user leaves
+ * "include the answer" on; nothing else from the conversation is sent.
+ */
+@Serializable
+data class ReportRequest(
+    val reason: ReportReason,
+    val note: String = "",
+    val answer: String? = null,
+    val modelRole: String? = null,
+    val language: String? = null,
+)
+
+@Serializable
+data class ReportResponse(val id: String)
+
 /** Shared request limits; enforced on the backend, pre-checked on the client. */
 object Limits {
     const val MAX_MESSAGES = 40
@@ -197,6 +217,8 @@ object Limits {
     const val MAX_ATTACHMENT_CHARS = 24_000
     const val MAX_ATTACHMENT_NAME_CHARS = 120
     const val MAX_SPEECH_CHARS = 1_500
+    const val MAX_REPORT_NOTE_CHARS = 500
+    const val MAX_REPORT_ANSWER_CHARS = 4_000
     val SPEECH_VOICES: Set<String> get() = VoiceCatalog.KEYS
     /** Answer languages the app and backend support (BCP-47 primary tags). */
     val LANGUAGES: Set<String> = setOf("tr", "en", "de", "fr", "es", "ar")
@@ -216,6 +238,15 @@ object Limits {
             if (a.text.isBlank()) return "Document is empty"
             if (a.text.length > MAX_ATTACHMENT_CHARS) return "Document too long"
         }
+        return null
+    }
+
+    fun validate(req: ReportRequest): String? {
+        if (req.note.length > MAX_REPORT_NOTE_CHARS) return "Note too long"
+        if ((req.answer?.length ?: 0) > MAX_REPORT_ANSWER_CHARS) return "Answer too long"
+        if (req.modelRole != null && req.modelRole.length > 16) return "Invalid model role"
+        if (req.language != null && req.language !in LANGUAGES) return "Unsupported language"
+        if (req.reason == ReportReason.OTHER && req.note.isBlank() && req.answer.isNullOrBlank()) return "Nothing to report"
         return null
     }
 

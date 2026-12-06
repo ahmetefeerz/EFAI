@@ -1,6 +1,7 @@
 'use strict';
 const C = require('../lib/core');
 const S = require('../lib/speech');
+const R = require('../lib/report');
 
 module.exports = async (req, res) => {
   const roles = {};
@@ -12,6 +13,7 @@ module.exports = async (req, res) => {
     checks: {
       groqKeySet: !!C.CONFIG.groqKey, serverSecretLongEnough: C.CONFIG.secret.length >= 32,
       azureSpeechKeySet: !!S.SPEECH.key, azureSpeechRegionValid: /^[a-z0-9]+$/.test(S.SPEECH.region),
+      reportsStoreSet: R.reportsConfigured(),
     },
     serverVersion: C.SERVER_VERSION, protocolVersion: C.PROTOCOL_VERSION,
   });

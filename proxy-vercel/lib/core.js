@@ -35,7 +35,7 @@ const CONFIG = {
   kvUrl: env('UPSTASH_REDIS_REST_URL', env('KV_REST_API_URL', '')),
   kvToken: env('UPSTASH_REDIS_REST_TOKEN', env('KV_REST_API_TOKEN', '')),
 };
-const SERVER_VERSION = '1.2.0';
+const SERVER_VERSION = '1.3.0';
 const PROTOCOL_VERSION = 1;
 
 const LIMITS = {

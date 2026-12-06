@@ -68,3 +68,18 @@ test('counters add by amount', async () => {
   assert.strictEqual(await C.incr('t:by', 60, 5), 5);
   assert.strictEqual(await C.incr('t:by', 60, 7), 12);
 });
+
+test('report validation mirrors the Kotlin protocol', () => {
+  const R = require('../lib/report');
+  assert.strictEqual(R.validateReport({ reason: 'HARMFUL' }), null);
+  assert.strictEqual(R.validateReport({ reason: 'OTHER' }), 'Nothing to report');
+  assert.strictEqual(R.validateReport({ reason: 'OTHER', note: 'x' }), null);
+  assert.strictEqual(R.validateReport({ reason: 'NOPE' }), 'Malformed request');
+  assert.strictEqual(R.validateReport({ reason: 'SEXUAL', note: 'a'.repeat(501) }), 'Note too long');
+  assert.strictEqual(R.validateReport({ reason: 'SEXUAL', answer: 'a'.repeat(4001) }), 'Answer too long');
+  assert.strictEqual(R.validateReport({ reason: 'MISLEADING', language: 'xx' }), 'Unsupported language');
+  const rec = R.makeRecord('subj', { reason: 'OFFENSIVE', note: ' n ', answer: '  ' }, 0);
+  assert.strictEqual(rec.note, 'n');
+  assert.strictEqual(rec.answer, null);
+  assert.strictEqual(rec.subject, 'subj');
+});

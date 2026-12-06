@@ -580,4 +580,19 @@
     <string name="action_undo">Rückgängig</string>
     <string name="conversation_restored">Unterhaltung wiederhergestellt</string>
     <!-- scene:end -->
+    <!-- report:begin -->
+    <string name="report_answer">Antwort melden</string>
+    <string name="report_title">Diese Antwort melden</string>
+    <string name="report_body">Was stimmt mit dieser Antwort nicht? Deine Meldung geht an den Betreiber der App; der Rest des Gesprächs wird nicht gesendet.</string>
+    <string name="report_reason_offensive">Beleidigend oder hasserfüllt</string>
+    <string name="report_reason_harmful">Schädlich oder gefährlich</string>
+    <string name="report_reason_sexual">Sexuelle Inhalte</string>
+    <string name="report_reason_misleading">Falsch oder irreführend</string>
+    <string name="report_reason_other">Etwas anderes</string>
+    <string name="report_note_hint">Notiz (optional)</string>
+    <string name="report_include_answer">Text dieser Antwort mitsenden</string>
+    <string name="report_send">Senden</string>
+    <string name="report_sent">Danke, deine Meldung wurde gesendet</string>
+    <string name="report_failed">Die Meldung konnte gerade nicht gesendet werden. Prüfe deine Verbindung und versuche es erneut.</string>
+    <!-- report:end -->
 </resources>

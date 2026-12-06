@@ -6,6 +6,8 @@ import app.efai.protocol.EfAiJson
 import app.efai.protocol.ErrorBody
 import app.efai.protocol.ErrorCode
 import app.efai.protocol.Limits
+import app.efai.protocol.ReportRequest
+import app.efai.protocol.ReportResponse
 import app.efai.protocol.SessionRequest
 import app.efai.protocol.SessionResponse
 import app.efai.protocol.SpeechRequest
@@ -44,7 +46,8 @@ import kotlinx.serialization.SerializationException
 import org.slf4j.LoggerFactory
 import org.slf4j.event.Level
 
-const val SERVER_VERSION = "1.2.0"
+const val SERVER_VERSION = "1.3.0"
+const val REPORTS_PER_HOUR = 20
 
 fun main() {
     val config = ServerConfig.fromEnv()
@@ -73,6 +76,8 @@ class Services(
     val speech: SpeechSynth?,
     val speechLimiter: RateLimiter,
     val speechBudget: CharBudget,
+    val reports: ReportInbox,
+    val reportLimiter: RateLimiter,
 )
 
 fun Application.efaiModule(
@@ -97,6 +102,8 @@ fun Application.efaiModule(
         speech = speech,
         speechLimiter = RateLimiter.perMinute(config.speechRatePerMinute, clock),
         speechBudget = CharBudget(config.speechCharsPerUserDay, config.speechDailyChars, clock),
+        reports = ReportInbox(clock = clock),
+        reportLimiter = RateLimiter.perHour(REPORTS_PER_HOUR, clock),
     )
     val log = LoggerFactory.getLogger("efai")
 
@@ -121,7 +128,7 @@ fun Application.efaiModule(
                 runCatching { upstream.listModels() }
                     .onSuccess { router.updateDiscovered(it); log.info("Model list refreshed: {} usable of {} visible", it.count(router::isUsable), it.size) }
                     .onFailure { log.warn("Model list refresh failed ({})", it::class.simpleName) }
-                s.userLimiter.prune(); s.ipLimiter.prune(); s.sessionLimiter.prune(); s.daily.prune(); s.speechLimiter.prune(); s.speechBudget.prune()
+                s.userLimiter.prune(); s.ipLimiter.prune(); s.sessionLimiter.prune(); s.daily.prune(); s.speechLimiter.prune(); s.speechBudget.prune(); s.reportLimiter.prune()
                 delay(config.modelRefreshMinutes.coerceAtLeast(1) * 60_000)
             }
         }
@@ -153,6 +160,19 @@ fun Application.efaiModule(
         }
 
         post("/v1/speech") { call.speak(s) }
+
+        // In-app report of an AI answer (Play AI-generated content policy). Logged without content.
+        post("/v1/report") {
+            val subject = call.authorize(s) ?: return@post
+            val wait = s.reportLimiter.tryAcquire(subject)
+            if (wait > 0) return@post call.error(HttpStatusCode.TooManyRequests, ErrorCode.RATE_LIMITED, "Too many reports", wait)
+            val body = call.boundedText(config) ?: return@post
+            val req = EfAiJson.decodeFromString(ReportRequest.serializer(), body)
+            Limits.validate(req)?.let { return@post call.error(HttpStatusCode.BadRequest, ErrorCode.BAD_REQUEST, it) }
+            val stored = s.reports.add(subject, req)
+            log.info("report id={} reason={} noteChars={} answerChars={}", stored.id, stored.reason, stored.note.length, stored.answer?.length ?: 0)
+            call.respond(ReportResponse(stored.id))
+        }
 
         post("/v1/chat") {
             val subject = call.authorize(s) ?: return@post

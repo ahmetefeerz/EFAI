@@ -23,6 +23,8 @@ Verilerinizi satmayız ve paylaşmayız.
   bellekte tutulur. IP adresi yalnızca hız sınırı için bellekte sayılır.
 - **"Doğal ses" ile sesli okuma** açıksa yanıt metni Microsoft Azure AI Speech'e gönderilir. Bunu
   istemiyorsanız Ayarlar › Okuma sesi › "Telefonun sesi"ni seçin.
+- **Bir yanıtı bildirdiğinde** seçtiğin neden, yazdığın not ve (seçiliyse) yalnızca o yanıtın metni
+  uygulamayı işleten kişiye gönderilir. İnceleme için en fazla 90 gün saklanır. Sohbetin geri kalanı gönderilmez.
 - **Mikrofon** yalnızca mikrofon düğmesine bastığınızda kullanılır ve izni ilk kullanımda sorulur. Ses
   tanıma, telefonunuzun ses tanıma servisiyle yapılır. EfAi sesi kendi sunucusuna göndermez ve kaydetmez.
 
@@ -63,6 +65,9 @@ sell or share your data.
   request runs. Your IP address is counted in memory for rate limiting only.
 - If **read-aloud with "Natural voice"** is on, the answer text is sent to Microsoft Azure AI Speech. To
   avoid this, choose Settings › Reading voice › "Phone voice".
+- **When you report an answer**, the reason you pick, your note and (if selected) the text of that one
+  answer are sent to the app's operator. They are kept for review for at most 90 days. The rest of the
+  conversation is not sent.
 - The **microphone** is used only when you press the mic button, and permission is asked on first use.
   Speech is recognised by your phone's speech service. EfAi does not send audio to its own server or
   record it.

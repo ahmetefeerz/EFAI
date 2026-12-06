@@ -580,4 +580,19 @@
     <string name="action_undo">Undo</string>
     <string name="conversation_restored">Conversation restored</string>
     <!-- scene:end -->
+    <!-- report:begin -->
+    <string name="report_answer">Report answer</string>
+    <string name="report_title">Report this answer</string>
+    <string name="report_body">What\'s wrong with this answer? Your report goes to the app\'s operator; the rest of the conversation is not sent.</string>
+    <string name="report_reason_offensive">Offensive or hateful</string>
+    <string name="report_reason_harmful">Harmful or dangerous</string>
+    <string name="report_reason_sexual">Sexual content</string>
+    <string name="report_reason_misleading">Wrong or misleading</string>
+    <string name="report_reason_other">Something else</string>
+    <string name="report_note_hint">Note (optional)</string>
+    <string name="report_include_answer">Include the text of this answer</string>
+    <string name="report_send">Send</string>
+    <string name="report_sent">Thanks, your report was sent</string>
+    <string name="report_failed">The report couldn\'t be sent right now. Check your connection and try again.</string>
+    <!-- report:end -->
 </resources>

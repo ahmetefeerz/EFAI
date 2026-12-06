@@ -580,4 +580,19 @@
     <string name="action_undo">Annuler</string>
     <string name="conversation_restored">Conversation restaurée</string>
     <!-- scene:end -->
+    <!-- report:begin -->
+    <string name="report_answer">Signaler la réponse</string>
+    <string name="report_title">Signaler cette réponse</string>
+    <string name="report_body">Quel est le problème ? Ton signalement est envoyé à l\'opérateur de l\'app ; le reste de la conversation n\'est pas envoyé.</string>
+    <string name="report_reason_offensive">Offensant ou haineux</string>
+    <string name="report_reason_harmful">Nuisible ou dangereux</string>
+    <string name="report_reason_sexual">Contenu sexuel</string>
+    <string name="report_reason_misleading">Faux ou trompeur</string>
+    <string name="report_reason_other">Autre chose</string>
+    <string name="report_note_hint">Note (facultatif)</string>
+    <string name="report_include_answer">Joindre le texte de cette réponse</string>
+    <string name="report_send">Envoyer</string>
+    <string name="report_sent">Merci, ton signalement a été envoyé</string>
+    <string name="report_failed">Le signalement n\'a pas pu être envoyé. Vérifie ta connexion et réessaie.</string>
+    <!-- report:end -->
 </resources>

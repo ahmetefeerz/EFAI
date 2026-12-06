@@ -80,7 +80,18 @@ import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.RadioButton
+import androidx.compose.material.icons.filled.Flag
+import app.efai.protocol.ReportReason
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -169,6 +180,7 @@ fun ChatScreen(services: EfAiServices, scene: BlackHoleSceneController, conversa
     var renameOpen by rememberSaveable { mutableStateOf(false) }
     var deleteOpen by rememberSaveable { mutableStateOf(false) }
     var sheetFor by remember { mutableStateOf<Message?>(null) }
+    var reportFor by remember { mutableStateOf<Message?>(null) }
     val speakingId by vm.speakingId.collectAsStateWithLifecycle()
 
     // Voice input: tap the mic, speak, and the question is sent; its answer is read aloud.
@@ -288,6 +300,7 @@ fun ChatScreen(services: EfAiServices, scene: BlackHoleSceneController, conversa
                             onSpeak = { vm.speak(m) },
                             onCopy = { copy(m.content); toastRes(R.string.chat_copied) },
                             onShare = { share(m.content) },
+                            onReport = { reportFor = m },
                             onRetry = vm::retry,
                             onLongPress = { sheetFor = m },
                             onOpenObject = { m.objectId?.let(actions.openObject) },
@@ -411,8 +424,19 @@ fun ChatScreen(services: EfAiServices, scene: BlackHoleSceneController, conversa
             item(Icons.Filled.AccountTree, R.string.quick_seed) { vm.seedFrom(m) }
             item(Icons.Filled.Memory, R.string.quick_memory) { vm.rememberNote(m.content.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()) }
             item(Icons.Filled.ContentCopy, R.string.action_copy) { copy(m.content) }
+            if (m.content.isNotEmpty()) item(Icons.Filled.Flag, R.string.report_answer) { reportFor = m }
             Spacer(Modifier.navigationBarsPadding().padding(8.dp))
         }
+    }
+
+    reportFor?.let { m ->
+        ReportDialog(
+            onDismiss = { reportFor = null },
+            onSend = { reason, note, includeAnswer ->
+                reportFor = null
+                vm.report(m, reason, note, includeAnswer) { ok -> toastRes(if (ok) R.string.report_sent else R.string.report_failed) }
+            },
+        )
     }
 
     if (renameOpen) {
@@ -543,6 +567,7 @@ private fun AssistantBubble(
     onSpeak: () -> Unit,
     onCopy: () -> Unit,
     onShare: () -> Unit,
+    onReport: () -> Unit,
     onRetry: () -> Unit,
     onLongPress: () -> Unit,
     onOpenObject: () -> Unit,
@@ -606,6 +631,7 @@ private fun AssistantBubble(
                         }
                         IconButton(onClick = onCopy) { Icon(Icons.Filled.ContentCopy, stringResource(R.string.action_copy), tint = EfAiColors.textMuted) }
                         IconButton(onClick = onShare) { Icon(Icons.Filled.Share, stringResource(R.string.action_share), tint = EfAiColors.textMuted) }
+                        IconButton(onClick = onReport) { Icon(Icons.Filled.Flag, stringResource(R.string.report_answer), tint = EfAiColors.textMuted) }
                     }
                     if (!busy && (m.status == MessageStatus.FAILED || m.status == MessageStatus.CANCELLED)) {
                         TextButton(onClick = onRetry) {
@@ -646,5 +672,70 @@ fun errorText(code: String?): String {
             ChatErrorKind.INTERRUPTED -> R.string.err_interrupted
             ChatErrorKind.UNKNOWN -> R.string.err_unknown
         },
+    )
+}
+
+/** In-app report of an AI answer (Play AI-generated content policy). Nothing is sent until "Send". */
+@Composable
+private fun ReportDialog(onDismiss: () -> Unit, onSend: (ReportReason, String, Boolean) -> Unit) {
+    var reason by rememberSaveable { mutableStateOf<ReportReason?>(null) }
+    var note by rememberSaveable { mutableStateOf("") }
+    var includeAnswer by rememberSaveable { mutableStateOf(true) }
+    val labels = listOf(
+        ReportReason.OFFENSIVE to R.string.report_reason_offensive,
+        ReportReason.HARMFUL to R.string.report_reason_harmful,
+        ReportReason.SEXUAL to R.string.report_reason_sexual,
+        ReportReason.MISLEADING to R.string.report_reason_misleading,
+        ReportReason.OTHER to R.string.report_reason_other,
+    )
+    val canSend = reason != null && (reason != ReportReason.OTHER || note.isNotBlank() || includeAnswer)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.report_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.report_body), style = MaterialTheme.typography.bodyMedium, color = EfAiColors.textMuted)
+                Spacer(Modifier.height(8.dp))
+                Column(Modifier.selectableGroup()) {
+                    labels.forEach { (r, label) ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .selectable(selected = reason == r, onClick = { reason = r }, role = Role.RadioButton),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = reason == r, onClick = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(label))
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it.take(app.efai.protocol.Limits.MAX_REPORT_NOTE_CHARS) },
+                    label = { Text(stringResource(R.string.report_note_hint)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                )
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(value = includeAnswer, onValueChange = { includeAnswer = it }, role = Role.Checkbox),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = includeAnswer, onCheckedChange = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.report_include_answer))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { reason?.let { onSend(it, note, includeAnswer) } }, enabled = canSend) {
+                Text(stringResource(R.string.report_send))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

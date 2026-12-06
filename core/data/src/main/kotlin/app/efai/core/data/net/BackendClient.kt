@@ -5,6 +5,8 @@ import app.efai.protocol.ChatResponse
 import app.efai.protocol.EfAiJson
 import app.efai.protocol.ErrorBody
 import app.efai.protocol.ErrorCode
+import app.efai.protocol.ReportRequest
+import app.efai.protocol.ReportResponse
 import app.efai.protocol.SessionRequest
 import app.efai.protocol.SessionResponse
 import app.efai.protocol.SpeechRequest
@@ -109,6 +111,28 @@ class BackendClient(
             if (!r.status.isSuccess()) throw r.toException()
             return@guard try {
                 EfAiJson.decodeFromString(ChatResponse.serializer(), r.bodyAsText())
+            } catch (e: Exception) {
+                throw ChatException(ChatErrorKind.INVALID_RESPONSE, cause = e)
+            }
+        }
+        @Suppress("UNREACHABLE_CODE") error("unreachable")
+    }
+
+    /** Sends a user's report about an AI answer; returns the server's report id. */
+    suspend fun report(request: ReportRequest): String = guard {
+        val body = EfAiJson.encodeToString(ReportRequest.serializer(), request)
+        var attempt = 0
+        while (true) {
+            val t = sessionToken(forceRefresh = attempt > 0)
+            val r = http.post("${base()}/v1/report") {
+                header(HttpHeaders.Authorization, "Bearer $t")
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+            if (r.status.value == 401 && attempt == 0) { attempt++; continue }
+            if (!r.status.isSuccess()) throw r.toException()
+            return@guard try {
+                EfAiJson.decodeFromString(ReportResponse.serializer(), r.bodyAsText()).id
             } catch (e: Exception) {
                 throw ChatException(ChatErrorKind.INVALID_RESPONSE, cause = e)
             }
