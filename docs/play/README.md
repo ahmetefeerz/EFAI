@@ -87,3 +87,53 @@ inside the script because Pillow here has no libraqm.
 - Tablet (7"/10") screenshots: the phone layout was not re-checked on a tablet emulator for this run.
 - Promo video: optional in Play, not made.
 - Uploading to Play Console: needs the owner's developer account.
+
+## Play Console: first setup (0.2.1, versionCode 3)
+
+Upload `release/EfAi-0.2.1-release.aab`, signed with the upload key
+(`CN=Ahmet Efe Erzurum, O=EfAi, C=TR`, SHA-256 `35:01:C0:AF:…:47:ED:00`). Keep Play App Signing on.
+
+**Create app:** Name `EfAi: 3D Yapay Zekâ Evreni` (26 characters; `EfAi: 3D AI Universe` in en-US) · Default language Türkçe ·
+App · Free · the two declarations are ticked by the account owner.
+
+**Wording rule:** "first", "only", "#1" or "best" are not used. Play's metadata policy does not allow
+claims about ranking or performance, and "first 3D AI" cannot be verified. The listing says what can be
+shown instead: a *real-time 3D* black hole world.
+
+Short description (tr, 75 characters): `Gerçek zamanlı 3D kara delik evreninde yapay zekâ: sohbet et, oyna, keşfet.`
+Short description (en, 71 characters): `AI chat inside a real-time 3D black hole universe: talk, play, explore.`
+
+Full description (tr):
+
+> EfAi, gerçek zamanlı 3D bir kara deliğin çevresinde kurulmuş bir yapay zekâ arkadaşıdır. Bir soru
+> sorduğunda kamera kara deliğe yaklaşır, bir solucan deliğinden geçer ve yanıt yeni bir yörüngede belirir.
+> Ana ekrandaki gezegenler 3D uzayda durur; parmağınla bakış yönünü çevirip etrafı keşfedebilirsin.
+>
+> • Groq'un ücretsiz modelleriyle güvenli sunucu üzerinden sohbet. Uygulamada API anahtarı yok
+> • Yanıtları göreve, bilgi kartına, teste ya da mini oyuna dönüştür; sohbeti gezegen olarak kaydet
+> • Silinen sohbet kara deliğe çekilir; 6 saniye içinde geri alabilirsin
+> • Çevrimdışı çalışan kısa oyunlar; reklam, enerji ya da seri baskısı yok
+> • 3D Karakter Stüdyosu: kendi astronotunu tasarla, 360° döndür, GLB olarak dışa aktar
+> • Ultra / Yüksek / Orta / Düşük grafik ve telefon ısınınca kaliteyi düşüren Otomatik mod
+> • Hareket azaltma, ekran okuyucu etiketleri ve erişilebilir 2D menü
+> • Sohbetler şifreli olarak yalnızca cihazında kalır; istediğin zaman dışa aktar ya da sil
+>
+> Yapay zekâ yanıtları hatalı olabilir. Sağlık, hukuk veya finans kararlarında güvenme.
+
+**App content answers** (from `docs/PRIVACY_DATA_MAP.md`):
+
+| Form | Answer |
+|---|---|
+| Privacy policy | `https://github.com/ahmetefeerz/EFAI/blob/main/PRIVACY.md` (live once pushed) |
+| Ads | No ads |
+| App access | All features available without login |
+| Data safety: collected | *Messages* (App activity › other user-generated content). Sent to the server only to generate an answer and not stored, so mark it **processed ephemerally**. Used for app functionality. Not shared for advertising. Encrypted in transit. |
+| Data safety: audio | Recognition runs through the phone's speech service, and EfAi does not receive audio. Check whether the owner wants to list *Voice* conservatively. |
+| Data safety: deletion | Users delete data in the app (Settings › Delete all data). There is no account, so there is no account deletion. |
+| Target audience | 13+ (generative AI chat) |
+| Content rating (IARC) | Generative AI with user-written prompts: answer "yes" to user-generated/AI content questions |
+| AI-generated content | Play requires an in-app way to report offensive AI output. **EfAi 0.2.1 does not have one yet.** Add it before production review (closed testing can start). |
+| Category | Productivity (or Entertainment) |
+
+**New personal developer accounts:** Production access needs a closed test with at least 12 testers
+who stay opted in for 14 days. Start with *Testing › Closed testing*, using the same AAB.
