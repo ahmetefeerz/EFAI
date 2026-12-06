@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed-icon layer: the same tilted black hole as one-colour shapes. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:rotation="-13" android:pivotX="54" android:pivotY="54">
+        <!-- lensed arc over the shadow -->
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M37,54 A17,17 0 0,1 71,54 L66.5,54 A12.5,12.5 0 0,0 41.5,54 Z" />
+        <!-- disk: thin ellipse crossing in front -->
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M24,56 C24,51 84,51 84,56 C84,60.5 24,60.5 24,56 Z M33,56 C33,58.6 75,58.6 75,56 C75,54.6 33,54.6 33,56 Z" />
+    </group>
+</vector>

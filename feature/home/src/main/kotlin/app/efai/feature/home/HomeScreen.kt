@@ -299,11 +299,14 @@ fun HomeScreen(services: EfAiServices, scene: BlackHoleSceneController, actions:
 
     if (menuOpen) {
         ModalBottomSheet(onDismissRequest = { menuOpen = false }, containerColor = EfAiColors.panelSolid) {
-            Text(
-                stringResource(R.string.home_menu_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-            )
+            Row(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                app.efai.core.designsystem.EfAiMark(32.dp)
+                Text(
+                    stringResource(R.string.home_menu_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(start = 10.dp),
+                )
+            }
             val itemColors = ListItemDefaults.colors(containerColor = Color.Transparent)
             for (p in Portal.entries) {
                 ListItem(

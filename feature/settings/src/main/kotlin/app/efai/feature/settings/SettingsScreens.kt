@@ -88,6 +88,7 @@ data class SettingsActions(
     val openAvatar: () -> Unit,
     val shareExport: (String) -> Unit,
     val replayOnboarding: () -> Unit,
+    val versionName: String = "",
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -254,6 +255,7 @@ fun SettingsScreen(services: EfAiServices, scene: BlackHoleSceneController, acti
             item {
                 GlassPanel(Modifier.fillMaxWidth()) {
                     SectionTitle(stringResource(R.string.set_about))
+                    app.efai.core.designsystem.EfAiBrand(Modifier.padding(bottom = 10.dp), markSize = 56.dp, subtitle = stringResource(R.string.about_version, actions.versionName))
                     Text(stringResource(R.string.about_body), style = MaterialTheme.typography.bodyMedium, color = EfAiColors.textMuted)
                     Link(R.string.set_licenses, actions.openLicenses)
                 }

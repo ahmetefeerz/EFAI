@@ -17,8 +17,22 @@ import java.io.FileOutputStream
  */
 object CosmicPhoto {
     fun share(context: Context, bitmap: Bitmap, caption: String?) {
-        val out = if (caption.isNullOrBlank()) bitmap else bitmap.copy(Bitmap.Config.ARGB_8888, true).also { b ->
+        val out = bitmap.copy(Bitmap.Config.ARGB_8888, true).also { b ->
             val c = Canvas(b)
+            // Brand signature in the corner: mark + wordmark (never any chat content).
+            runCatching {
+                val mark = android.graphics.BitmapFactory.decodeResource(context.resources, app.efai.core.designsystem.R.drawable.efai_mark)
+                val s = (b.width * 0.075f).toInt()
+                val left = b.width * 0.04f; val top = b.height - b.width * 0.04f - s
+                c.drawBitmap(mark, null, android.graphics.RectF(left, top, left + s, top + s), Paint(Paint.FILTER_BITMAP_FLAG))
+                mark.recycle()
+                val wp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.WHITE; alpha = 220; textSize = s * 0.42f
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); setShadowLayer(6f, 0f, 1f, Color.BLACK)
+                }
+                c.drawText("EfAi", left + s * 1.12f, top + s * 0.66f, wp)
+            }
+            if (caption.isNullOrBlank()) return@also
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
                 textSize = b.width * 0.05f

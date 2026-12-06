@@ -287,6 +287,7 @@ fun OnboardingScreen(services: EfAiServices, scene: BlackHoleSceneController, do
         ) {
             when (step) {
                 0 -> {
+                    app.efai.core.designsystem.EfAiMark(72.dp, Modifier.align(Alignment.CenterHorizontally))
                     Text(stringResource(R.string.onb_welcome_title), style = MaterialTheme.typography.headlineSmall)
                     Spacer(Modifier.height(8.dp))
                     Text(stringResource(R.string.onb_welcome_body), style = MaterialTheme.typography.bodyLarge, color = EfAiColors.textMuted)
