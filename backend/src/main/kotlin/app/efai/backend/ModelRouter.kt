@@ -29,11 +29,16 @@ class ModelRouter(private val config: ServerConfig, private val clock: () -> Lon
         unavailable.retainAll(models) // a model that reappears in the list gets another chance
     }
 
+    /** [model] is a model ref: `provider:model`, or a bare Groq id. */
     fun isUsable(model: String): Boolean {
         if (model !in config.effectiveAllowlist()) return false
         if (model in unavailable) return false
+        val ref = Providers.parse(model)
+        if (!Providers.active(config, ref.provider)) return false
+        if (!config.allowPaidModels && (ref.model in config.paidModels || !Providers.isFree(ref))) return false
+        if (ref.provider != Providers.GROQ) return true // discovery lists Groq's models only
         val d = discovered
-        return d == null || model in d
+        return d == null || ref.model in d
     }
 
     fun markRateLimited(model: String, retryAfterSec: Long?) {

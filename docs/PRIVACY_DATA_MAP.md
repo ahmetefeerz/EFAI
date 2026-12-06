@@ -48,10 +48,14 @@ Yalnızca: HTTP yöntemi, yol, durum kodu; sağlayıcı çağrısı için tür, 
 anahtarı, oturum jetonu, IP loglanmaz.** `ServerConfig.toString()` anahtarı yalnızca
 "set/missing" olarak yazar.
 
-## Üçüncü taraf: Groq
+## Üçüncü taraf: Groq ve yedek ücretsiz sağlayıcılar
 
 Mesajlar yanıt üretimi için Groq API'sine iletilir; Groq'un veri politikası operatörün
-hesabına uygulanır. Uygulama Bağlantı ekranında bu veri akışını sade dille gösterir.
+hesabına uygulanır. Operatör anahtar eklediyse ve Groq kotası dolduysa aynı istek sıradaki
+sağlayıcıya gider: OpenRouter (yalnızca `:free` modeller), NVIDIA NIM veya Cloudflare Workers AI.
+İstemleri eğitimde kullanabilen sağlayıcılar (Google Gemini ücretsiz katmanı) `ALLOW_TRAINING_PROVIDERS=true`
+olmadan hiç çağrılmaz. Açılırsa `PRIVACY.md` güncellenmelidir. Loglarda yalnızca sağlayıcı adı,
+model, durum ve gecikme yazılır. Uygulama Bağlantı ekranında bu veri akışını sade dille gösterir.
 
 ## Kullanıcı kontrolleri
 

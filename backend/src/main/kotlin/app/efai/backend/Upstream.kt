@@ -7,6 +7,7 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.preparePost
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -59,11 +60,14 @@ private data class CompletionRequest(
 @Serializable
 private data class ResponseFormat(val type: String)
 
-/** OpenAI-compatible Groq client. The API key lives only here and is never logged. */
+/**
+ * OpenAI-compatible client for Groq and the other free providers in [Providers]. A model ref
+ * (`provider:model`, bare = Groq) picks the base URL and key. Keys live only here and are never logged.
+ */
 class GroqUpstream(private val config: ServerConfig, private val client: HttpClient = defaultClient(config)) : Upstream {
 
     override suspend fun listModels(): Set<String> {
-        val resp = client.get("${config.groqBaseUrl}/models") { bearerAuth(key()) }
+        val resp = client.get("${config.groqBaseUrl}/models") { bearerAuth(key(Providers.GROQ)) }
         if (!resp.status.isSuccess()) throw toException(resp)
         val root = EfAiJson.parseToJsonElement(resp.bodyAsText()).jsonObject
         return root["data"]?.jsonArray.orEmpty().mapNotNull { el ->
@@ -75,11 +79,13 @@ class GroqUpstream(private val config: ServerConfig, private val client: HttpCli
 
     override suspend fun complete(model: String, messages: List<UpstreamMessage>, jsonMode: Boolean, maxTokens: Int): String {
         val resp = try {
-            client.post("${config.groqBaseUrl}/chat/completions") {
-                bearerAuth(key())
+            val ref = Providers.parse(model)
+            client.post("${baseUrl(ref)}/chat/completions") {
+                bearerAuth(key(ref.provider))
+                headers(ref)
                 contentType(ContentType.Application.Json)
                 setBody(EfAiJson.encodeToString(CompletionRequest.serializer(), CompletionRequest(
-                    model = model, messages = messages, stream = false, maxTokens = maxTokens,
+                    model = ref.model, messages = messages, stream = false, maxTokens = maxTokens,
                     temperature = if (jsonMode) 0.4 else 0.7,
                     responseFormat = if (jsonMode) ResponseFormat("json_object") else null,
                 )))
@@ -92,12 +98,14 @@ class GroqUpstream(private val config: ServerConfig, private val client: HttpCli
 
     override fun stream(model: String, messages: List<UpstreamMessage>, maxTokens: Int): Flow<String> = flow {
         try {
-            client.preparePost("${config.groqBaseUrl}/chat/completions") {
-                bearerAuth(key())
+            val ref = Providers.parse(model)
+            client.preparePost("${baseUrl(ref)}/chat/completions") {
+                bearerAuth(key(ref.provider))
+                headers(ref)
                 contentType(ContentType.Application.Json)
                 timeout { requestTimeoutMillis = config.upstreamTimeoutMs * 3 }
                 setBody(EfAiJson.encodeToString(CompletionRequest.serializer(), CompletionRequest(
-                    model = model, messages = messages, stream = true, maxTokens = maxTokens,
+                    model = ref.model, messages = messages, stream = true, maxTokens = maxTokens,
                 )))
             }.execute { resp ->
                 if (!resp.status.isSuccess()) throw toException(resp)
@@ -120,7 +128,15 @@ class GroqUpstream(private val config: ServerConfig, private val client: HttpCli
         }
     }
 
-    private fun key(): String = config.groqApiKey ?: throw UpstreamException(401, null, "No provider key configured")
+    private fun key(provider: String): String =
+        config.providerKeys[provider]?.takeIf { it.isNotBlank() } ?: throw UpstreamException(401, null, "No provider key configured")
+
+    private fun baseUrl(ref: ModelRef): String =
+        Providers.CATALOG[ref.provider]?.baseUrl?.invoke(config)?.trimEnd('/') ?: throw UpstreamException(401, null, "Provider not configured")
+
+    private fun io.ktor.client.request.HttpRequestBuilder.headers(ref: ModelRef) {
+        Providers.CATALOG[ref.provider]?.extraHeaders?.forEach { (k, v) -> header(k, v) }
+    }
 
     private suspend fun toException(resp: HttpResponse): UpstreamException {
         // Read (and discard) the body so the connection is released; never log it — it may echo prompts.

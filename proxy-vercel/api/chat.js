@@ -41,7 +41,7 @@ module.exports = async (req, res) => {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), C.CONFIG.timeoutMs);
     let up;
-    try { up = await C.callUpstream(C.upstreamBody(c, messages, { stream, json: structured, tier }), ctl.signal); }
+    try { up = await C.callUpstream(c, C.upstreamBody(c, messages, { stream, json: structured, tier }), ctl.signal); }
     catch (e) { clearTimeout(timer); C.logCall(stream ? 'stream' : 'complete', c, 0, t0); last = C.mapUpstreamFailure(0); continue; }
     if (!up.ok) {
       clearTimeout(timer);

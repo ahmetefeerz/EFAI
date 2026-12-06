@@ -18,7 +18,9 @@ Verilerinizi satmayız ve paylaşmayız.
 
 ### Sunucuya giden veriler (yalnızca mesaj gönderdiğinizde)
 - Konuşmanın son mesajları, yanıt üretilsin diye EfAi sunucusu üzerinden **Groq** yapay zekâ servisine
-  iletilir. Hafıza açıksa hafıza notları da gönderilir.
+  iletilir. Groq'un ücretsiz kotası dolduğunda aynı istek, sunucuda etkinleştirilmişse OpenRouter, NVIDIA
+  veya Cloudflare'a gidebilir. Bu sağlayıcılar istemleri modellerini eğitmek için kullanmaz.
+  Sağlayıcı yalnızca yanıtı üretmek için kullanılır. Hafıza açıksa hafıza notları da gönderilir.
 - EfAi sunucusu mesajları ve yanıtları **saklamaz ve loglamaz**. Veriler yalnızca istek süresince
   bellekte tutulur. IP adresi yalnızca hız sınırı için bellekte sayılır.
 - **"Doğal ses" ile sesli okuma** açıksa yanıt metni Microsoft Azure AI Speech'e gönderilir. Bunu
@@ -29,7 +31,9 @@ Verilerinizi satmayız ve paylaşmayız.
   tanıma, telefonunuzun ses tanıma servisiyle yapılır. EfAi sesi kendi sunucusuna göndermez ve kaydetmez.
 
 Bu sağlayıcıların kendi gizlilik politikaları geçerlidir:
-[Groq](https://groq.com/privacy-policy/) ve [Microsoft](https://privacy.microsoft.com/).
+[Groq](https://groq.com/privacy-policy/), [OpenRouter](https://openrouter.ai/privacy),
+[NVIDIA](https://www.nvidia.com/en-us/about-nvidia/privacy-policy/), [Cloudflare](https://www.cloudflare.com/privacypolicy/)
+ve [Microsoft](https://privacy.microsoft.com/).
 
 ### İzinler
 İnternet, ağ durumu ve isteğe bağlı mikrofon. Konum, kişiler, kamera ve depolama izni istenmez.
@@ -60,7 +64,9 @@ sell or share your data.
 
 ### Data sent to the server (only when you send a message)
 - The latest messages of the conversation are forwarded through the EfAi server to the **Groq** AI
-  service to generate an answer. If memory is on, your memory notes are sent too.
+  service to generate an answer. If Groq's free quota is used up, the same request may go to OpenRouter,
+  NVIDIA or Cloudflare, if enabled on the server. These providers do not use prompts to train their models.
+  The provider is used only to produce the answer. If memory is on, your memory notes are sent too.
 - The EfAi server **does not store or log** messages or answers. They are held in memory only while the
   request runs. Your IP address is counted in memory for rate limiting only.
 - If **read-aloud with "Natural voice"** is on, the answer text is sent to Microsoft Azure AI Speech. To
@@ -73,7 +79,9 @@ sell or share your data.
   record it.
 
 These providers' own privacy policies apply:
-[Groq](https://groq.com/privacy-policy/) and [Microsoft](https://privacy.microsoft.com/).
+[Groq](https://groq.com/privacy-policy/), [OpenRouter](https://openrouter.ai/privacy),
+[NVIDIA](https://www.nvidia.com/en-us/about-nvidia/privacy-policy/), [Cloudflare](https://www.cloudflare.com/privacypolicy/)
+and [Microsoft](https://privacy.microsoft.com/).
 
 ### Permissions
 Internet, network state and optional microphone. No location, contacts, camera or storage permission is

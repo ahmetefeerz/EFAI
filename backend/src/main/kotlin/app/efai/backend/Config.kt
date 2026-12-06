@@ -43,8 +43,14 @@ data class ServerConfig(
     val speechRatePerMinute: Int = 30,
     /** VOICE_<LANG>_<FEMALE|MALE> overrides for voice names. */
     val voiceOverrides: Map<String, String> = emptyMap(),
+    /** Keys of extra free providers by catalog name (see [Providers]); Groq's key is [groqApiKey]. */
+    val extraProviderKeys: Map<String, String> = emptyMap(),
+    val cloudflareAccountId: String? = null,
+    /** Allows providers that may train on free-tier prompts (e.g. Gemini). Off by default. */
+    val allowTrainingProviders: Boolean = false,
 ) {
-    val configured: Boolean get() = !groqApiKey.isNullOrBlank() && allRoleModels().isNotEmpty()
+    val providerKeys: Map<String, String> get() = extraProviderKeys + listOfNotNull(groqApiKey?.let { Providers.GROQ to it })
+    val configured: Boolean get() = allRoleModels().any { Providers.active(this, Providers.parse(it).provider) }
     val speechConfigured: Boolean get() = !azureSpeechKey.isNullOrBlank() && azureSpeechRegion?.matches(Regex("[a-z0-9]+")) == true
 
     fun allRoleModels(): Set<String> = (modelsFast + modelsDeep + modelsStructured + modelsFallback).toSet()
@@ -57,7 +63,8 @@ data class ServerConfig(
     override fun toString(): String =
         "ServerConfig(port=$port, groqKey=${if (groqApiKey.isNullOrBlank()) "missing" else "set"}, " +
             "roles=fast:${modelsFast.size}/deep:${modelsDeep.size}/structured:${modelsStructured.size}/fallback:${modelsFallback.size}, " +
-            "paidRouting=$allowPaidModels, speech=${if (speechConfigured) "set" else "off"})"
+            "paidRouting=$allowPaidModels, speech=${if (speechConfigured) "set" else "off"}, " +
+            "providers=${Providers.CATALOG.keys.filter { Providers.active(this, it) }})"
 
     companion object {
         fun fromEnv(env: Map<String, String> = System.getenv()): ServerConfig {
@@ -99,6 +106,10 @@ data class ServerConfig(
                 speechDailyChars = int("SPEECH_DAILY_CHARS", 15_000),
                 speechRatePerMinute = int("SPEECH_RATE_PER_MINUTE", 30),
                 voiceOverrides = env.filterKeys { it.startsWith("VOICE_") }.mapValues { it.value.trim() }.filterValues { it.isNotEmpty() },
+                extraProviderKeys = Providers.CATALOG.values.filter { it.name != Providers.GROQ }
+                    .mapNotNull { p -> env[p.keyEnv]?.trim()?.takeIf { it.isNotEmpty() }?.let { p.name to it } }.toMap(),
+                cloudflareAccountId = env["CLOUDFLARE_ACCOUNT_ID"]?.trim()?.ifEmpty { null },
+                allowTrainingProviders = bool("ALLOW_TRAINING_PROVIDERS"),
             )
         }
 

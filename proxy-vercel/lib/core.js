@@ -6,6 +6,7 @@
 'use strict';
 const crypto = require('crypto');
 const P = require('./prompts');
+const PV = require('./providers');
 
 const env = (k, d) => (process.env[k] === undefined || process.env[k] === '' ? d : process.env[k]);
 const list = (k, d) => env(k, d).split(',').map((s) => s.trim()).filter(Boolean);
@@ -35,7 +36,7 @@ const CONFIG = {
   kvUrl: env('UPSTASH_REDIS_REST_URL', env('KV_REST_API_URL', '')),
   kvToken: env('UPSTASH_REDIS_REST_TOKEN', env('KV_REST_API_TOKEN', '')),
 };
-const SERVER_VERSION = '1.3.0';
+const SERVER_VERSION = '1.4.0';
 const PROTOCOL_VERSION = 1;
 
 const LIMITS = {
@@ -46,8 +47,16 @@ const LANGUAGES = { tr: 'Turkish', en: 'English', de: 'German', fr: 'French', es
 const TASKS = ['chat', 'explain', 'shorter', 'example', 'plan', 'quiz', 'flashcards', 'ideas', 'story', 'avatar'];
 const STRUCTURED = new Set(['plan', 'quiz', 'flashcards', 'ideas', 'story', 'avatar']);
 
-const configured = () => !!CONFIG.groqKey && CONFIG.secret.length >= 32;
-const usable = (m) => CONFIG.allowPaid || !CONFIG.paidModels.has(m);
+// Configured = a session secret and at least one provider with a key that some role points to.
+const configured = () => CONFIG.secret.length >= 32 &&
+  Object.values(CONFIG.roles).some((refs) => refs.some((r) => PV.active(PV.parseRef(r).provider)));
+const usable = (ref) => {
+  const { provider, model } = PV.parseRef(ref);
+  if (!PV.active(provider)) return false;
+  if (CONFIG.allowPaid) return true;
+  return !CONFIG.paidModels.has(ref) && !CONFIG.paidModels.has(model) && PV.isFree(provider, model);
+};
+const roleAvailable = (role) => configured() && CONFIG.roles[role].some(usable);
 
 // ---------------------------------------------------------------- responses
 
@@ -183,25 +192,26 @@ function rolesFor(tier, task) {
 }
 function candidates(tier, task) {
   const seen = new Set(), out = [];
-  for (const role of rolesFor(tier, task)) for (const model of CONFIG.roles[role]) {
-    if (usable(model) && !seen.has(model)) { seen.add(model); out.push({ model, role }); }
+  for (const role of rolesFor(tier, task)) for (const ref of CONFIG.roles[role]) {
+    if (usable(ref) && !seen.has(ref)) { seen.add(ref); out.push({ ...PV.parseRef(ref), role }); }
   }
   return out;
 }
 function upstreamBody(c, messages, { stream, json, tier }) {
   const body = { model: c.model, messages, stream, max_tokens: CONFIG.maxAnswerTokens, temperature: json ? 0.4 : 0.7 };
   if (json) body.response_format = { type: 'json_object' };
-  if (c.model.startsWith('openai/gpt-oss')) {
+  if (c.provider === 'groq' && c.model.startsWith('openai/gpt-oss')) {
     body.reasoning_effort = tier === 'deep' || json ? 'medium' : 'low';
     body.include_reasoning = false;
     body.max_tokens += body.reasoning_effort === 'medium' ? 1200 : 400;
   }
   return body;
 }
-async function callUpstream(body, signal) {
-  return fetch(CONFIG.baseUrl + '/chat/completions', {
+async function callUpstream(c, body, signal) {
+  const p = PV.CATALOG[c.provider || 'groq'];
+  return fetch(p.baseUrl().replace(/\/+$/, '') + '/chat/completions', {
     method: 'POST',
-    headers: { authorization: 'Bearer ' + CONFIG.groqKey, 'content-type': 'application/json' },
+    headers: { authorization: 'Bearer ' + p.key(), 'content-type': 'application/json', ...(p.headers ? p.headers() : {}) },
     body: JSON.stringify(body),
     signal,
   });
@@ -214,10 +224,10 @@ function mapUpstreamFailure(status, retryAfter) {
   if (status === 413) return [413, 'PAYLOAD_TOO_LARGE', 'Request too large for the model.', null];
   return [503, 'UPSTREAM_UNAVAILABLE', 'The AI provider is temporarily unavailable.', null];
 }
-const logCall = (kind, c, status, t0) => console.log(`${kind} role=${c.role} model=${c.model} status=${status} latencyMs=${Date.now() - t0}`);
+const logCall = (kind, c, status, t0) => console.log(`${kind} role=${c.role} provider=${c.provider || 'groq'} model=${c.model} status=${status} latencyMs=${Date.now() - t0}`);
 
 module.exports = {
   CONFIG, LIMITS, SERVER_VERSION, PROTOCOL_VERSION, STRUCTURED,
-  configured, sendError, sendJson, incr, clientIp, issueToken, verifyToken, subjectOf,
+  configured, roleAvailable, sendError, sendJson, incr, clientIp, issueToken, verifyToken, subjectOf,
   validate, systemPrompt, buildMessages, candidates, upstreamBody, callUpstream, retryAfterOf, mapUpstreamFailure, logCall, clean,
 };

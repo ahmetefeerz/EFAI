@@ -330,3 +330,19 @@ dokunma hedeflerini ve etiketleri bu sayılardan *layout/draw* aşamasında yerl
 - **Alternatifler:** e-posta taslağı açmak (uygulamadan çıkarır, politikayı karşılamaz: reddedildi);
   içeriği log'a yazmak (log saklama süresi kısa ve "içerik loglanmaz" ilkesine aykırı: reddedildi);
   bildirimi yalnızca cihazda işaretlemek (operatöre ulaşmaz: reddedildi).
+
+## D28 — Groq'a ek ücretsiz sağlayıcılar (yedek zincir)
+
+- **Neden:** Tek bir ücretsiz kota dolunca bütün kullanıcılar "kota doldu" görüyordu. Kullanıcı
+  [awesome-free-llm-apis](https://github.com/mnfst/awesome-free-llm-apis) (CC0) listesinin kullanılmasını istedi.
+- **Karar:** Liste bir kütüphane değil, sağlayıcı kataloğu. Bu yüzden "kurulum", sunucuya küçük bir
+  sağlayıcı kataloğu eklemek demek (`proxy-vercel/lib/providers.js`, `backend/.../Providers.kt`):
+  Groq, OpenRouter, NVIDIA NIM, Cloudflare Workers AI ve Google Gemini. Hepsi OpenAI uyumlu.
+  Model rolleri `sağlayıcı:model` biçiminde yazılıyor ve var olan model sırası sağlayıcılar arasında da
+  çalışıyor: 429/5xx alınınca sıradaki adaya geçiliyor. Uygulama (APK) değişmedi.
+- **Kurallar:** Yalnızca anahtarı ayarlı sağlayıcı kullanılır. Ücretsiz katman kuralı korunur:
+  OpenRouter'da yalnızca `:free`, `PAID_MODELS` hariç. İstemleri eğitimde kullanabilen sağlayıcı
+  (Gemini) varsayılan olarak kapalı (`ALLOW_TRAINING_PROVIDERS`). Model kimlikleri koda gömülmez.
+- **Alınmayanlar:** Cohere (yalnızca ticari olmayan kullanım), kart doğrulaması isteyenler
+  (Aion Labs, AxForge), anahtarsız/anonim uç noktalar (kötüye kullanım kontrolü yok; Kilo, LLM7, OVH),
+  kimlik doğrulaması isteyen Çin sağlayıcıları (ModelScope, SiliconFlow), Z AI (veri yerleşimi belirsiz).

@@ -11,6 +11,9 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/), sürümleme: SemVer.
   yanıt metnini ekleme seçeneği var; sohbetin geri kalanı gönderilmez. Sunucuda `POST /v1/report`
   (oturum jetonu, saatte 20, KV deposu ve/veya operatör webhook'u). Google Play yapay zekâ içerik politikası için.
 - Gizlilik politikası (`PRIVACY.md`, Türkçe/İngilizce).
+- **Sunucu: ek ücretsiz sağlayıcılar.** Groq kotası dolunca istek, anahtarı ayarlıysa OpenRouter (`:free`),
+  NVIDIA NIM veya Cloudflare Workers AI'ya geçebiliyor. Roller `sağlayıcı:model` biçiminde yazılıyor.
+  İstemleri eğitimde kullanabilen Gemini yalnızca açık izinle çalışıyor. Proxy 1.4.0, Ktor sunucusu 1.4.0.
 
 ### Düzeltildi
 - Release lint: karakter stüdyosunda yapılandırmaya duyarsız `getString` çağrıları.

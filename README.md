@@ -163,6 +163,24 @@ docker run --rm -p 8080:8080 --env-file backend/.env efai-backend
    Uygulama model kimliklerini içermez; ücretli modeller `ALLOW_PAID_MODELS=true` olmadan kullanılmaz.
 4. Backend açılışta ve periyodik olarak hesabın model listesini okuyup erişilemeyen modelleri atlar.
 
+### Ek ücretsiz sağlayıcılar (isteğe bağlı)
+
+Groq'un ücretsiz kotası dolduğunda istek sıradaki modele geçer. Bu sıraya başka ücretsiz,
+OpenAI uyumlu sağlayıcılar eklenebilir: OpenRouter (yalnızca `:free` modeller), NVIDIA NIM,
+Cloudflare Workers AI ve Google Gemini. Liste [awesome-free-llm-apis](https://github.com/mnfst/awesome-free-llm-apis)
+(CC0) üzerinden seçildi. Kart isteyen, yalnızca ticari olmayan kullanıma izin veren veya anahtarsız
+çalışan sağlayıcılar alınmadı.
+
+1. Sağlayıcının anahtarını **yalnızca** sunucu ortamına ekle: `OPENROUTER_API_KEY`, `NVIDIA_API_KEY`,
+   `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` veya `GEMINI_API_KEY`.
+2. Modeli bir role `sağlayıcı:model` biçiminde yaz, örneğin
+   `MODELS_FALLBACK=<groq-modeli>,openrouter:<model>:free`. Öneksiz kimlik Groq demektir.
+3. Gemini, ücretsiz katmandaki istemleri ürün geliştirmede kullanabilir. Bu yüzden yalnızca
+   `ALLOW_TRAINING_PROVIDERS=true` ile açılır ve açılırsa gizlilik politikasına eklenmelidir.
+
+`/v1/status` → `checks.activeProviders` hangi sağlayıcıların anahtarının ayarlı olduğunu gösterir
+(anahtarın kendisini değil).
+
 ### Doğal okuma sesi (isteğe bağlı)
 
 Azure AI Speech ücretsiz (F0) kaynağının anahtarını ve bölgesini **yalnızca** sunucu ortamına

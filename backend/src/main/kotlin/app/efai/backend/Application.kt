@@ -46,7 +46,7 @@ import kotlinx.serialization.SerializationException
 import org.slf4j.LoggerFactory
 import org.slf4j.event.Level
 
-const val SERVER_VERSION = "1.3.0"
+const val SERVER_VERSION = "1.4.0"
 const val REPORTS_PER_HOUR = 20
 
 fun main() {
