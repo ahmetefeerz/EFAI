@@ -19,6 +19,7 @@ KEYS = [
     "studio_animate", "studio_reset_camera", "studio_random", "studio_new", "studio_save", "studio_saved",
     "studio_export", "studio_save_file", "studio_exported", "studio_name", "studio_default_name",
     "studio_my_characters", "studio_delete", "studio_delete_confirm", "studio_no_gles", "studio_color", "studio_export_failed", "studio_rotate",
+    "studio_use", "studio_active", "studio_entry_active", "studio_use_classic",
 ]
 
 T = {
@@ -37,6 +38,7 @@ T = {
  "Hareket", "Kamerayı sıfırla", "Rastgele üret", "Yeni", "Kaydet", "Kaydedildi",
  "GLB paylaş", "Dosyaya kaydet", "%1$s kaydedildi (%2$s)", "Ad", "Kaşif %1$d",
  "Karakterlerim", "Sil", "“%1$s” silinsin mi? Bu geri alınamaz.", "Bu cihaz 3D stüdyo için gereken OpenGL ES 3.0’ı desteklemiyor.", "Renk %1$d", "Dışa aktarılamadı.", "45° döndür",
+ "EfAi karakterim yap", "Ana ekrandaki EfAi karakterin bu", "Ana karakter: %1$s", "Klasik figüre dön",
 ],
 "en": [
  "3D Character Studio", "Design a real 3D astronaut or robot, spin it 360° and export it as GLB.",
@@ -53,6 +55,7 @@ T = {
  "Motion", "Reset camera", "Randomise", "New", "Save", "Saved",
  "Share GLB", "Save to file", "%1$s saved (%2$s)", "Name", "Explorer %1$d",
  "My characters", "Delete", "Delete “%1$s”? This can’t be undone.", "This device doesn’t support OpenGL ES 3.0, which the 3D studio needs.", "Colour %1$d", "Export failed.", "Rotate 45°",
+ "Make my EfAi character", "This is your EfAi character on the home screen", "Main character: %1$s", "Back to classic figure",
 ],
 "de": [
  "3D-Charakterstudio", "Gestalte einen echten 3D-Astronauten oder Roboter, dreh ihn um 360° und exportiere ihn als GLB.",
@@ -69,6 +72,7 @@ T = {
  "Bewegung", "Kamera zurücksetzen", "Zufällig", "Neu", "Speichern", "Gespeichert",
  "GLB teilen", "Als Datei speichern", "%1$s gespeichert (%2$s)", "Name", "Entdecker %1$d",
  "Meine Figuren", "Löschen", "„%1$s“ löschen? Das kann nicht rückgängig gemacht werden.", "Dieses Gerät unterstützt OpenGL ES 3.0 nicht, das das 3D-Studio braucht.", "Farbe %1$d", "Export fehlgeschlagen.", "Um 45° drehen",
+ "Zu meiner EfAi-Figur machen", "Das ist deine EfAi-Figur auf dem Startbildschirm", "Hauptfigur: %1$s", "Zurück zur klassischen Figur",
 ],
 "fr": [
  "Studio de personnage 3D", "Créez un vrai astronaute ou robot 3D, faites-le pivoter à 360° et exportez-le en GLB.",
@@ -85,6 +89,7 @@ T = {
  "Animation", "Réinitialiser la caméra", "Aléatoire", "Nouveau", "Enregistrer", "Enregistré",
  "Partager le GLB", "Dans un fichier", "%1$s enregistré (%2$s)", "Nom", "Explorateur %1$d",
  "Mes personnages", "Supprimer", "Supprimer « %1$s » ? C'est définitif.", "Cet appareil ne prend pas en charge OpenGL ES 3.0, requis par le studio 3D.", "Couleur %1$d", "Échec de l'export.", "Pivoter de 45°",
+ "En faire mon personnage EfAi", "C’est ton personnage EfAi sur l’écran d’accueil", "Personnage principal : %1$s", "Revenir à la figure classique",
 ],
 "es": [
  "Estudio de personajes 3D", "Diseña un astronauta o robot 3D real, gíralo 360° y expórtalo como GLB.",
@@ -101,6 +106,7 @@ T = {
  "Movimiento", "Restablecer cámara", "Aleatorio", "Nuevo", "Guardar", "Guardado",
  "Compartir GLB", "Guardar archivo", "%1$s guardado (%2$s)", "Nombre", "Explorador %1$d",
  "Mis personajes", "Eliminar", "¿Eliminar «%1$s»? No se puede deshacer.", "Este dispositivo no admite OpenGL ES 3.0, necesario para el estudio 3D.", "Color %1$d", "No se pudo exportar.", "Girar 45°",
+ "Hacerlo mi personaje de EfAi", "Este es tu personaje de EfAi en la pantalla de inicio", "Personaje principal: %1$s", "Volver a la figura clásica",
 ],
 "ar": [
  "استوديو الشخصيات ثلاثية الأبعاد", "صمّم رائد فضاء أو روبوتًا ثلاثي الأبعاد حقيقيًا، وأدِره ٣٦٠°، وصدّره بصيغة GLB.",
@@ -117,6 +123,7 @@ T = {
  "الحركة", "إعادة ضبط الكاميرا", "توليد عشوائي", "جديد", "حفظ", "تم الحفظ",
  "مشاركة GLB", "حفظ في ملف", "تم حفظ %1$s (%2$s)", "الاسم", "مستكشف %1$d",
  "شخصياتي", "حذف", "هل تريد حذف «%1$s»؟ لا يمكن التراجع عن ذلك.", "هذا الجهاز لا يدعم OpenGL ES 3.0 الذي يحتاجه الاستوديو ثلاثي الأبعاد.", "اللون %1$d", "تعذّر التصدير.", "تدوير 45°",
+ "اجعله شخصيتي في EfAi", "هذه شخصيتك في EfAi على الشاشة الرئيسية", "الشخصية الرئيسية: %1$s", "العودة إلى الشكل الكلاسيكي",
 ],
 }
 

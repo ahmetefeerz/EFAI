@@ -36,6 +36,11 @@ data class AvatarConfig(
     val motion: AvatarMotion = AvatarMotion.FLOAT,
     /** Optional name the user (or EfAi, when designing) gave the character. */
     val name: String = "",
+    /**
+     * Id of a saved studio character to show instead of the built-in family, or null. If that
+     * character is deleted the scene falls back to [family].
+     */
+    val characterId: String? = null,
 )
 
 /** Maps a schema-validated [app.efai.protocol.AvatarSpec] designed by EfAi onto the procedural options. */

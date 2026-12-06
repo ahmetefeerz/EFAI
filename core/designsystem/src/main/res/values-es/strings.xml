@@ -570,5 +570,9 @@
     <string name="studio_color">Color %1$d</string>
     <string name="studio_export_failed">No se pudo exportar.</string>
     <string name="studio_rotate">Girar 45°</string>
+    <string name="studio_use">Hacerlo mi personaje de EfAi</string>
+    <string name="studio_active">Este es tu personaje de EfAi en la pantalla de inicio</string>
+    <string name="studio_entry_active">Personaje principal: %1$s</string>
+    <string name="studio_use_classic">Volver a la figura clásica</string>
     <!-- studio:end -->
 </resources>

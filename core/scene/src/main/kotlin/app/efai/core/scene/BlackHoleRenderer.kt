@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import app.efai.core.scene.character.CharacterDrawer
 import app.efai.core.scene.gl.GlProgram
 import app.efai.core.scene.gl.RenderTarget
 import app.efai.core.scene.gl.ShaderException
@@ -98,6 +99,12 @@ internal class BlackHoleRenderer(
     private var avatarY = 0.57f
     private var avatarSize = 0.085f
     private var avatarAlpha = 1f
+
+    /** The user's studio character, drawn in place of the SDF avatar when one is chosen. */
+    private val character = CharacterDrawer()
+    private val chProj = FloatArray(16); private val chView = FloatArray(16); private val chViewProj = FloatArray(16)
+    private val chLightDirs = FloatArray(9); private val chLightCols = FloatArray(9)
+    private var waveStartMs = 0L
     private var desat = 0f
     private var energyMood = 1f
 
@@ -153,6 +160,7 @@ internal class BlackHoleRenderer(
             bloomDown = shaders.build("fullscreen.vert", "bloom_down.frag")
             bloomUp = shaders.build("fullscreen.vert", "bloom_up.frag")
             particles = shaders.build("particles.vert", "particles.frag")
+            character.onContextCreated()
             programsFor(governor.currentTier())
         } catch (e: ShaderException) {
             fail(e.message ?: "shader error")
@@ -430,7 +438,12 @@ internal class BlackHoleRenderer(
         }
 
         // 5. Avatar.
-        if (avatarAlpha * uiAlpha > 0.01f) drawAvatar(programs.avatar, aspect, pal, nowMs, uiAlpha)
+        character.setModel(app.character)
+        character.sync()
+        if (avatarAlpha * uiAlpha > 0.01f) {
+            if (character.hasModel) drawCharacter(scene, aspect, pal, nowMs, uiAlpha)
+            else drawAvatar(programs.avatar, aspect, pal, nowMs, uiAlpha)
+        }
         GLES30.glDisable(GLES30.GL_BLEND)
 
         // 6. Bloom chain.
@@ -618,6 +631,70 @@ internal class BlackHoleRenderer(
         p.f("uLdr", if (hdr) 0f else 1f); p.f("uExposure", cur.exposure)
         p.f("uAlpha", avatarAlpha * uiAlpha * (1f - cur.tunnelMix * 0.9f))
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+    }
+
+    /**
+     * Renders the studio character into its own small depth-tested target, then composites it
+     * (premultiplied) at the avatar's place in the scene target. Lit by the disk palette: warm key
+     * from the black hole's direction, cold fill and rim, so it sits in the scene rather than on it.
+     */
+    private fun drawCharacter(scene: RenderTarget, aspect: Float, pal: ScenePalettes.Disk, nowMs: Long, uiAlpha: Float) {
+        val halfH = avatarSize * (if (engine.focus == SceneFocus.AVATAR_EDITOR) 1.1f else 1.45f)
+        val halfW = halfH / aspect
+        val px = (halfH * 2f * scene.height).toInt().coerceIn(96, 512)
+        if (!character.bindTarget(px, hdr)) { scene.bind(); return }
+
+        val mood = engine.mood
+        val moodAge = (nowMs - engine.moodChangedAtMs) / 1000f
+        if (mood == AvatarMood.DELIGHT || mood == AvatarMood.NOTICE) { if (waveStartMs == 0L) waveStartMs = nowMs } else waveStartMs = 0L
+        val waveAge = if (waveStartMs == 0L) 9f else (nowMs - waveStartMs) / 1000f
+        val wave = if (waveAge < 1.6f) sin((waveAge / 1.6f) * PI.toFloat()) else 0f
+        val energy = when (mood) { AvatarMood.ANSWERING, AvatarMood.PLAYING -> 1.6f; AvatarMood.THINKING -> 1.2f; AvatarMood.OFFLINE -> 0.4f; else -> 1f }
+        val lean = if (mood == AvatarMood.THINKING) min(moodAge * 2f, 1f) else 0f
+        character.pose(time, energy, wave, lean)
+
+        val yaw = 0.3f * sin(time * 0.23f) + (if (mood == AvatarMood.LISTENING) -0.25f else 0f)
+        val dist = 4.3f; val pitch = 0.1f
+        val ex = dist * cos(pitch) * sin(yaw); val ey = 0.95f + dist * sin(pitch); val ez = dist * cos(pitch) * cos(yaw)
+        Matrix.perspectiveM(chProj, 0, 32f, 1f, 0.1f, 40f)
+        Matrix.setLookAtM(chView, 0, ex, ey, ez, 0f, 0.95f, 0f, 0f, 1f, 0f)
+        Matrix.multiplyMM(chViewProj, 0, chProj, 0, chView, 0)
+
+        // Key light comes from the black hole's side of the screen.
+        var kx = (centerX - avatarX) * aspect; var ky = centerY - avatarY
+        val kl = sqrt(kx * kx + ky * ky).coerceAtLeast(1e-4f); kx /= kl; ky /= kl
+        fun light(i: Int, x: Float, y: Float, z: Float, c: FloatArray, k: Float) {
+            val l = sqrt(x * x + y * y + z * z)
+            chLightDirs[i * 3] = x / l; chLightDirs[i * 3 + 1] = y / l; chLightDirs[i * 3 + 2] = z / l
+            chLightCols[i * 3] = c[0] * k; chLightCols[i * 3 + 1] = c[1] * k; chLightCols[i * 3 + 2] = c[2] * k
+        }
+        val boost = 1f + 0.35f * ringBoost(nowMs)
+        light(0, kx * 0.9f + ex * 0.1f, ky * 0.9f + 0.45f, 0.7f, pal.hot, 3.0f * boost)
+        light(1, -kx, 0.3f, 0.6f, pal.cold, 0.9f)
+        light(2, -kx * 0.3f, 0.5f, -1f, pal.cold, 2.6f)
+        val sky = floatArrayOf(pal.cold[0] * 0.3f + 0.05f, pal.cold[1] * 0.3f + 0.05f, pal.cold[2] * 0.3f + 0.07f)
+        val gnd = floatArrayOf(pal.warm[0] * 0.12f, pal.warm[1] * 0.12f, pal.warm[2] * 0.12f)
+        val grey = if (mood == AvatarMood.OFFLINE || mood == AvatarMood.ERROR) 0.7f else 1f
+
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glEnable(GLES30.GL_DEPTH_TEST)
+        GLES30.glDepthFunc(GLES30.GL_LEQUAL)
+        GLES30.glDisable(GLES30.GL_CULL_FACE)
+        character.drawPbr(
+            chViewProj, floatArrayOf(ex, ey, ez), chLightDirs, chLightCols, sky, gnd,
+            if (hdr) CharacterDrawer.OUT_LINEAR else CharacterDrawer.OUT_LDR, cur.exposure, floatArrayOf(grey, grey, grey * 1.05f),
+        )
+        GLES30.glDisable(GLES30.GL_DEPTH_TEST)
+        GLES30.glDisableVertexAttribArray(0); GLES30.glDisableVertexAttribArray(1)
+
+        scene.bind()
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        character.composite(
+            (avatarX - halfW) * 2f - 1f, (avatarY - halfH) * 2f - 1f, (avatarX + halfW) * 2f - 1f, (avatarY + halfH) * 2f - 1f,
+            avatarAlpha * uiAlpha * (1f - cur.tunnelMix * 0.9f),
+        )
+        GLES30.glBindVertexArray(emptyVao)
     }
 
     private fun bindTex(tex: Int) {

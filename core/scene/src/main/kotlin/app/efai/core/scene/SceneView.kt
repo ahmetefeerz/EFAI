@@ -5,6 +5,7 @@ import android.content.Context
 import android.opengl.GLSurfaceView
 import android.view.Choreographer
 import android.view.MotionEvent
+import app.efai.domain.scene.SceneFocus
 
 /**
  * GLSurfaceView in RENDERMODE_WHEN_DIRTY driven by a Choreographer pacer: we only request a frame
@@ -22,7 +23,9 @@ internal class SceneView(context: Context, private val engine: SceneEngine) : GL
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
             if (!running) return
-            val cap = fpsCap
+            // A cap of 0 is only valid while covered. The renderer can't lift it itself (it isn't
+            // drawing), so once focus leaves COVERED we restart at a safe cap until it reports again.
+            val cap = fpsCap.let { if (it == 0 && engine.focus != SceneFocus.COVERED) 30.also { c -> fpsCap = c } else it }
             if (cap > 0) {
                 // 0.5 ms slack so a 60 Hz cap on a 60 Hz display doesn't drop every other vsync.
                 val minInterval = 1_000_000_000L / cap - 500_000L

@@ -5,12 +5,18 @@ import android.provider.Settings
 import app.efai.core.data.EfAiServices
 import app.efai.core.data.repo.RequestEvent
 import app.efai.core.scene.SceneEngine
+import app.efai.domain.character.CharacterMeshBuilder
+import app.efai.domain.character.CharacterModel
+import app.efai.domain.character.CharacterSpec
 import app.efai.domain.chat.Seasons
 import app.efai.domain.model.AvatarMoods
 import app.efai.domain.model.ConnectionState
 import app.efai.domain.model.reducedMotionActive
 import app.efai.domain.scene.SceneAppearance
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -44,9 +50,18 @@ class SceneCoordinator(
     fun onResume() { systemReducedMotion.value = readSystemReducedMotion() }
 
     fun start() {
+        scope.launch { services.characters.load() }
         scope.launch {
-            services.settings.settings.collect { s ->
+            // The studio character (if one is chosen) is rebuilt only when its spec changes.
+            var builtSpec: CharacterSpec? = null
+            var builtModel: CharacterModel? = null
+            combine(services.settings.settings, services.characters.characters) { s, chars -> s to chars }.collect { (s, chars) ->
                 engine.setQualityProfile(s.graphicsProfile, s.autoQualityAdjust, s.powerMode)
+                val spec = s.avatar.characterId?.let { id -> chars.firstOrNull { it.id == id } }
+                if (spec != builtSpec) {
+                    builtModel = spec?.let { withContext(Dispatchers.Default) { runCatching { CharacterMeshBuilder.build(it) }.getOrNull() } }
+                    builtSpec = spec
+                }
                 val month = Calendar.getInstance().get(Calendar.MONTH) + 1
                 engine.setAppearance(
                     SceneAppearance(
@@ -55,6 +70,7 @@ class SceneCoordinator(
                         particleDensity = s.particleDensity,
                         ambient = s.ambientTheme,
                         season = if (s.seasonalTheme) Seasons.forMonth(month) else -1,
+                        character = builtModel,
                     ),
                 )
             }

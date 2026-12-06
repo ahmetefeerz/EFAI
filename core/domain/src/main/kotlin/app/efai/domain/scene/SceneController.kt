@@ -30,6 +30,8 @@ data class SceneAppearance(
     val ambient: AmbientTheme = AmbientTheme.DEEP_SPACE,
     /** Seasonal tint 0..3 (winter, spring, summer, autumn) or -1 for none. */
     val season: Int = -1,
+    /** Mesh of the studio character chosen as EfAi's avatar (built off the GL thread), or null. */
+    val character: app.efai.domain.character.CharacterModel? = null,
 )
 
 /** Low-frequency status the renderer publishes (only on change / about once a second, never per frame). */

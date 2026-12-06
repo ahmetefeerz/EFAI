@@ -570,5 +570,9 @@
     <string name="studio_color">اللون %1$d</string>
     <string name="studio_export_failed">تعذّر التصدير.</string>
     <string name="studio_rotate">تدوير 45°</string>
+    <string name="studio_use">اجعله شخصيتي في EfAi</string>
+    <string name="studio_active">هذه شخصيتك في EfAi على الشاشة الرئيسية</string>
+    <string name="studio_entry_active">الشخصية الرئيسية: %1$s</string>
+    <string name="studio_use_classic">العودة إلى الشكل الكلاسيكي</string>
     <!-- studio:end -->
 </resources>

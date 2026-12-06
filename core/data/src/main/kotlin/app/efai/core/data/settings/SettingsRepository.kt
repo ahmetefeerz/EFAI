@@ -76,6 +76,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val avAccessory = stringPreferencesKey("avatar_accessory")
         val avMotion = stringPreferencesKey("avatar_motion")
         val avName = stringPreferencesKey("avatar_name")
+        val avCharacter = stringPreferencesKey("avatar_character_id")
         val installId = stringPreferencesKey("install_id")
         fun best(game: String) = intPreferencesKey("best_$game")
         val gameProgress = stringPreferencesKey("game_progress")
@@ -188,6 +189,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
                 accessory = enumOr(this[K.avAccessory], da.accessory),
                 motion = enumOr(this[K.avMotion], da.motion),
                 name = (this[K.avName] ?: da.name).take(24),
+                characterId = this[K.avCharacter]?.takeIf { it.isNotBlank() },
             ),
         )
     }
@@ -224,6 +226,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         this[K.avAccessory] = s.avatar.accessory.name
         this[K.avMotion] = s.avatar.motion.name
         this[K.avName] = s.avatar.name
+        s.avatar.characterId?.let { this[K.avCharacter] = it } ?: remove(K.avCharacter)
     }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =

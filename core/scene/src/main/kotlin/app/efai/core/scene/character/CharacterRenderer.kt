@@ -32,15 +32,8 @@ class CharacterRenderer : GLSurfaceView.Renderer {
     @Volatile var animate = true
     @Volatile var light = LightPreset.STUDIO
 
-    private class GpuPrim(val vbo: Int, val ibo: Int, val count: Int, val material: Int)
-    private class GpuNode(val parent: Int, val t: FloatArray, val prims: List<GpuPrim>)
+    private val drawer = CharacterDrawer()
 
-    private var pending: CharacterModel? = null
-    private var nodes: List<GpuNode> = emptyList()
-    private var materials = FloatArray(0) // r,g,b,metal,rough,emissive per material
-    private val names = ArrayList<String>()
-
-    private var pbr = 0
     private var shadow = 0
     private var ground = 0
     private var backdrop = 0
@@ -54,16 +47,15 @@ class CharacterRenderer : GLSurfaceView.Renderer {
 
     private val proj = FloatArray(16); private val view = FloatArray(16); private val viewProj = FloatArray(16)
     private val tmp = FloatArray(16); private val tmp2 = FloatArray(16)
-    private var world = Array(0) { FloatArray(16) }
     private val shadowMat = FloatArray(16)
     private val lightDirs = FloatArray(9); private val lightCols = FloatArray(9)
 
-    fun setModel(m: CharacterModel) { synchronized(this) { pending = m } }
+    fun setModel(m: CharacterModel) = drawer.setModel(m)
     fun capture(cb: (Bitmap) -> Unit) { synchronized(this) { captureCb = cb } }
     fun resetCamera() { yaw = 0.45f; pitch = 0.12f; distance = 4.0f }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        pbr = program(VS, FS_PBR); shadow = program(VS, FS_SHADOW); ground = program(VS_GROUND, FS_GROUND); backdrop = program(VS_BG, FS_BG)
+        drawer.onContextCreated(); shadow = program(VS, FS_SHADOW); ground = program(VS_GROUND, FS_GROUND); backdrop = program(VS_BG, FS_BG)
         // Ground disc as a triangle fan turned into triangles.
         val seg = 64
         val v = FloatArray((seg) * 9)
@@ -74,11 +66,7 @@ class CharacterRenderer : GLSurfaceView.Renderer {
         }
         groundVbo = buffer(GLES30.GL_ARRAY_BUFFER, v)
         groundCount = seg * 3
-        nodes = emptyList()
-        synchronized(this) { if (pending == null) pending = lastModel }
     }
-
-    private var lastModel: CharacterModel? = null
 
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
         width = w; height = h
@@ -86,7 +74,7 @@ class CharacterRenderer : GLSurfaceView.Renderer {
     }
 
     override fun onDrawFrame(gl: GL10?) {
-        synchronized(this) { pending?.let { upload(it); lastModel = it; pending = null } }
+        drawer.sync()
         val t = if (animate) (System.nanoTime() - startNs) / 1e9f else 0f
         setupLights()
 
@@ -112,7 +100,7 @@ class CharacterRenderer : GLSurfaceView.Renderer {
         Matrix.setLookAtM(view, 0, ex, ey, ez, target[0], target[1], target[2], 0f, 1f, 0f)
         Matrix.multiplyMM(viewProj, 0, proj, 0, view, 0)
 
-        if (nodes.isNotEmpty()) computeWorld(t)
+        if (drawer.hasModel) drawer.pose(t)
 
         // Ground disc.
         GLES30.glEnable(GLES30.GL_BLEND)
@@ -124,7 +112,7 @@ class CharacterRenderer : GLSurfaceView.Renderer {
         drawPositions(groundVbo, groundCount)
 
         // Planar shadow, stencilled so each pixel darkens once.
-        if (nodes.isNotEmpty()) {
+        if (drawer.hasModel) {
             GLES30.glEnable(GLES30.GL_STENCIL_TEST)
             GLES30.glStencilFunc(GLES30.GL_EQUAL, 0, 0xFF)
             GLES30.glStencilOp(GLES30.GL_KEEP, GLES30.GL_KEEP, GLES30.GL_INCR)
@@ -132,90 +120,21 @@ class CharacterRenderer : GLSurfaceView.Renderer {
             mat(shadow, "uViewProj", viewProj)
             GLES30.glUniform1f(GLES30.glGetUniformLocation(shadow, "uAlpha"), 0.55f)
             shadowMatrix(lightDirs[0], lightDirs[1], lightDirs[2])
-            for ((i, n) in nodes.withIndex()) {
-                Matrix.multiplyMM(tmp, 0, shadowMat, 0, world[i], 0)
-                mat(shadow, "uModel", tmp)
-                for (p in n.prims) drawPrim(p)
-            }
+            drawer.drawGeometry(shadow, shadowMat)
             GLES30.glDisable(GLES30.GL_STENCIL_TEST)
         }
         GLES30.glDisable(GLES30.GL_BLEND)
 
         // Character.
-        if (nodes.isNotEmpty()) {
+        if (drawer.hasModel) {
             GLES30.glEnable(GLES30.GL_DEPTH_TEST)
             GLES30.glDepthFunc(GLES30.GL_LEQUAL)
             GLES30.glDisable(GLES30.GL_CULL_FACE)
-            GLES30.glUseProgram(pbr)
-            mat(pbr, "uViewProj", viewProj)
-            u3(pbr, "uCam", floatArrayOf(ex, ey, ez))
-            GLES30.glUniform3fv(GLES30.glGetUniformLocation(pbr, "uLightDir"), 3, lightDirs, 0)
-            GLES30.glUniform3fv(GLES30.glGetUniformLocation(pbr, "uLightCol"), 3, lightCols, 0)
             val (sky, gnd) = ambient()
-            u3(pbr, "uSky", sky); u3(pbr, "uGround", gnd)
-            val lBase = GLES30.glGetUniformLocation(pbr, "uBase")
-            val lMetal = GLES30.glGetUniformLocation(pbr, "uMetal")
-            val lRough = GLES30.glGetUniformLocation(pbr, "uRough")
-            val lEm = GLES30.glGetUniformLocation(pbr, "uEmissive")
-            for ((i, n) in nodes.withIndex()) {
-                mat(pbr, "uModel", world[i])
-                for (p in n.prims) {
-                    val o = p.material * 6
-                    GLES30.glUniform3f(lBase, materials[o], materials[o + 1], materials[o + 2])
-                    GLES30.glUniform1f(lMetal, materials[o + 3])
-                    GLES30.glUniform1f(lRough, materials[o + 4])
-                    GLES30.glUniform1f(lEm, materials[o + 5])
-                    drawPrim(p)
-                }
-            }
+            drawer.drawPbr(viewProj, floatArrayOf(ex, ey, ez), lightDirs, lightCols, sky, gnd)
         }
 
         synchronized(this) { captureCb?.let { cb -> captureCb = null; readPixels(cb) } }
-    }
-
-    private fun computeWorld(t: Float) {
-        for ((i, n) in nodes.withIndex()) {
-            Matrix.setIdentityM(tmp, 0)
-            var bob = 0f
-            val name = names[i]
-            if (name == "pelvis") bob = 0.008f * sin(t * 1.6f)
-            Matrix.translateM(tmp, 0, n.t[0], n.t[1] + bob, n.t[2])
-            when (name) {
-                "torso" -> { Matrix.rotateM(tmp, 0, 1.2f * sin(t * 1.6f), 1f, 0f, 0f); Matrix.rotateM(tmp, 0, 2.5f * sin(t * 0.5f), 0f, 1f, 0f) }
-                "head" -> { Matrix.rotateM(tmp, 0, 7f * sin(t * 0.45f), 0f, 1f, 0f); Matrix.rotateM(tmp, 0, -2f + 2f * sin(t * 0.7f), 1f, 0f, 0f) }
-                "armL" -> { Matrix.rotateM(tmp, 0, 7f + 2f * sin(t * 1.6f), 0f, 0f, 1f); Matrix.rotateM(tmp, 0, 3f * sin(t * 0.8f), 1f, 0f, 0f) }
-                "armR" -> { Matrix.rotateM(tmp, 0, -7f - 2f * sin(t * 1.6f), 0f, 0f, 1f); Matrix.rotateM(tmp, 0, -3f * sin(t * 0.8f), 1f, 0f, 0f) }
-                "forearmL", "forearmR" -> Matrix.rotateM(tmp, 0, -12f, 1f, 0f, 0f)
-                "legL" -> Matrix.rotateM(tmp, 0, 2.5f, 0f, 0f, 1f)
-                "legR" -> Matrix.rotateM(tmp, 0, -2.5f, 0f, 0f, 1f)
-            }
-            if (n.parent < 0) System.arraycopy(tmp, 0, world[i], 0, 16)
-            else Matrix.multiplyMM(world[i], 0, world[n.parent], 0, tmp, 0)
-        }
-    }
-
-    private fun upload(m: CharacterModel) {
-        for (n in nodes) for (p in n.prims) GLES30.glDeleteBuffers(2, intArrayOf(p.vbo, p.ibo), 0)
-        names.clear()
-        nodes = m.nodes.map { n ->
-            names += n.name
-            GpuNode(n.parent, n.translation, n.primitives.map { p ->
-                val g = p.geometry
-                val inter = FloatArray(g.vertexCount * 6)
-                for (v in 0 until g.vertexCount) {
-                    inter[v * 6] = g.positions[v * 3]; inter[v * 6 + 1] = g.positions[v * 3 + 1]; inter[v * 6 + 2] = g.positions[v * 3 + 2]
-                    inter[v * 6 + 3] = g.normals[v * 3]; inter[v * 6 + 4] = g.normals[v * 3 + 1]; inter[v * 6 + 5] = g.normals[v * 3 + 2]
-                }
-                val idx = ShortArray(g.indices.size) { g.indices[it].toShort() }
-                GpuPrim(buffer(GLES30.GL_ARRAY_BUFFER, inter), shortBuffer(idx), idx.size, p.material)
-            })
-        }
-        world = Array(nodes.size) { FloatArray(16) }
-        materials = FloatArray(m.materials.size * 6)
-        m.materials.forEachIndexed { i, mt ->
-            materials[i * 6] = mt.r; materials[i * 6 + 1] = mt.g; materials[i * 6 + 2] = mt.b
-            materials[i * 6 + 3] = mt.metallic; materials[i * 6 + 4] = mt.roughness; materials[i * 6 + 5] = mt.emissive
-        }
     }
 
     private fun setupLights() {
@@ -265,14 +184,6 @@ class CharacterRenderer : GLSurfaceView.Renderer {
         main.post { cb(out) }
     }
 
-    private fun drawPrim(p: GpuPrim) {
-        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, p.vbo)
-        GLES30.glEnableVertexAttribArray(0); GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 24, 0)
-        GLES30.glEnableVertexAttribArray(1); GLES30.glVertexAttribPointer(1, 3, GLES30.GL_FLOAT, false, 24, 12)
-        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, p.ibo)
-        GLES30.glDrawElements(GLES30.GL_TRIANGLES, p.count, GLES30.GL_UNSIGNED_SHORT, 0)
-    }
-
     private fun drawPositions(vbo: Int, count: Int) {
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
         GLES30.glEnableVertexAttribArray(0); GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 12, 0)
@@ -288,14 +199,6 @@ class CharacterRenderer : GLSurfaceView.Renderer {
         val fb: FloatBuffer = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().put(data)
         fb.position(0)
         GLES30.glBindBuffer(target, id[0]); GLES30.glBufferData(target, data.size * 4, fb, GLES30.GL_STATIC_DRAW)
-        return id[0]
-    }
-
-    private fun shortBuffer(data: ShortArray): Int {
-        val id = IntArray(1); GLES30.glGenBuffers(1, id, 0)
-        val sb: ShortBuffer = ByteBuffer.allocateDirect(data.size * 2).order(ByteOrder.nativeOrder()).asShortBuffer().put(data)
-        sb.position(0)
-        GLES30.glBindBuffer(GLES30.GL_ELEMENT_ARRAY_BUFFER, id[0]); GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, data.size * 2, sb, GLES30.GL_STATIC_DRAW)
         return id[0]
     }
 
@@ -315,48 +218,7 @@ class CharacterRenderer : GLSurfaceView.Renderer {
     }
 
     private companion object {
-        const val VS = """#version 300 es
-layout(location=0) in vec3 aPos;
-layout(location=1) in vec3 aNrm;
-uniform mat4 uModel; uniform mat4 uViewProj;
-out vec3 vPos; out vec3 vNrm;
-void main(){ vec4 w = uModel * vec4(aPos, 1.0); vPos = w.xyz; vNrm = mat3(uModel) * aNrm; gl_Position = uViewProj * w; }"""
-
-        const val FS_PBR = """#version 300 es
-precision highp float;
-in vec3 vPos; in vec3 vNrm;
-uniform vec3 uBase; uniform float uMetal; uniform float uRough; uniform float uEmissive;
-uniform vec3 uCam; uniform vec3 uLightDir[3]; uniform vec3 uLightCol[3];
-uniform vec3 uSky; uniform vec3 uGround;
-out vec4 frag;
-const float PI = 3.14159265;
-float D(float nh, float a) { float a2 = a * a; float d = nh * nh * (a2 - 1.0) + 1.0; return a2 / (PI * d * d); }
-float G(float nv, float nl, float r) { float k = (r + 1.0) * (r + 1.0) / 8.0; return nv / (nv * (1.0 - k) + k) * nl / (nl * (1.0 - k) + k); }
-void main() {
-  vec3 n = normalize(vNrm); vec3 v = normalize(uCam - vPos);
-  if (dot(n, v) < 0.0) n = -n;
-  vec3 base = pow(uBase, vec3(2.2));
-  float r = clamp(uRough, 0.05, 1.0); float a = r * r;
-  vec3 f0 = mix(vec3(0.04), base, uMetal);
-  float nv = max(dot(n, v), 1e-3);
-  vec3 col = vec3(0.0);
-  for (int i = 0; i < 3; i++) {
-    vec3 l = uLightDir[i]; float nl = max(dot(n, l), 0.0);
-    if (nl <= 0.0) continue;
-    vec3 h = normalize(l + v); float nh = max(dot(n, h), 0.0); float vh = max(dot(v, h), 0.0);
-    vec3 f = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
-    vec3 spec = D(nh, a) * G(nv, nl, r) * f / (4.0 * nv * nl + 1e-4);
-    col += ((1.0 - f) * (1.0 - uMetal) * base / PI + spec) * uLightCol[i] * nl;
-  }
-  vec3 amb = mix(uGround, uSky, n.y * 0.5 + 0.5);
-  vec3 rd = reflect(-v, n);
-  vec3 env = mix(uGround * 0.8, uSky * 1.8, smoothstep(-0.25, 0.7, rd.y));
-  vec3 fa = f0 + (max(vec3(1.0 - r), f0) - f0) * pow(1.0 - nv, 5.0);
-  col += (1.0 - fa) * (1.0 - uMetal) * base * amb + fa * env * (1.0 - 0.6 * r);
-  col += base * uEmissive;
-  col = col * (2.51 * col + 0.03) / (col * (2.43 * col + 0.59) + 0.14);
-  frag = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
-}"""
+        const val VS = CharacterDrawer.VS
 
         const val FS_SHADOW = """#version 300 es
 precision mediump float;

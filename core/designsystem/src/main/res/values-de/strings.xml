@@ -570,5 +570,9 @@
     <string name="studio_color">Farbe %1$d</string>
     <string name="studio_export_failed">Export fehlgeschlagen.</string>
     <string name="studio_rotate">Um 45° drehen</string>
+    <string name="studio_use">Zu meiner EfAi-Figur machen</string>
+    <string name="studio_active">Das ist deine EfAi-Figur auf dem Startbildschirm</string>
+    <string name="studio_entry_active">Hauptfigur: %1$s</string>
+    <string name="studio_use_classic">Zurück zur klassischen Figur</string>
     <!-- studio:end -->
 </resources>

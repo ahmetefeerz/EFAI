@@ -594,5 +594,9 @@
     <string name="studio_color">Renk %1$d</string>
     <string name="studio_export_failed">Dışa aktarılamadı.</string>
     <string name="studio_rotate">45° döndür</string>
+    <string name="studio_use">EfAi karakterim yap</string>
+    <string name="studio_active">Ana ekrandaki EfAi karakterin bu</string>
+    <string name="studio_entry_active">Ana karakter: %1$s</string>
+    <string name="studio_use_classic">Klasik figüre dön</string>
     <!-- studio:end -->
 </resources>

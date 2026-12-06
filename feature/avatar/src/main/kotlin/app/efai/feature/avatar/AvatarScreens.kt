@@ -176,7 +176,12 @@ fun AvatarEditorScreen(services: EfAiServices, scene: BlackHoleSceneController, 
         // Upper area intentionally transparent: the scene renders the avatar there.
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.30f))
         GlassPanel(Modifier.fillMaxSize().padding(horizontal = 8.dp), corner = 18.dp, color = EfAiColors.panelSolid.copy(alpha = 0.94f)) {
-            if (openStudio != null) StudioEntry(openStudio)
+            if (openStudio != null) {
+                val chars by services.characters.characters.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { services.characters.load() }
+                val active = settings.avatar.characterId?.let { id -> chars.firstOrNull { it.id == id } }
+                StudioEntry(openStudio, active?.name?.ifBlank { "EfAi" }) { vm.avatar { it.copy(characterId = null) } }
+            }
             EditorControls(settings, vm)
         }
     }
@@ -196,7 +201,7 @@ private fun EditorControls(settings: AppSettings, vm: AvatarViewModel, showDesig
         }
         if (a.visible) {
             SectionTitle(stringResource(R.string.av_family))
-            ChipGroup(AvatarFamily.entries, a.family, { stringResource(familyLabel(it)) }) { v -> vm.avatar { it.copy(family = v) } }
+            ChipGroup(AvatarFamily.entries, a.family, { stringResource(familyLabel(it)) }) { v -> vm.avatar { it.copy(family = v, characterId = null) } }
             SectionTitle(stringResource(R.string.av_color))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SWATCHES.forEachIndexed { i, h ->
@@ -335,7 +340,7 @@ fun OnboardingScreen(services: EfAiServices, scene: BlackHoleSceneController, do
 private const val ONBOARDING_STEPS = 4
 
 @Composable
-private fun StudioEntry(open: () -> Unit) {
+private fun StudioEntry(open: () -> Unit, activeName: String?, useClassic: () -> Unit) {
     androidx.compose.foundation.layout.Row(
         Modifier.fillMaxWidth().padding(bottom = 10.dp)
             .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
@@ -347,7 +352,14 @@ private fun StudioEntry(open: () -> Unit) {
         androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.ViewInAr, null, tint = EfAiColors.gold)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(stringResource(R.string.studio_title), style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
-            Text(stringResource(R.string.studio_entry_desc), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = EfAiColors.textMuted)
+            if (activeName != null) {
+                Text(stringResource(R.string.studio_entry_active, activeName), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = EfAiColors.gold)
+                androidx.compose.material3.TextButton(onClick = useClassic, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                    Text(stringResource(R.string.studio_use_classic))
+                }
+            } else {
+                Text(stringResource(R.string.studio_entry_desc), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = EfAiColors.textMuted)
+            }
         }
         androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = EfAiColors.textMuted)
     }

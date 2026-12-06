@@ -102,11 +102,17 @@ import app.efai.domain.scene.SceneFocus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import java.io.File
 import java.util.UUID
 
 class StudioViewModel(private val services: EfAiServices) : ViewModel() {
     val saved = services.characters.characters
+    /** Id of the studio character currently shown as EfAi's avatar on the home scene. */
+    val activeId = services.settings.settings
+        .map { it.avatar.characterId }
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null)
     var spec by mutableStateOf<CharacterSpec?>(null)
         private set
     var triangles by mutableIntStateOf(0)
@@ -132,9 +138,20 @@ class StudioViewModel(private val services: EfAiServices) : ViewModel() {
         viewModelScope.launch { services.characters.save(s, thumb); done() }
     }
 
+    /** Saves the current character and makes it EfAi's visible avatar on the home scene. */
+    fun useAsAvatar(thumb: android.graphics.Bitmap?, done: () -> Unit) {
+        val s = spec ?: return
+        viewModelScope.launch {
+            services.characters.save(s, thumb)
+            services.settings.update { it.copy(avatar = it.avatar.copy(characterId = s.id, visible = true, name = s.name)) }
+            done()
+        }
+    }
+
     fun delete(s: CharacterSpec, defaultName: String) {
         viewModelScope.launch {
             services.characters.delete(s.id)
+            if (activeId.value == s.id) services.settings.update { it.copy(avatar = it.avatar.copy(characterId = null)) }
             if (spec?.id == s.id) spec = services.characters.characters.value.firstOrNull() ?: fresh(defaultName)
         }
     }
@@ -172,6 +189,7 @@ fun CharacterStudioScreen(services: EfAiServices, scene: BlackHoleSceneControlle
     val scope = rememberCoroutineScope()
     val nameFor: (Int) -> String = { n -> context.getString(R.string.studio_default_name, n) }
     val savedText = stringResource(R.string.studio_saved)
+    val activeText = stringResource(R.string.studio_active)
     val failText = stringResource(R.string.studio_export_failed)
 
     LaunchedEffect(Unit) { scene.setFocus(SceneFocus.COVERED); vm.init(nameFor) }
@@ -257,8 +275,20 @@ fun CharacterStudioScreen(services: EfAiServices, scene: BlackHoleSceneControlle
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
                 StudioTab(tab, spec, vm::edit)
             }
+            val activeId by vm.activeId.collectAsStateWithLifecycle()
+            if (activeId == spec.id) {
+                Text(
+                    "✓ " + stringResource(R.string.studio_active), style = MaterialTheme.typography.labelLarge, color = EfAiColors.gold,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+            } else {
+                Button(
+                    onClick = { viewport.capture { bmp -> vm.useAsAvatar(bmp) { thumbsVersion++; toast = activeText } } },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 6.dp),
+                ) { Text(stringResource(R.string.studio_use)) }
+            }
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = {
+                OutlinedButton(onClick = {
                     viewport.capture { bmp -> vm.save(bmp) { thumbsVersion++; toast = savedText } }
                 }) { Text(stringResource(R.string.studio_save)) }
                 OutlinedButton(onClick = {
