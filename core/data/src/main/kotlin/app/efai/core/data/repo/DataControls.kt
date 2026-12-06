@@ -11,6 +11,7 @@ class DataControls(
     private val db: EfAiDatabase,
     private val cipher: ContentCipher,
     private val settings: SettingsRepository,
+    private val characters: CharacterRepository? = null,
 ) {
     /** Markdown export of every conversation plus living objects and memory notes (decrypted, user-initiated). */
     suspend fun exportAll(): String = buildString {
@@ -31,7 +32,7 @@ class DataControls(
         }
     }
 
-    /** Deletes all conversations, objects and memory; keeps settings. */
+    /** Deletes all conversations, objects, memory and saved 3D characters; keeps settings. */
     suspend fun deleteAllContent() {
         db.withTransaction {
             db.messages().deleteAll()
@@ -39,6 +40,7 @@ class DataControls(
             db.memory().deleteAll()
             db.conversations().deleteAll()
         }
+        characters?.wipe()
     }
 
     suspend fun resetSettings() = settings.reset()

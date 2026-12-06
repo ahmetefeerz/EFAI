@@ -8,6 +8,7 @@ import app.efai.core.data.crypto.KeystoreContentCipher
 import app.efai.core.data.db.EfAiDatabase
 import app.efai.core.data.net.BackendClient
 import app.efai.core.data.repo.ChatRepository
+import app.efai.core.data.repo.CharacterRepository
 import app.efai.core.data.repo.ConnectionMonitor
 import app.efai.core.data.repo.DataControls
 import app.efai.core.data.repo.LiveObjectRepository
@@ -68,7 +69,9 @@ class EfAiServices(
     val chat: ChatRepository by lazy { ChatRepository(db, cipher, client, settings, memory, objects, appScope) }
     val designer: CharacterDesigner by lazy { CharacterDesigner(client, settings) }
     val connection: ConnectionMonitor by lazy { ConnectionMonitor(app, client, appScope) }
-    val dataControls: DataControls by lazy { DataControls(db, cipher, settings) }
+    /** Saved 3D characters of the character studio (device-only). */
+    val characters: CharacterRepository by lazy { CharacterRepository(java.io.File(app.filesDir, "characters")) }
+    val dataControls: DataControls by lazy { DataControls(db, cipher, settings, characters) }
     /** Reads answers aloud: natural voice through the server when available, else the phone's engine. */
     val speaker: Speaker by lazy { Speaker(app, appScope, NaturalVoice()) }
 

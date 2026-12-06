@@ -50,6 +50,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import app.efai.feature.avatar.AvatarEditorScreen
+import app.efai.feature.avatar.CharacterStudioScreen
 import app.efai.feature.avatar.OnboardingScreen
 import app.efai.feature.chat.ChatActions
 import app.efai.feature.chat.ChatScreen
@@ -87,6 +88,7 @@ object Routes {
     const val GAMES = "games"
     const val GAME = "game/{id}"
     const val AVATAR = "avatar"
+    const val STUDIO = "studio"
     const val SETTINGS = "settings"
     const val CONNECTION = "connection"
     const val PRIVACY = "privacy"
@@ -352,7 +354,11 @@ private fun AppNavHost(app: EfAiApplication, nav: NavHostController, startOnboar
                 else -> QuestGameScreen(services, scene, id.removePrefix("quest").removePrefix(":").ifBlank { null }, back)
             }
         }
-        composable(Routes.AVATAR) { AvatarEditorScreen(services, scene, back) }
+        composable(Routes.AVATAR) { AvatarEditorScreen(services, scene, back, openStudio = { nav.navigate(Routes.STUDIO) }) }
+        composable(Routes.STUDIO) {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            CharacterStudioScreen(services, scene, back) { file, mime -> CosmicPhoto.shareFile(ctx, file, mime) }
+        }
         composable(Routes.SETTINGS) {
             SettingsScreen(
                 services, scene,

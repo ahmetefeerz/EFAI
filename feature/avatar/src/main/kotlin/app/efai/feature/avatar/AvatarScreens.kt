@@ -1,6 +1,8 @@
 package app.efai.feature.avatar
 
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.ViewInAr
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
@@ -164,7 +166,7 @@ private fun <E> ChipGroup(values: List<E>, selected: E, label: @Composable (E) -
 
 /** Live avatar + world editor: every change is applied to the running scene immediately. */
 @Composable
-fun AvatarEditorScreen(services: EfAiServices, scene: BlackHoleSceneController, back: () -> Unit) {
+fun AvatarEditorScreen(services: EfAiServices, scene: BlackHoleSceneController, back: () -> Unit, openStudio: (() -> Unit)? = null) {
     val vm: AvatarViewModel = viewModel { AvatarViewModel(services) }
     val s by vm.settings.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { scene.setFocus(SceneFocus.AVATAR_EDITOR) }
@@ -174,6 +176,7 @@ fun AvatarEditorScreen(services: EfAiServices, scene: BlackHoleSceneController, 
         // Upper area intentionally transparent: the scene renders the avatar there.
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.30f))
         GlassPanel(Modifier.fillMaxSize().padding(horizontal = 8.dp), corner = 18.dp, color = EfAiColors.panelSolid.copy(alpha = 0.94f)) {
+            if (openStudio != null) StudioEntry(openStudio)
             EditorControls(settings, vm)
         }
     }
@@ -330,3 +333,22 @@ fun OnboardingScreen(services: EfAiServices, scene: BlackHoleSceneController, do
 }
 
 private const val ONBOARDING_STEPS = 4
+
+@Composable
+private fun StudioEntry(open: () -> Unit) {
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth().padding(bottom = 10.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+            .background(EfAiColors.gold.copy(alpha = 0.10f))
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = open)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.ViewInAr, null, tint = EfAiColors.gold)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(stringResource(R.string.studio_title), style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.studio_entry_desc), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = EfAiColors.textMuted)
+        }
+        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = EfAiColors.textMuted)
+    }
+}
