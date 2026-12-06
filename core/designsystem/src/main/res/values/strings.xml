@@ -599,4 +599,9 @@
     <string name="studio_entry_active">Ana karakter: %1$s</string>
     <string name="studio_use_classic">Klasik figüre dön</string>
     <!-- studio:end -->
+    <!-- scene:begin -->
+    <string name="conversation_deleted">Sohbet kara deliğe çekildi</string>
+    <string name="action_undo">Geri al</string>
+    <string name="conversation_restored">Sohbet geri getirildi</string>
+    <!-- scene:end -->
 </resources>

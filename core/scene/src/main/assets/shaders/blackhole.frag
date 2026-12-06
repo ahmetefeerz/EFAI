@@ -32,35 +32,27 @@ uniform float uStarSeed;
 uniform float uDesat;
 uniform float uRingBoost;
 uniform float uShadowR;      // shadow radius in viewport-height units (for glow)
+uniform vec2 uHolePc;        // where the hole projects (same units as pc); moves when the user looks around
 uniform vec3 uPal0;          // hottest (inner)
 uniform vec3 uPal1;
 uniform vec3 uPal2;
 uniform vec3 uPal3;          // coolest (outer)
 uniform vec3 uNebula;
-uniform vec4 uPortals[5];    // x, y (gl uv), radius (viewport-height units), alpha
-uniform vec4 uPortalCol[5];  // rgb, seed
-uniform float uPortalAlpha;
 uniform float uShape;        // 0 plain, 1 crystal, 2 nebula, 3 constellation
 uniform float uShapeAmt;
 uniform float uLdr;          // 1 when rendering straight to an 8-bit target
 uniform float uExposure;
+uniform int uDebug;          // developer ablation: 1 no march, 2 no stars, 3 no portals, 4 half steps
 
 const float RS = 1.0;
 const float R_IN = 3.0;
 const float R_OUT = 13.5;
 const float TAU = 6.2831853;
 
-float fbmTiled(vec2 x, float P) {
-    float s = 0.0;
-    float a = 0.5;
-    for (int i = 0; i < OCTAVES; i++) {
-        s += a * vnoiseTiled(x, P);
-        x = vec2(x.x * 2.03 + 1.7, x.y * 2.0);
-        P *= 2.0;
-        a *= 0.5;
-    }
-    return s;
-}
+// Disk turbulence, baked once into a tiling mipmapped RG texture (disk_bake.frag): R = filaments,
+// G = finer second layer, both over q = (7.5 log r, 22 turns), q.x in [7, 20], q.y tiling every 22.
+uniform sampler2D uDiskNoise;
+uniform vec2 uDiskNoiseSize;   // texels
 
 vec3 palette(float t) {
     vec3 c = mix(uPal3, uPal2, smoothstep(0.0, 0.28, t));
@@ -70,7 +62,8 @@ vec3 palette(float t) {
 }
 
 // Shades one disk crossing. Returns premultiplied colour and coverage.
-vec4 diskSample(vec3 h, vec3 v) {
+// [w] is the world-space size of this pixel at the hit (ray path length x pixel angle).
+vec4 diskSample(vec3 h, vec3 v, float w) {
     float r = length(h.xz);
     if (r < R_IN * 0.9 || r > R_OUT) return vec4(0.0);
 
@@ -80,9 +73,16 @@ vec4 diskSample(vec3 h, vec3 v) {
 
     // Orbit-aligned turbulence: high radial frequency, low azimuthal -> sheared plasma filaments.
     vec2 q = vec2(log(r) * 7.5, turns * 22.0);
-    float n1 = fbmTiled(q, 22.0);
-    // Second layer at a lower radial multiplier: 2.3x aliased into moire stripes on the emulator at Ultra.
-    float n2 = fbmTiled(q * vec2(1.5, 2.0) + vec2(5.1, 0.0), 44.0);
+    // Footprint in lattice units along each axis (d log r = w / r; d turns = w / (2 pi r)).
+    // The grazing view of the disk plane stretches the footprint; |v.y| is the foreshortening.
+    float fs = w / (r * max(abs(v.y), 0.12));
+    // One trilinear lookup; the mip level comes from this pixel's footprint on the disk, so fine
+    // filaments fade to their average instead of aliasing into moire.
+    vec2 tuv = vec2((q.x - 7.0) / 13.0, q.y / 22.0);
+    float lod = log2(max(7.5 * fs * uDiskNoiseSize.x / 13.0, 22.0 / TAU * fs * uDiskNoiseSize.y / 22.0) + 1e-6);
+    vec2 nn = textureLod(uDiskNoise, tuv, max(lod, 0.0)).rg;
+    float n1 = nn.r;
+    float n2 = nn.g;
     float fil = smoothstep(0.32, 0.92, n1 * 0.62 + n2 * 0.55);
 
     // Temperature: T ~ r^-3/4 * (1 - sqrt(r_in / r))^1/4, normalised to ~1 at its peak.
@@ -159,38 +159,6 @@ vec3 tunnel(vec2 pc) {
     return col;
 }
 
-vec3 portals(vec2 uv, vec3 col) {
-    for (int i = 0; i < 5; i++) {
-        vec4 P = uPortals[i];
-        float pa = P.w * uPortalAlpha;
-        if (pa <= 0.001) continue;
-        vec2 d = (uv - P.xy) * vec2(uAspect, 1.0);
-        float dist = length(d);
-        vec3 base = uPortalCol[i].rgb;
-        if (dist < P.z) {
-            // Self-rotating planet: latitude bands drift with longitude so each world visibly turns.
-            vec2 n2 = d / P.z;
-            float nz = sqrt(max(1.0 - dot(n2, n2), 0.0));
-            float seed = uPortalCol[i].w;
-            float tilt = 0.25 + seed * 0.3;
-            vec2 r = vec2(n2.x * cos(tilt) - n2.y * sin(tilt), n2.x * sin(tilt) + n2.y * cos(tilt));
-            float lon = atan(r.x, nz) + uTime * (0.10 + 0.05 * seed) + seed * 6.2831;
-            float lat = asin(clamp(r.y, -1.0, 1.0));
-            float turb = sin(lon * 3.0 + lat * 5.0) * 0.5 + sin(lon * 7.0 - lat * 3.0 + seed * 9.0) * 0.25;
-            float bands = 0.80 + 0.20 * sin(lat * (9.0 + seed * 6.0) + turb * 0.9);
-            vec2 toC = normalize((uCenter - P.xy) * vec2(uAspect, 1.0) + 1e-4);
-            float diff = max(dot(vec3(n2, nz), normalize(vec3(toC, 0.45))), 0.0);
-            float rim = pow(1.0 - nz, 3.0);
-            vec3 lit = base * (0.035 + 1.15 * diff * uPal1) * bands + mix(base, uPal1, 0.4) * rim * 0.45 * (0.3 + diff);
-            float aa = smoothstep(P.z, P.z * 0.95, dist);
-            col = mix(col, lit, pa * aa);
-        } else {
-            col += base * exp(-(dist - P.z) / (P.z * 0.25)) * 0.12 * pa;
-        }
-    }
-    return col;
-}
-
 // "Thought physics": a purely decorative echo of the answer's shape around the disk.
 vec3 thoughtShape(vec2 pc, vec3 col) {
     if (uShapeAmt <= 0.001) return col;
@@ -217,6 +185,9 @@ void main() {
     vec2 uv = vUv;
     vec2 pc = (uv - uCenter) * vec2(uAspect, 1.0);
     vec3 col = vec3(0.0);
+    // Alpha carries how much the hole/disk occludes what lies beyond it (bodies behind the hole are
+    // composited under the disk's light by the body pass).
+    float occl = 1.0;
 
     if (uTunnel < 0.995) {
         vec3 rd = normalize(uCamFwd + (uCamRight * pc.x + uCamUp * pc.y) * 2.0 * uFov);
@@ -236,48 +207,63 @@ void main() {
             float disc = b0 * b0 - c0;
             if (disc < 0.0 || b0 > 0.0) march = false; else p += v * (-b0 - sqrt(disc));
         }
+        // Exact shadow edge: a ray is captured iff its impact parameter b = |x * v| is below the
+        // critical b_c = 3*sqrt(3)/2 Rs (uLens scales Rs). Softening it over one pixel's footprint
+        // anti-aliases the horizon independently of step budget and camera framing.
+        float b = sqrt(h2);
+        float bc = 2.598 * RS * uLens;
+        float bw = uPixelAngle * length(uCamPos) * 1.2;
+        float bgVis = smoothstep(bc - bw, bc + bw, b);
+        float path = length(p - uCamPos);
         const float STEP_K = 5.6 / float(RAY_STEPS);
+        if (uDebug == 1) march = false;
+        int steps = uDebug == 4 ? RAY_STEPS / 2 : RAY_STEPS;
         for (int i = 0; i < RAY_STEPS; i++) {
-            if (!march) break;
+            if (!march || i >= steps) break;
             float r2 = dot(p, p);
             float r = sqrt(r2);
             if (r < RS) { captured = true; break; }
+            // Below the critical impact parameter an ingoing ray has no turning point: inside the
+            // disk's inner edge it can never cross the disk again, so it is done.
+            if (r < R_IN * 0.9 && b < bc && dot(p, v) < 0.0) { captured = true; break; }
             float dt = clamp(STEP_K * r * (r < 4.0 ? 0.55 : (r > 9.0 ? 1.7 : 1.0)), 0.012, 3.0);
             vec3 a = -1.5 * h2 * p / (r2 * r2 * r) * uLens;
             vec3 vn = v + a * dt;
             vec3 pn = p + vn * dt;
             if (p.y * pn.y < 0.0) {
                 float t = p.y / (p.y - pn.y);
-                vec4 dc = diskSample(mix(p, pn, t), normalize(vn));
+                vec4 dc = diskSample(mix(p, pn, t), normalize(vn), uPixelAngle * (path + dt * t));
                 acc += (1.0 - alpha) * dc.rgb;
                 alpha += (1.0 - alpha) * dc.a;
                 if (alpha > 0.97) break;
             }
+            path += dt;
             p = pn;
             v = vn;
             // Outgoing and beyond the disk: nothing left to hit and the remaining bend is < 1 degree.
             if (r > R_OUT + 2.0 && dot(p, v) > 0.0) break;
         }
-        // Budget ran out while still falling inward near the photon sphere: on a small step
-        // budget (Low tier, far intro camera) such rays would otherwise show a ragged star patch.
-        if (!captured && march && alpha < 0.97 && dot(p, v) < 0.0 && dot(p, p) < 9.0 * RS * RS) captured = true;
-        vec3 bg = captured ? vec3(0.0) : starField(normalize(v));
+        // Background (stars) is weighted by the analytic shadow mask; rays well inside it skip the
+        // star field entirely.
+        vec3 bg = (bgVis > 0.0 && alpha < 0.97 && uDebug != 2) ? starField(normalize(v)) * bgVis : vec3(0.0);
+        if (bgVis < 1.0) captured = true;
         col = acc + bg * (1.0 - alpha);
+        occl = max(alpha, 1.0 - bgVis);
         // Photon-ring emphasis when the user's answer arrives (soft, never a flash).
-        float ringD = abs(length(pc) - uShadowR * 1.02);
+        vec2 hp = pc - uHolePc;
+        float ringD = abs(length(hp) - uShadowR * 1.02);
         col += uPal0 * exp(-ringD / (uShadowR * 0.035)) * 0.25 * uRingBoost;
 #if ANALYTIC_GLOW
         // No bloom pass on this tier: fold a cheap halo into the main pass.
         // Never inside the shadow: captured rays stay black (the event horizon must read as dark).
-        float g = captured ? 0.0 : exp(-max(length(pc) - uShadowR, 0.0) / (uShadowR * 0.6));
+        float g = captured ? 0.0 : exp(-max(length(hp) - uShadowR, 0.0) / (uShadowR * 0.6));
         col += uPal1 * g * 0.025 * uDiskEnergy * (1.0 - alpha);
 #endif
     }
 
     if (uTunnel > 0.0) col = mix(col, tunnel(pc), uTunnel);
-    col = portals(uv, col);
-    col = thoughtShape(pc, col);
+    col = thoughtShape(pc - uHolePc, col);
     col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))), uDesat);
     if (uLdr > 0.5) col = tonemapAces(col * uExposure);
-    fragColor = vec4(col, 1.0);
+    fragColor = vec4(col, max(occl, uTunnel));
 }

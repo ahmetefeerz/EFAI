@@ -100,5 +100,17 @@ fun StaticSceneFallback(modifier: Modifier = Modifier) {
         )
         drawCircle(Color.Black, radius = r * 1.18f, center = c)
         drawCircle(Color(0xFFFFF1D6), radius = r * 1.2f, center = c, style = Stroke(width = r * 0.025f))
+        // The home planets at their rest positions (same projection the 3D scene uses).
+        val bodies = PortalLayout.restProjection(size.width / size.height)
+        for (i in 0 until PortalLayout.count) {
+            val o = i * PortalLayout.STRIDE
+            if (bodies[o + PortalLayout.VIS] < 0.5f) continue
+            val portal = PortalLayout.bodies[i].portal ?: continue
+            val col = ScenePalettes.portal(portal)
+            val pc = Offset(bodies[o + PortalLayout.X] * size.width, bodies[o + PortalLayout.Y] * size.height)
+            val pr = bodies[o + PortalLayout.R] * size.height
+            val base = Color(col[0].coerceIn(0f, 1f), col[1].coerceIn(0f, 1f), col[2].coerceIn(0f, 1f))
+            drawCircle(Brush.radialGradient(listOf(base, base.copy(alpha = 0.35f), Color.Transparent), center = pc - Offset(pr * 0.3f, pr * 0.3f), radius = pr * 1.6f), radius = pr, center = pc)
+        }
     }
 }

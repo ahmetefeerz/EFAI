@@ -236,6 +236,39 @@ dışında kaldı); test kaydırarak bulacak şekilde güncellendi. Lint: 0 hata
 Stüdyo GL yüzeyinin FPS'i emülatörde `SurfaceFlinger --latency` ile okunamadı (kare zaman damgası dönmedi);
 ölçülmedi olarak bırakıldı. Fiziksel cihazda profil başına FPS/ısı ölçümü hâlâ açık (bkz. `docs/TASKS.md`).
 
+## Grafik turu: gezegen geçişi, 3D cisimler, bakış yönü, silme animasyonu — 2026-12-06
+
+**Fiziksel cihaz:** Xiaomi 2602DPT53G (Android 16, 1268×2756), USB'den beslenirken, **debug APK**.
+Ölçüm aracı: yalnızca `setprop log.tag.EfAiPerf DEBUG` ile açılan yerel logcat sayacı (her kare
+`glFinish` ile CPU+GPU iş süresi; p50/p95 her 2 sn). Telemetri yok. Cihazda `GL_EXT_disjoint_timer_query`
+yok, bu yüzden geçiş başına GPU süresi ablasyonla (geçişi kapatıp farkı ölçerek) bulundu.
+Koşullar: ana ekran, IDLE_ORBIT, karakter görünür, her koşu 20 sn (uzun süreli/termal ölçüm **değil**).
+Pil 42,7–44,1 °C, termal durum 0. Isı kayması aynı kodda ±3 ms oynatıyor; karşılaştırmalar art arda yapıldı.
+
+| Durum (High, 912×1982) | iş p50 | iş p95 | FPS |
+|---|---|---|---|
+| Önce (gezegenler tam ekran shader'da), 43 °C | ~20,3 ms | ~23 ms | ~46 |
+| Gezegenler ayrı instanced geçişte + opak disk arkası yıldız yok, 43,7 °C | 17,3 ms | 20,1 ms | ~54 |
+| + gölgeye düşen ışınlarda erken çıkış, 44,1 °C | 16,3–16,8 ms | 18,9–19,2 ms | ~55 |
+
+Ablasyon (önce, sıcak cihaz, High taban ~21 ms): ışın yürütme ≈10 ms, yıldız alanı ≈4 ms, gezegenler ≈5 ms
+(tam ekran döngü). Ayrı geçişte gezegenler ölçüm gürültüsü içinde (≈0).
+Ultra (1077×2340, 110 adım) bu cihazda 25–30 ms / 32–42 FPS: 60 FPS hedefini **karşılamıyor**; Auto
+bu cihazda High seçiyor. Ultra elle seçilebilir kalıyor.
+
+**Emülatörde elle doğrulananlar (`efai36`, debug):**
+- Ana ekran: 5 bölüm gezegeni 3D konumlarında; uzak devler diskin ışığının altında, yakınlar arkadan
+  aydınlanmış. TalkBack düğümleri gezegenlerin tam üstünde (`uiautomator` ile sınırlar doğrulandı).
+- Sürükleyerek bakış: sağa dönünce yandaki uydu görünüyor; tam arkaya dönünce bölüm gezegenleri
+  kamera arkasında kalıp kayboluyor; bırakınca ~6 sn sonra kara deliğe dönüyor. Kara delik ekrandan
+  çıkınca ekran ortasında kalan hale (bulunan hata) düzeltildi: halka/hale artık projekte edilen
+  delik konumunu izliyor.
+- Soru → yaklaşma → solucan deliği (yanıt metni geçiş sırasında okunuyor) → yeni yörünge.
+- Silme: kart kara deliğe çekiliyor, "Sohbet kara deliğe çekildi · Geri al" çıkıyor; geri alınmazsa
+  6 sn sonra kalıcı siliniyor (iki deneme), Geri al'a basınca sohbet pencere dolduktan sonra da duruyor.
+- Gezegen gölgelendirmesi gerçek cihazda **ekran görüntüsüyle henüz incelenmedi** (telefon o sırada
+  kullanılıyordu; uygulama ön plana getirilmedi).
+
 ## Yapılamayanlar (gerçek engeller)
 
 | Gereken | Durum | Neden / gereken girdi |

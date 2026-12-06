@@ -575,4 +575,9 @@
     <string name="studio_entry_active">الشخصية الرئيسية: %1$s</string>
     <string name="studio_use_classic">العودة إلى الشكل الكلاسيكي</string>
     <!-- studio:end -->
+    <!-- scene:begin -->
+    <string name="conversation_deleted">سُحبت المحادثة إلى الثقب الأسود</string>
+    <string name="action_undo">تراجع</string>
+    <string name="conversation_restored">استُعيدت المحادثة</string>
+    <!-- scene:end -->
 </resources>

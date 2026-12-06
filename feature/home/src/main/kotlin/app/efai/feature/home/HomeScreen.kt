@@ -1,9 +1,8 @@
 package app.efai.feature.home
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,6 +67,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -91,7 +95,12 @@ import app.efai.domain.scene.Portal
 import app.efai.domain.scene.PortalLayout
 import app.efai.domain.scene.SceneFocus
 import kotlinx.coroutines.launch
-import kotlin.math.PI
+import kotlin.math.max
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.platform.LocalWindowInfo
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.roundToInt
 
 /** Navigation callbacks out of the home screen. */
@@ -135,38 +144,44 @@ fun HomeScreen(services: EfAiServices, scene: BlackHoleSceneController, actions:
     val reducedMotion = LocalEfAiExtras.current.reducedMotion
     val scope = rememberCoroutineScope()
 
-    var rotationSaved by rememberSaveable { mutableStateOf(0f) }
-    val rotation = remember { Animatable(rotationSaved) }
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     var focusDialog by rememberSaveable { mutableStateOf(false) }
     var text by rememberSaveable { mutableStateOf("") }
 
-    var dragging by remember { mutableStateOf(false) }
-
     LaunchedEffect(Unit) { scene.setFocus(SceneFocus.HOME); vm.refreshConnection() }
-    LaunchedEffect(Unit) {
-        androidx.compose.runtime.snapshotFlow { rotation.value }.collect { scene.setPortalRotation(it); rotationSaved = it }
-    }
-    // Planets orbit slowly around the black hole (one turn ≈ 3 min). Frames only run while the
-    // screen is visible; reduced motion keeps them still (they still turn by drag or the menu).
-    val ambientMotion = LocalEfAiExtras.current.ambientMotion
-    LaunchedEffect(reducedMotion, ambientMotion) {
-        if (reducedMotion || !ambientMotion) return@LaunchedEffect
-        var last = 0L
+
+    // The renderer projects the planets with its real camera; read that projection once per frame
+    // into a plain array. Only the layout/draw phases read [bodyTick]; composition changes only
+    // when the set of visible planets changes (so TalkBack and touch follow what is on screen).
+    val bodies = remember { FloatArray(PortalLayout.count * PortalLayout.STRIDE) }
+    var bodyTick by remember { mutableIntStateOf(0) }
+    var visibleMask by remember { mutableIntStateOf(0) }
+    // Only while the renderer is drawing (no frames are spent here in the static fallback or tests).
+    val sceneRunning by remember(scene) { scene.status.map { it.running && !it.fallback }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(false)
+    val window = LocalWindowInfo.current.containerSize
+    LaunchedEffect(sceneRunning, window) {
+        if (!sceneRunning) {
+            // No renderer (static fallback): planets at their rest positions, still fully usable.
+            PortalLayout.restProjection(window.width.toFloat() / window.height.coerceAtLeast(1), bodies)
+            bodyTick++
+            var mask = 0
+            for (i in 0 until PortalLayout.count) if (bodies[i * PortalLayout.STRIDE + PortalLayout.VIS] > 0.5f) mask = mask or (1 shl i)
+            visibleMask = mask
+            return@LaunchedEffect
+        }
+        var last = -1L
         while (true) {
-            androidx.compose.runtime.withFrameMillis { now ->
-                val dt = if (last == 0L) 0f else ((now - last).coerceAtMost(100L)) / 1000f
-                last = now
-                if (!dragging && !rotation.isRunning) scope.launch { rotation.snapTo(rotation.value + dt * ORBIT_SPEED) }
+            withFrameNanos { }
+            val v = scene.readBodies(bodies)
+            if (v != last && v != 0L) {
+                last = v
+                bodyTick++
+                var mask = 0
+                for (i in 0 until PortalLayout.count) if (bodies[i * PortalLayout.STRIDE + PortalLayout.VIS] > 0.5f) mask = mask or (1 shl i)
+                if (mask != visibleMask) visibleMask = mask
             }
         }
-    }
-
-    fun snap() = scope.launch {
-        dragging = false
-        if (!reducedMotion) return@launch // free orbit: no snapping needed
-        val step = (2f * PI.toFloat() / Portal.entries.size)
-        rotation.snapTo((rotation.value / step).roundToInt() * step)
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -174,48 +189,63 @@ fun HomeScreen(services: EfAiServices, scene: BlackHoleSceneController, actions:
         val h = constraints.maxHeight.toFloat()
         val density = LocalDensity.current
 
-        // Gesture layer: drag to turn the portal ring, tap to touch the scene.
+        // Gesture layer: drag to look around (the view eases back to the black hole a few seconds
+        // after release; double tap recentres at once), tap to touch the scene.
         Box(
             Modifier
                 .fillMaxSize()
                 .pointerInput(Unit) {
-                    detectHorizontalDragGestures(onDragStart = { dragging = true }, onDragEnd = { snap() }, onDragCancel = { snap() }) { _, dx ->
-                        scope.launch { rotation.snapTo(rotation.value + dx / w * PI.toFloat() * 1.2f) }
+                    detectDragGestures(onDragEnd = { scene.releaseLook() }, onDragCancel = { scene.releaseLook() }) { change, d ->
+                        change.consume()
+                        scene.look(d.x / w * LOOK_YAW_PER_WIDTH, d.y / h * LOOK_PITCH_PER_HEIGHT)
                     }
                 }
                 .pointerInput(Unit) {
-                    detectTapGestures { o -> scene.onTouch(o.x / w, o.y / h); vm.touched() }
+                    detectTapGestures(
+                        onDoubleTap = { scene.recenterLook() },
+                        onTap = { o -> scene.onTouch(o.x / w, o.y / h); vm.touched() },
+                    )
                 }
         )
 
-        // Portals: accessible targets placed exactly where the renderer draws the planets.
-        val placements = remember(rotation.value) { PortalLayout.place(rotation.value) }
-        for (p in placements.sortedBy { it.depth }) {
-            val size = (64f * p.scale).dp
-            val sizePx = with(density) { size.toPx() }
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
+        // Planets: accessible touch targets and labels placed exactly on the rendered planets.
+        // Only planets actually in view (not behind the camera, the hole or the screen edge) exist.
+        val targetPx = with(density) { PLANET_TARGET.toPx() }
+        val gapPx = with(density) { 4.dp.toPx() }
+        for (portal in Portal.entries) {
+            val i = PortalLayout.indexOf(portal)
+            if (visibleMask and (1 shl i) == 0) continue
+            val o = i * PortalLayout.STRIDE
+            val label = portalLabel(portal)
+            Box(
+                Modifier
                     .offset {
-                        // Keep the label column on screen; long labels ("Benim Evrenim") otherwise clip at the edge.
-                        val x = (p.x * w - sizePx).coerceIn(0f, (w - 2f * sizePx).coerceAtLeast(0f))
-                        androidx.compose.ui.unit.IntOffset(x.roundToInt(), (p.y * h - sizePx / 2).roundToInt())
+                        bodyTick
+                        IntOffset((bodies[o + PortalLayout.X] * w - targetPx / 2).roundToInt(), (bodies[o + PortalLayout.Y] * h - targetPx / 2).roundToInt())
                     }
-                    .width(size * 2)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(role = Role.Button, onClick = { actions.openPortal(p.portal) })
-                    .padding(vertical = 2.dp),
-            ) {
-                Box(Modifier.size(size))
-                Text(
-                    portalLabel(p.portal),
-                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.6.sp),
-                    color = Color.White.copy(alpha = 0.5f + 0.5f * p.depth),
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                )
-            }
+                    .size(PLANET_TARGET)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClickLabel = label, onClick = { actions.openPortal(portal) })
+                    .semantics { this.text = AnnotatedString(label) },
+            )
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.6.sp),
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                modifier = Modifier
+                    .width(PLANET_LABEL_WIDTH)
+                    .offset {
+                        bodyTick
+                        val lw = PLANET_LABEL_WIDTH.roundToPx()
+                        val x = (bodies[o + PortalLayout.X] * w - lw / 2f).coerceIn(0f, (w - lw).coerceAtLeast(0f))
+                        val below = bodies[o + PortalLayout.R] * h
+                        IntOffset(x.roundToInt(), (bodies[o + PortalLayout.Y] * h + max(below, targetPx / 2) + gapPx).roundToInt())
+                    }
+                    .graphicsLayer { bodyTick; alpha = 0.55f + 0.45f * bodies[o + PortalLayout.VIS].coerceIn(0f, 1f) }
+                    .clearAndSetSemantics { },
+            )
         }
 
         // Top bar.
@@ -376,7 +406,11 @@ fun HomeScreen(services: EfAiServices, scene: BlackHoleSceneController, actions:
     }
 }
 
-private const val ORBIT_SPEED = (2.0 * PI / 180.0).toFloat()
+/** A full-width drag turns the view ~70°; a full-height drag tilts it ~45° (pitch is clamped). */
+private const val LOOK_YAW_PER_WIDTH = 1.25f
+private const val LOOK_PITCH_PER_HEIGHT = 0.8f
+private val PLANET_TARGET = 64.dp
+private val PLANET_LABEL_WIDTH = 112.dp
 
 /**
  * Top-left entry to the character editor: a thin champagne ring with the character's initial

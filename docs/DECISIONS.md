@@ -286,3 +286,29 @@ başlıklar yalnızca uygulamada bulunan özellikleri anlatır. Arapça, Pillow'
 betik içinde sunum biçimleriyle şekillendirilir.
 **Neden:** Play kuralları ve dürüstlük: tasarım mockup'ı uygulama ekranı gibi gösterilmez. Ham ekranlar
 20:9 olduğundan (Play sınırı 2:1) 1080×1920 tuvale yerleştirilir.
+
+## D26 — Gezegenler 3D uzayda; bakış yönü; silmede geri alma penceresi
+
+**Karar.** Bölüm gezegenleri ekran düzlemindeki halkadan çıkarılıp dünya uzayında (kara delik merkezli,
+disk düzlemi y = 0) sabit yörüngelere kondu (`PortalLayout.bodies`, saf Kotlin, birim testli).
+Renderer her karede gerçek kamerayla (bakış yönü dahil) projekte edip sonucu yayımlıyor; Compose
+dokunma hedeflerini ve etiketleri bu sayılardan *layout/draw* aşamasında yerleştiriyor
+(her karede recomposition yok; yalnızca görünür gezegen kümesi değişince).
+
+- **Neden yörünge değil bakış yönü?** Portre görüş alanı dar (yatayda ≈ ±13°). Kamerayı kara delik
+  etrafında döndürmek yakın gezegenleri 20°'de ekrandan atıyordu (paralaks). Brief "bakış yönünü
+  değiştirmek / kamerayı o yöne yöneltmek" diyor: kamera yerinde dönüyor, kara delik ekrandan
+  kayabiliyor, 6 sn sonra (ya da çift dokunuşla) geri dönüyor.
+- **Derinlik doğruluğu:** sahne geçişi alfa kanalına disk+gölge örtüsünü yazıyor; kara deliğin
+  arkasındaki cisimler `ONE_MINUS_DST_ALPHA, ONE` ile diskin ışığının altına çiziliyor. Ön taraftakiler
+  normal premultiplied. Cisimler disk ışığıyla gerçek 3D yönden aydınlatılıyor (geniş alan ışığı için
+  sarmalanmış diffuse + gözlemci tarafında soğuk bir uzak yıldız).
+- **Mercekleme yok:** gezegenler ışın izlenmiyor (maliyet); gölge arkasındakiler analitik olarak
+  gizleniyor. Bu, fizik ilkelerinden esinlenmiş bir gösterimdir, bilimsel simülasyon değildir.
+- **Silme:** `UndoWindow` (uygulama kapsamı) öğeyi hemen gizliyor, gerçek silmeyi 6 sn sonra yapıyor.
+  Animasyon veri katmanını hiç sürmüyor; animasyon kesilse veya süreç ölse bile veri tutarlı (en kötü
+  durumda sohbet silinmemiş kalır). Onay diyaloğu kaldırıldı: geri alma + animasyon daha az sürtünmeli.
+  Sohbet ekranının kendi "kalıcı olarak sil" akışı (onaylı) değişmedi.
+- **Alternatifler:** gezegenleri ray-march içinde merceklemek (her piksel × 7 cisim, telefonda ~5 ms ölçüldü:
+  reddedildi); Compose'un kamerayı kopyalaması (yörünge kayması/yeni yörünge yüzünden ayrışıyor: reddedildi).
+

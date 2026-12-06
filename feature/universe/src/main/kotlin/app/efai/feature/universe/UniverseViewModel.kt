@@ -30,9 +30,9 @@ class UniverseViewModel(private val services: EfAiServices) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
     val planets: StateFlow<List<PlanetItem>> = combine(
-        services.chat.observeConversations(), query, filter, firstTexts,
-    ) { list, q, f, first ->
-        list.filter { c ->
+        services.chat.observeConversations(), query, filter, firstTexts, services.pendingDeletes.pending,
+    ) { list, q, f, first, pending ->
+        list.filter { c -> c.id !in pending }.filter { c ->
             when (f) {
                 UniverseFilter.ALL -> !c.archived
                 UniverseFilter.PINNED -> c.pinned && !c.archived
@@ -61,7 +61,9 @@ class UniverseViewModel(private val services: EfAiServices) : ViewModel() {
     fun pin(c: Conversation) { viewModelScope.launch { services.chat.setPinned(c.id, !c.pinned) } }
     fun archive(c: Conversation) { viewModelScope.launch { services.chat.setArchived(c.id, !c.archived) } }
     fun planet(c: Conversation) { viewModelScope.launch { services.chat.setSavedAsPlanet(c.id, !c.savedAsPlanet) } }
-    fun delete(id: String) { viewModelScope.launch { services.chat.delete(id) } }
+    /** Hides the conversation now; it is really deleted only when the undo window closes. */
+    fun delete(id: String) = services.pendingDeletes.schedule(id)
+    fun undoDelete(id: String): Boolean = services.pendingDeletes.undo(id)
     fun unstar(m: Message) { viewModelScope.launch { services.chat.setStarred(m.id, false) } }
     fun deleteObject(id: String) { viewModelScope.launch { services.objects.delete(id) } }
     fun addMemory(text: String) { viewModelScope.launch { services.memory.add(text) } }

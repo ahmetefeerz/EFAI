@@ -24,7 +24,6 @@ import app.efai.domain.scene.IntroVariant
 import app.efai.domain.scene.IntroPhase
 import app.efai.domain.scene.IntroSequence
 import app.efai.domain.scene.PortalLayout
-import app.efai.domain.scene.PortalPlacement
 import app.efai.domain.scene.QualityGovernor
 import app.efai.domain.scene.QualitySettings
 import app.efai.domain.scene.SceneDirector
@@ -35,8 +34,10 @@ import java.nio.ByteOrder
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
@@ -67,7 +68,10 @@ internal class BlackHoleRenderer(
     private var bloomDown: GlProgram? = null
     private var bloomUp: GlProgram? = null
     private var particles: GlProgram? = null
+    private var portalProg: GlProgram? = null
     private var emptyVao = 0
+    /** Baked disk turbulence (see disk_bake.frag); 0 until baked for the current context. */
+    private var diskNoiseTex = 0
 
     private var surfaceW = 1
     private var surfaceH = 1
@@ -137,9 +141,25 @@ internal class BlackHoleRenderer(
     private val view = FloatArray(16)
     private val proj = FloatArray(16)
     private val viewProj = FloatArray(16)
-    private val portalData = FloatArray(20)
-    private val portalCols = FloatArray(20)
-    private val placements = ArrayList<PortalPlacement>(5)
+    /** pos, right, up, fwd of the actual camera (look applied), for body projection. */
+    private val camArr = FloatArray(12)
+    // Look-around, smoothed (radians).
+    private var lookYawS = 0f
+    private var lookPitchS = 0f
+    // Per instance of the body pass: (x, y gl uv, radius, alpha), (rgb, seed), (light/dir xyz, mode).
+    private val portalData = FloatArray(MAX_INSTANCES * 4)
+    private val portalCols = FloatArray(MAX_INSTANCES * 4)
+    private val portalLight = FloatArray(MAX_INSTANCES * 4)
+    private val bodyProj = FloatArray(PortalLayout.count * PortalLayout.STRIDE)
+    private val bodyPub = arrayOf(FloatArray(bodyProj.size), FloatArray(bodyProj.size))
+    private var bodyPubIdx = 0
+    private val bodyW = FloatArray(3)
+    // Conversations being pulled into the hole: start ms, hue, start x, start y (gl uv); start < 0 = free.
+    private val infalls = FloatArray(MAX_INFALLS * 4) { if (it % 4 == 0) -1f else 0f }
+    private var instanceCount = 0
+    /** Instances [0, farCount) lie beyond the hole and are drawn under the disk's light. */
+    private var farCount = 0
+    private var bodyFrameAz = 0f
 
     private var fpsFrames = 0
     private var fpsWindowStartMs = 0L
@@ -150,7 +170,7 @@ internal class BlackHoleRenderer(
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         if (initialisedOnce) engine.events += app.efai.domain.scene.CinematicEvent.RendererLost
         // Any previous GL objects died with the old context; just forget them.
-        tierPrograms.clear(); bloomDown = null; bloomUp = null; particles = null
+        tierPrograms.clear(); bloomDown = null; bloomUp = null; particles = null; portalProg = null
         sceneTarget = null; bloomTargets.clear(); targetsKey = ""
         failed = false
         try {
@@ -160,7 +180,9 @@ internal class BlackHoleRenderer(
             bloomDown = shaders.build("fullscreen.vert", "bloom_down.frag")
             bloomUp = shaders.build("fullscreen.vert", "bloom_up.frag")
             particles = shaders.build("particles.vert", "particles.frag")
+            portalProg = shaders.build("portal.vert", "portal.frag")
             character.onContextCreated()
+            diskNoiseTex = bakeDiskNoise()
             programsFor(governor.currentTier())
         } catch (e: ShaderException) {
             fail(e.message ?: "shader error")
@@ -175,6 +197,35 @@ internal class BlackHoleRenderer(
         surfaceW = width.coerceAtLeast(1)
         surfaceH = height.coerceAtLeast(1)
         targetsKey = ""
+    }
+
+    /**
+     * Renders the disk turbulence once into a 1024 x 2048 RG8 texture (tiling in T) and builds its
+     * mip chain. ~5 MB of GPU memory; takes a few milliseconds once per GL context.
+     */
+    private fun bakeDiskNoise(): Int {
+        val prog = shaders.build("fullscreen.vert", "disk_bake.frag", mapOf("BAKE_OCTAVES" to 5))
+        val tex = IntArray(1); GLES30.glGenTextures(1, tex, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex[0])
+        GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, DISK_NOISE_LEVELS, GLES30.GL_RG8, DISK_NOISE_W, DISK_NOISE_H)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_REPEAT)
+        val fbo = IntArray(1); GLES30.glGenFramebuffers(1, fbo, 0)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo[0])
+        GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, tex[0], 0)
+        GLES30.glViewport(0, 0, DISK_NOISE_W, DISK_NOISE_H)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glBindVertexArray(emptyVao)
+        prog.use()
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glDeleteFramebuffers(1, fbo, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex[0])
+        GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+        prog.release()
+        return tex[0]
     }
 
     private fun fail(reason: String) {
@@ -251,7 +302,7 @@ internal class BlackHoleRenderer(
         governor.onThermalStatus(engine.thermalStatus)
         governor.onBatterySaver(engine.batterySaver)
         if (intervalMs in 1f..250f && engine.focus != SceneFocus.COVERED) governor.onFrame(intervalMs)
-        val q = governor.settings()
+        val q = forcedTier?.let { QualitySettings.of(it) } ?: governor.settings()
         val programs = try { programsFor(q.tier) } catch (e: ShaderException) { fail(e.message ?: "shader"); return }
         ensureTargets(q)
         val scene = sceneTarget ?: return
@@ -356,7 +407,7 @@ internal class BlackHoleRenderer(
         val focus = engine.focus
         val (tcx, tcy, tPortal, tDim) = when (focus) {
             SceneFocus.HOME -> Quad(PortalLayout.CENTER_X, 1f - PortalLayout.CENTER_Y, 1f, 0f)
-            SceneFocus.CONTENT -> Quad(0.5f, 0.80f, 0f, 0.12f)
+            SceneFocus.CONTENT -> Quad(0.5f, 1f - PortalLayout.CONTENT_CENTER_Y, 0f, 0.12f)
             SceneFocus.AVATAR_EDITOR -> Quad(0.5f, 0.72f, 0f, 0.25f)
             SceneFocus.COVERED -> Quad(0.5f, 0.6f, 0f, 0.5f)
         }
@@ -384,10 +435,11 @@ internal class BlackHoleRenderer(
         avatarX += (tax - avatarX) * fk; avatarY += (tay - avatarY) * fk; avatarSize += (tas - avatarSize) * fk
         avatarAlpha += ((if (app.avatar.visible) 1f else 0f) - avatarAlpha) * fk
 
+        updateLook(dt, nowMs, focus, introOn, reduced)
         computeCamera()
         val aspect = surfaceW.toFloat() / surfaceH
         val fov = FOV_TAN
-        val shadowAngle = asin(min(2.598f / cur.distance, 0.999f))
+        val shadowAngle = asin(min(2.598f * cur.lensStrength / cur.distance, 0.999f))
         val shadowR = tan(shadowAngle) / (2f * fov)
 
         // 3. Scene pass.
@@ -405,21 +457,56 @@ internal class BlackHoleRenderer(
             f("uDiskEnergy", cur.diskEnergy * energyMood); f("uHueShift", hueShift); f("uStarSeed", cur.starSeed)
             f("uDesat", desat)
             f("uRingBoost", ringBoost(nowMs)); f("uShadowR", shadowR)
+            run {
+                val hz = -(camPos[0] * camFwd[0] + camPos[1] * camFwd[1] + camPos[2] * camFwd[2])
+                if (hz > 0.1f) {
+                    val k = 1f / (hz * 2f * fov)
+                    v2("uHolePc", -(camPos[0] * camRight[0] + camPos[1] * camRight[1] + camPos[2] * camRight[2]) * k,
+                        -(camPos[0] * camUp[0] + camPos[1] * camUp[1] + camPos[2] * camUp[2]) * k)
+                } else v2("uHolePc", 1e3f, 1e3f)
+            }
             v3("uPal0", pal.hot); v3("uPal1", pal.warm); v3("uPal2", pal.mid); v3("uPal3", pal.cold)
             v3("uNebula", ScenePalettes.nebula(app.ambient, app.season))
-            fillPortals()
-            v4Array("uPortals", portalData, 5); v4Array("uPortalCol", portalCols, 5)
-            f("uPortalAlpha", portalAlpha * uiAlpha)
             val shapeAge = (nowMs - engine.shapeAtMs) / 1000f
             f("uShape", engine.shape.ordinal.toFloat())
             f("uShapeAmt", if (engine.shape == ThoughtShape.PLAIN || reduced) 0f else (1f - shapeAge / 5f).coerceIn(0f, 1f) * 0.8f)
             f("uLdr", if (hdr) 0f else 1f); f("uExposure", cur.exposure)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, diskNoiseTex)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            i("uDebug", shaderDebug); i("uDiskNoise", 1); v2("uDiskNoiseSize", DISK_NOISE_W.toFloat(), DISK_NOISE_H.toFloat())
         }
-        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+        if (!skipScene) GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3) else { GLES30.glClearColor(0f, 0f, 0f, 1f); GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT) }
+
+        // 3b. Bodies (section planets, moon, giant) and conversations falling in: small instanced
+        // quads, premultiplied over the scene, each covering only its own body and glow.
+        fillBodies(aspect, shadowR, reduced, nowMs, uiAlpha, pal)
+        if (instanceCount > 0 && shaderDebug != 3) {
+            GLES30.glEnable(GLES30.GL_BLEND)
+            portalProg!!.apply {
+                use()
+                v4Array("uPortals", portalData, instanceCount); v4Array("uPortalCol", portalCols, instanceCount)
+                v4Array("uLight", portalLight, instanceCount)
+                f("uAspect", aspect); f("uTime", time); v3("uPal1", pal.warm)
+                f("uLdr", if (hdr) 0f else 1f); f("uExposure", cur.exposure)
+            }
+            // Beyond the hole: under whatever the disk and shadow already cover (scene alpha).
+            if (farCount > 0) {
+                GLES30.glBlendFunc(GLES30.GL_ONE_MINUS_DST_ALPHA, GLES30.GL_ONE)
+                portalProg!!.i("uFirst", 0)
+                GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLE_STRIP, 0, 4, farCount)
+            }
+            if (instanceCount > farCount) {
+                GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+                portalProg!!.i("uFirst", farCount)
+                GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLE_STRIP, 0, 4, instanceCount - farCount)
+            }
+            GLES30.glDisable(GLES30.GL_BLEND)
+        }
 
         // 4. Dust particles (additive).
         val particleCount = (q.particleCount * app.particleDensity.coerceIn(0f, 1f)).toInt()
-        if (particleCount > 0 && cur.tunnelMix < 0.98f) {
+        if (particleCount > 0 && cur.tunnelMix < 0.98f && !skipParticles) {
             GLES30.glEnable(GLES30.GL_BLEND)
             GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
             particles!!.apply {
@@ -440,7 +527,7 @@ internal class BlackHoleRenderer(
         // 5. Avatar.
         character.setModel(app.character)
         character.sync()
-        if (avatarAlpha * uiAlpha > 0.01f) {
+        if (avatarAlpha * uiAlpha > 0.01f && !skipAvatar) {
             if (character.hasModel) drawCharacter(scene, aspect, pal, nowMs, uiAlpha)
             else drawAvatar(programs.avatar, aspect, pal, nowMs, uiAlpha)
         }
@@ -448,7 +535,7 @@ internal class BlackHoleRenderer(
 
         // 6. Bloom chain.
         var bloomTex = scene.texture
-        if (hdr && bloomTargets.isNotEmpty()) {
+        if (hdr && bloomTargets.isNotEmpty() && !skipBloom) {
             val down = bloomDown!!; val up = bloomUp!!
             var src = scene
             for ((i, t) in bloomTargets.withIndex()) {
@@ -496,10 +583,12 @@ internal class BlackHoleRenderer(
 
         // Sample real GPU+CPU work (not vsync-paced interval) every WORK_SAMPLE_EVERY frames so the
         // governor can upgrade under a frame cap and downgrade when work exceeds the budget.
-        if (++workFrameCounter >= WORK_SAMPLE_EVERY && engine.focus != SceneFocus.COVERED) {
+        if (++workFrameCounter >= (if (perfLog) 1 else WORK_SAMPLE_EVERY) && engine.focus != SceneFocus.COVERED) {
             workFrameCounter = 0
             GLES30.glFinish()
-            governor.onWorkSample((System.nanoTime() - nowNs) / 1e6f)
+            val workMs = (System.nanoTime() - nowNs) / 1e6f
+            governor.onWorkSample(workMs)
+            if (perfLog) perfSample(workMs, nowMs, q, scene)
         }
 
         engine.captureRequest?.let { cb -> engine.captureRequest = null; capture(cb) }
@@ -507,6 +596,30 @@ internal class BlackHoleRenderer(
     }
 
     private var workFrameCounter = 0
+
+    // Developer-only measurement (off unless `adb shell setprop log.tag.EfAiPerf DEBUG`): every frame's
+    // CPU+GPU work is timed with glFinish and p50/p95 are logged every 2 s. Stays on the device; no telemetry.
+    private val perfLog = Log.isLoggable("EfAiPerf", Log.DEBUG)
+    private val skipScene = perfLog && Log.isLoggable("EfAiSkipScene", Log.DEBUG)
+    private val skipBloom = perfLog && Log.isLoggable("EfAiSkipBloom", Log.DEBUG)
+    private val skipParticles = perfLog && Log.isLoggable("EfAiSkipParts", Log.DEBUG)
+    private val shaderDebug = if (!perfLog) 0 else (1..4).firstOrNull { Log.isLoggable("EfAiAbl$it", Log.DEBUG) } ?: 0
+    private val skipAvatar = perfLog && Log.isLoggable("EfAiSkipAvatar", Log.DEBUG)
+    /** Developer-only: pin a tier for measurement (`setprop log.tag.EfAiTierHIGH DEBUG`). */
+    private val forcedTier = if (!perfLog) null else QualityTier.entries.firstOrNull { Log.isLoggable("EfAiTier${it.name}", Log.DEBUG) }
+    private val perfWork = FloatArray(512)
+    private var perfN = 0
+    private var perfStartMs = 0L
+    private fun perfSample(workMs: Float, nowMs: Long, q: QualitySettings, scene: RenderTarget) {
+        if (perfN < perfWork.size) perfWork[perfN++] = workMs
+        if (perfStartMs == 0L) perfStartMs = nowMs
+        if (nowMs - perfStartMs < 2000) return
+        val sorted = perfWork.copyOf(perfN).sorted()
+        val fps = perfN * 1000f / (nowMs - perfStartMs)
+        Log.d("EfAiPerf", "tier=${q.tier} target=${scene.width}x${scene.height} hdr=$hdr fps=%.1f work_p50=%.2f work_p95=%.2f thermal=${engine.thermalStatus} focus=${engine.focus} state=${snapshot.effectiveState}"
+            .format(fps, sorted[sorted.size / 2], sorted[(sorted.size * 95) / 100]))
+        perfN = 0; perfStartMs = nowMs
+    }
 
     private data class Quad(val a: Float, val b: Float, val c: Float, val d: Float)
 
@@ -564,6 +677,9 @@ internal class BlackHoleRenderer(
         // Tilt turns the observer a little around the hole (up to ~7° sideways, ~4° vertically):
         // the lensed disk and the star field shift with true 3D parallax, the silhouette stays put.
         val az = cur.azimuth + orbitAccum + b * 0.02f * sin(time * 0.23f) + tiltX * TILT_YAW
+        // The bodies' orbit frame follows the observer (breathing included) so near planets do not
+        // swing across the screen; only a little of the tilt is left to them as depth parallax.
+        bodyFrameAz = az - tiltX * TILT_YAW * 0.15f
         val inc = Math.toRadians((cur.inclinationDeg + b * 0.35f * sin(time * 0.17f) + tiltY * TILT_PITCH_DEG).toDouble()).toFloat()
         val d = cur.distance * (1f + 0.005f * b * sin(time * 0.31f))
         camPos[0] = d * cos(inc) * sin(az); camPos[1] = d * sin(inc); camPos[2] = d * cos(inc) * cos(az)
@@ -582,27 +698,165 @@ internal class BlackHoleRenderer(
         val cr = cos(roll); val sr = sin(roll)
         camRight[0] = rx * cr + ux * sr; camRight[1] = ry * cr + uy * sr; camRight[2] = rz * cr + uz * sr
         camUp[0] = ux * cr - rx * sr; camUp[1] = uy * cr - ry * sr; camUp[2] = uz * cr - rz * sr
-        ry = 0f
+        // The user's look direction turns the view in place (the observer stays in orbit).
+        camArr[0] = camPos[0]; camArr[1] = camPos[1]; camArr[2] = camPos[2]
+        for (j in 0..2) { camArr[3 + j] = camRight[j]; camArr[6 + j] = camUp[j]; camArr[9 + j] = camFwd[j] }
+        PortalLayout.applyLook(camArr, lookYawS, lookPitchS)
+        for (j in 0..2) { camRight[j] = camArr[3 + j]; camUp[j] = camArr[6 + j]; camFwd[j] = camArr[9 + j] }
         ux = camUp[0]; uy = camUp[1]; uz = camUp[2]
 
         val aspect = surfaceW.toFloat() / surfaceH
         val fovyDeg = Math.toDegrees(2.0 * atan(FOV_TAN.toDouble())).toFloat()
         Matrix.perspectiveM(proj, 0, fovyDeg, aspect, 0.1f, 300f)
-        Matrix.setLookAtM(view, 0, camPos[0], camPos[1], camPos[2], 0f, 0f, 0f, ux, uy, uz)
+        Matrix.setLookAtM(view, 0, camPos[0], camPos[1], camPos[2], camPos[0] + camFwd[0], camPos[1] + camFwd[1], camPos[2] + camFwd[2], ux, uy, uz)
         Matrix.multiplyMM(viewProj, 0, proj, 0, view, 0)
     }
 
-    private fun fillPortals() {
-        PortalLayout.place(engine.portalRotation, placements)
-        for ((i, p) in placements.withIndex()) {
-            portalData[i * 4] = p.x
-            portalData[i * 4 + 1] = 1f - p.y
-            portalData[i * 4 + 2] = 0.034f * p.scale
-            portalData[i * 4 + 3] = 0.55f + 0.45f * p.depth
-            val c = ScenePalettes.portal(p.portal)
-            portalCols[i * 4] = c[0]; portalCols[i * 4 + 1] = c[1]; portalCols[i * 4 + 2] = c[2]
-            portalCols[i * 4 + 3] = i * 1.7f
+    /**
+     * Look-around: follows the finger quickly, holds a moment after release, then eases back to the
+     * hole. Always recentred outside the home screen, during the intro and during cinematics.
+     */
+    private fun updateLook(dt: Float, nowMs: Long, focus: SceneFocus, introOn: Boolean, reduced: Boolean) {
+        val free = focus == SceneFocus.HOME && !introOn && !snapshot.state.isActiveCinematic
+        val released = !engine.lookHeld && engine.lookReleasedAtMs != 0L && nowMs - engine.lookReleasedAtMs > LOOK_HOLD_MS
+        val recenter = !free || engine.lookRecenterAtMs != 0L || released
+        if (recenter) {
+            // Return the short way round, never by spinning through several turns.
+            val twoPi = 2f * PI.toFloat()
+            val turns = Math.round(lookYawS / twoPi).toFloat() * twoPi
+            lookYawS -= turns
+            engine.lookYaw = 0f; engine.lookPitch = 0f
+            if (abs(lookYawS) < 1e-3f && abs(lookPitchS) < 1e-3f) { engine.lookRecenterAtMs = 0L; engine.lookReleasedAtMs = 0L }
         }
+        val k = when {
+            engine.lookHeld -> 16f
+            recenter -> if (reduced) 8f else 2.4f
+            else -> 6f
+        }
+        val a = 1f - exp(-dt * k)
+        lookYawS += (engine.lookYaw - lookYawS) * a
+        lookPitchS += (engine.lookPitch - lookPitchS) * a
+    }
+
+    /**
+     * Projects the home bodies with the real camera, fills the instance arrays and publishes the
+     * projection for the Compose overlay (touch targets and labels sit exactly on the planets).
+     */
+    private fun fillBodies(aspect: Float, shadowR: Float, reduced: Boolean, nowMs: Long, uiAlpha: Float, pal: ScenePalettes.Disk) {
+        val frameAz = bodyFrameAz
+        val t = if (reduced) 0f else time
+        PortalLayout.project(camArr, FOV_TAN, aspect, shadowR, frameAz, t, bodyProj)
+        publishBodies()
+        var n = 0
+        val bodyAlpha = portalAlpha * uiAlpha
+        val holeDepth = -(camPos[0] * camFwd[0] + camPos[1] * camFwd[1] + camPos[2] * camFwd[2])
+        farCount = 0
+        if (bodyAlpha > 0.001f) for (pass in 0..1) {
+            val far = pass == 0
+            for (i in 0 until PortalLayout.count) {
+                val o = i * PortalLayout.STRIDE
+                val vis = bodyProj[o + PortalLayout.VIS]
+                if (vis <= 0.001f) continue
+                if ((bodyProj[o + PortalLayout.DEPTH] > holeDepth) != far) continue
+                val body = PortalLayout.bodies[i]
+                portalData[n * 4] = centerX + (bodyProj[o + PortalLayout.X] - PortalLayout.CENTER_X)
+                portalData[n * 4 + 1] = centerY + (PortalLayout.CENTER_Y - bodyProj[o + PortalLayout.Y])
+                portalData[n * 4 + 2] = bodyProj[o + PortalLayout.R]
+                portalData[n * 4 + 3] = vis * bodyAlpha
+                val c = body.portal?.let { ScenePalettes.portal(it) } ?: if (body.radius > 3f) GIANT_COLOR else MOON_COLOR
+                portalCols[n * 4] = c[0]; portalCols[n * 4 + 1] = c[1]; portalCols[n * 4 + 2] = c[2]
+                portalCols[n * 4 + 3] = i * 1.7f
+                // Light comes from the hole and its disk: direction body -> hole in view space.
+                PortalLayout.worldPos(i, frameAz, t, bodyW)
+                val dx = -bodyW[0]; val dy = -bodyW[1]; val dz = -bodyW[2]
+                val inv = 1f / sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(1e-4f)
+                portalLight[n * 4] = (dx * camRight[0] + dy * camRight[1] + dz * camRight[2]) * inv
+                portalLight[n * 4 + 1] = (dx * camUp[0] + dy * camUp[1] + dz * camUp[2]) * inv
+                portalLight[n * 4 + 2] = (dx * camFwd[0] + dy * camFwd[1] + dz * camFwd[2]) * inv
+                portalLight[n * 4 + 3] = 0f
+                n++
+            }
+            if (far) farCount = n
+        }
+        n = fillInfalls(n, aspect, shadowR, reduced, nowMs, uiAlpha)
+        instanceCount = n
+    }
+
+    private fun publishBodies() {
+        val prev = bodyPub[bodyPubIdx]
+        var changed = false
+        for (j in bodyProj.indices) if (abs(bodyProj[j] - prev[j]) > 1e-4f) { changed = true; break }
+        if (!changed && engine.bodiesVersion != 0L) return
+        bodyPubIdx = 1 - bodyPubIdx
+        bodyProj.copyInto(bodyPub[bodyPubIdx])
+        engine.bodies = bodyPub[bodyPubIdx]
+        engine.bodiesVersion++
+    }
+
+    /**
+     * A deleted conversation falls into the hole: it spirals in prograde, accelerating, is stretched
+     * along its path by tidal forces as it nears the shadow, and fades into the photon ring, which
+     * brightens softly once. Reduced motion: a short, straight fade toward the hole instead.
+     */
+    private fun fillInfalls(start: Int, aspect: Float, shadowR: Float, reduced: Boolean, nowMs: Long, uiAlpha: Float): Int {
+        var n = start
+        while (true) {
+            val e = engine.consumed.poll() ?: break
+            var slot = (0 until MAX_INFALLS).firstOrNull { infalls[it * 4] < 0f } ?: 0
+            infalls[slot * 4] = (nowMs % 1_000_000L).toFloat(); infalls[slot * 4 + 1] = e[0]
+            infalls[slot * 4 + 2] = e[1]; infalls[slot * 4 + 3] = 1f - e[2]
+        }
+        val dur = if (reduced) INFALL_REDUCED_MS else INFALL_MS
+        val now = (nowMs % 1_000_000L).toFloat()
+        for (s in 0 until MAX_INFALLS) {
+            val st = infalls[s * 4]
+            if (st < 0f) continue
+            var age = now - st
+            if (age < 0f) age += 1_000_000f
+            val tt = age / dur
+            if (tt >= 1f) { infalls[s * 4] = -1f; continue }
+            if (tt > 0.86f && tt - (16f / dur) <= 0.86f) engine.ringBoostAtMs = nowMs
+            if (n >= MAX_INSTANCES) continue
+            val sx = infalls[s * 4 + 2]; val sy = infalls[s * 4 + 3]
+            val p = infallPos(sx, sy, tt, aspect, reduced, tmpA)
+            val q = infallPos(sx, sy, (tt + 0.01f).coerceAtMost(1f), aspect, reduced, tmpB)
+            var vx = (q[0] - p[0]) * aspect; var vy = q[1] - p[1]
+            val vl = sqrt(vx * vx + vy * vy).coerceAtLeast(1e-6f); vx /= vl; vy /= vl
+            val ease = tt * tt
+            val fadeIn = (tt / 0.08f).coerceIn(0f, 1f)
+            val fadeOut = ((1f - tt) / 0.14f).coerceIn(0f, 1f)
+            portalData[n * 4] = p[0]; portalData[n * 4 + 1] = p[1]
+            portalData[n * 4 + 2] = max(shadowR * 0.18f, 0.03f * (1f - 0.65f * ease))
+            portalData[n * 4 + 3] = fadeIn * fadeOut * uiAlpha
+            val c = ScenePalettes.hsvLinear(infalls[s * 4 + 1], 0.55f, 1f)
+            portalCols[n * 4] = c[0]; portalCols[n * 4 + 1] = c[1]; portalCols[n * 4 + 2] = c[2]; portalCols[n * 4 + 3] = s.toFloat()
+            portalLight[n * 4] = vx; portalLight[n * 4 + 1] = vy
+            portalLight[n * 4 + 2] = if (reduced) 1f else 1f + 7f * ease * ease // tidal stretch
+            portalLight[n * 4 + 3] = 1f
+            n++
+        }
+        return n
+    }
+
+    private val tmpA = FloatArray(2)
+    private val tmpB = FloatArray(2)
+
+    private fun infallPos(sx: Float, sy: Float, t: Float, aspect: Float, reduced: Boolean, out: FloatArray): FloatArray {
+        val hx = centerX; val hy = centerY
+        val rx = (sx - hx) * aspect; val ry = sy - hy
+        if (reduced) {
+            val k = 1f - t * t
+            out[0] = hx + rx * k / aspect; out[1] = hy + ry * k
+            return out
+        }
+        val e = t * t * (1.6f - 0.6f * t) // slow start, accelerating fall
+        val r0 = sqrt(rx * rx + ry * ry)
+        val r = r0 * (1f - e)
+        // Prograde, like the disk; foreshortened vertically like the disk plane seen from orbit.
+        val a = atan2(ry, rx) - 2.4f * PI.toFloat() * e
+        out[0] = hx + cos(a) * r / aspect
+        out[1] = hy + sin(a) * r * (0.35f + 0.65f * (1f - e))
+        return out
     }
 
     private fun ringBoost(nowMs: Long): Float {
@@ -754,6 +1008,16 @@ internal class BlackHoleRenderer(
     companion object {
         /** tan(half vertical field of view). */
         const val FOV_TAN = 0.5f
+        const val MAX_INSTANCES = 12
+        const val MAX_INFALLS = 4
+        const val INFALL_MS = 2600f
+        const val INFALL_REDUCED_MS = 700f
+        const val LOOK_HOLD_MS = 6000L
+        private val GIANT_COLOR = floatArrayOf(0.62f, 0.42f, 0.26f)
+        private val MOON_COLOR = floatArrayOf(0.42f, 0.44f, 0.5f)
+        private const val DISK_NOISE_W = 1024
+        private const val DISK_NOISE_H = 2048
+        private const val DISK_NOISE_LEVELS = 12
         const val IDLE_AFTER_MS = 20_000L
         const val INSPECT_IDLE_MS = 4_000L
         const val INSPECT_RESUME_MS = 8_000L

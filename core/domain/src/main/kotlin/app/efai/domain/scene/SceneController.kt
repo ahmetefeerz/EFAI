@@ -71,8 +71,27 @@ interface BlackHoleSceneController {
     fun setAppearance(appearance: SceneAppearance)
     fun setAvatarMood(mood: AvatarMood)
     fun setFocus(focus: SceneFocus)
-    /** Portal ring rotation in radians (user drag). */
-    fun setPortalRotation(rotation: Float)
+    /**
+     * Turns the observer's view direction by a drag ([dYaw], [dPitch] in radians; pitch is clamped).
+     * The camera stays in its orbit; bodies behind it come into view only when the user turns.
+     */
+    fun look(dYaw: Float, dPitch: Float)
+    /** Finger lifted: the view holds a moment, then eases back to the black hole. */
+    fun releaseLook()
+    /** Back to the black hole now (double tap, cinematics, leaving home). */
+    fun recenterLook()
+    /**
+     * Copies the latest projection of the home scene's bodies ([PortalLayout.STRIDE] floats each)
+     * into [out]. Returns a counter that changes whenever the projection changed (0 = none yet).
+     * Meant to be read in the layout/draw phase, never to drive recomposition every frame.
+     */
+    fun readBodies(out: FloatArray): Long
+    /**
+     * Purely visual: a deleted conversation (drawn in [hue], 0..1) is pulled into the black hole
+     * from viewport position ([x], [y]) — it spirals in, is stretched by tidal forces and its light
+     * joins the disk. Never tied to the data change itself (see UndoWindow).
+     */
+    fun onConversationConsumed(hue: Float, x: Float, y: Float)
     /** A touch on the scene (normalised coordinates) — produces a small, local light response. */
     fun onTouch(x: Float, y: Float)
 

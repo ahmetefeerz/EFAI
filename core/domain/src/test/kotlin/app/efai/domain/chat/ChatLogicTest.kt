@@ -5,7 +5,6 @@ import app.efai.domain.model.AvatarMoods
 import app.efai.domain.model.Message
 import app.efai.domain.model.MessageRole
 import app.efai.domain.model.MessageStatus
-import app.efai.domain.scene.PortalLayout
 import app.efai.protocol.ChatRole
 import app.efai.protocol.Limits
 import kotlin.test.Test
@@ -57,14 +56,5 @@ class ChatLogicTest {
         assertEquals(AvatarMood.ERROR, base(true, true))
         assertEquals(AvatarMood.LISTENING, base(false, true))
         assertEquals(AvatarMood.CALM, base(true, false))
-    }
-
-    @Test
-    fun portalsAreSpreadAndFrontPortalIsLargest() {
-        val p = PortalLayout.place(PortalLayout.rotationFor(app.efai.domain.scene.Portal.PLAY))
-        val front = p.maxBy { it.depth }
-        assertEquals(app.efai.domain.scene.Portal.PLAY, front.portal)
-        assertEquals(front, p.maxBy { it.scale })
-        assertEquals(5, p.map { it.portal }.toSet().size)
     }
 }

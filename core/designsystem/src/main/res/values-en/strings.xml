@@ -575,4 +575,9 @@
     <string name="studio_entry_active">Main character: %1$s</string>
     <string name="studio_use_classic">Back to classic figure</string>
     <!-- studio:end -->
+    <!-- scene:begin -->
+    <string name="conversation_deleted">Conversation pulled into the black hole</string>
+    <string name="action_undo">Undo</string>
+    <string name="conversation_restored">Conversation restored</string>
+    <!-- scene:end -->
 </resources>

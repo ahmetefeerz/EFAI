@@ -35,7 +35,17 @@ class SceneEngine(val deviceClass: DeviceClass) : BlackHoleSceneController {
     @Volatile internal var mood = AvatarMood.CALM
     @Volatile internal var moodChangedAtMs = 0L
     @Volatile internal var focus = SceneFocus.HOME
-    @Volatile internal var portalRotation = 0f
+    // Look-around (user drag). Targets only; the renderer smooths, clamps and eases them back.
+    @Volatile internal var lookYaw = 0f
+    @Volatile internal var lookPitch = 0f
+    @Volatile internal var lookHeld = false
+    @Volatile internal var lookReleasedAtMs = 0L
+    @Volatile internal var lookRecenterAtMs = 0L
+    /** Latest body projection, published by the render thread (double-buffered, swapped by reference). */
+    @Volatile internal var bodies: FloatArray? = null
+    @Volatile internal var bodiesVersion = 0L
+    /** Pending "pulled into the hole" visuals: hue, x, y (viewport) per entry. */
+    internal val consumed = ConcurrentLinkedQueue<FloatArray>()
     @Volatile internal var reducedMotion = false
     @Volatile internal var motionParallax = true
     /** Normalised phone tilt in [-1, 1], written by [MotionTilt] on the sensor thread. */
@@ -115,7 +125,29 @@ class SceneEngine(val deviceClass: DeviceClass) : BlackHoleSceneController {
 
     override fun setFocus(focus: SceneFocus) { if (focus != this.focus) { this.focus = focus; interact() } }
 
-    override fun setPortalRotation(rotation: Float) { portalRotation = rotation; interact() }
+    override fun look(dYaw: Float, dPitch: Float) {
+        interact()
+        lookHeld = true
+        lookRecenterAtMs = 0L
+        lookYaw += dYaw
+        lookPitch = (lookPitch + dPitch).coerceIn(-MAX_LOOK_PITCH, MAX_LOOK_PITCH)
+    }
+
+    override fun releaseLook() { lookHeld = false; lookReleasedAtMs = now() }
+
+    override fun recenterLook() { lookHeld = false; lookRecenterAtMs = now() }
+
+    override fun readBodies(out: FloatArray): Long {
+        val b = bodies ?: return 0L
+        val v = bodiesVersion
+        b.copyInto(out, 0, 0, minOf(b.size, out.size))
+        return v
+    }
+
+    override fun onConversationConsumed(hue: Float, x: Float, y: Float) {
+        interact()
+        if (consumed.size < 4) consumed += floatArrayOf(hue, x, y)
+    }
 
     override fun onTouch(x: Float, y: Float) {
         touch = floatArrayOf(x, 1f - y, 0f)
@@ -185,6 +217,8 @@ class SceneEngine(val deviceClass: DeviceClass) : BlackHoleSceneController {
     private fun resetInspect() {
         inspectActive = false; inspectZoom = 1f; inspectYaw = 0f; inspectPitchDeg = 0f
     }
+
+    companion object { const val MAX_LOOK_PITCH = 0.6f }
 
     override fun pause() { events += CinematicEvent.Pause }
     override fun resume() { events += CinematicEvent.Resume; interact() }

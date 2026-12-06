@@ -69,6 +69,19 @@ internal class SceneView(context: Context, private val engine: SceneEngine) : GL
         engine.mutableStatus.value = engine.mutableStatus.value.copy(running = false)
     }
 
+    /** Developer-only experiment: shrink the GL surface; the display compositor upscales it. */
+    private val surfaceScaleExp = when {
+        !android.util.Log.isLoggable("EfAiPerf", android.util.Log.DEBUG) -> 1f
+        android.util.Log.isLoggable("EfAiSurf50", android.util.Log.DEBUG) -> 0.5f
+        android.util.Log.isLoggable("EfAiSurf72", android.util.Log.DEBUG) -> 0.72f
+        else -> 1f
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (surfaceScaleExp < 1f && w > 0 && h > 0) holder.setFixedSize((w * surfaceScaleExp).toInt(), (h * surfaceScaleExp).toInt())
+    }
+
     /** Wakes the pacer immediately after a cap of 0 (e.g. focus returned from COVERED). */
     fun nudge() { if (running) requestRender() }
 

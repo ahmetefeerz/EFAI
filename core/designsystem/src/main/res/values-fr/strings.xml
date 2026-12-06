@@ -575,4 +575,9 @@
     <string name="studio_entry_active">Personnage principal : %1$s</string>
     <string name="studio_use_classic">Revenir à la figure classique</string>
     <!-- studio:end -->
+    <!-- scene:begin -->
+    <string name="conversation_deleted">Conversation aspirée par le trou noir</string>
+    <string name="action_undo">Annuler</string>
+    <string name="conversation_restored">Conversation restaurée</string>
+    <!-- scene:end -->
 </resources>

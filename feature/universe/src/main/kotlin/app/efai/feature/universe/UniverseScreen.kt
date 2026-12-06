@@ -44,6 +44,24 @@ import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import app.efai.core.designsystem.LocalEfAiExtras
+import app.efai.domain.chat.UndoWindow
+import app.efai.domain.scene.PortalLayout
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -142,7 +160,9 @@ fun UniverseScreen(services: EfAiServices, scene: BlackHoleSceneController, acti
     val vm: UniverseViewModel = viewModel { UniverseViewModel(services) }
     var tab by rememberSaveable { mutableStateOf(0) }
     LaunchedEffect(Unit) { scene.setFocus(SceneFocus.CONTENT); vm.refreshTexts() }
+    val snackbar = remember { SnackbarHostState() }
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Color(0xB3030510))) {
         SceneTopBar(stringResource(R.string.portal_universe), onBack = actions.back)
         PrimaryTabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
@@ -151,23 +171,44 @@ fun UniverseScreen(services: EfAiServices, scene: BlackHoleSceneController, acti
             }
         }
         when (tab) {
-            0 -> PlanetsTab(vm, actions)
+            0 -> PlanetsTab(vm, actions, scene, snackbar)
             1 -> ObjectsTab(vm, actions)
             2 -> SavedTab(vm, actions)
             else -> MemoryTab(vm)
         }
     }
+    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp))
+    }
 }
 
 @Composable
-private fun PlanetsTab(vm: UniverseViewModel, actions: UniverseActions) {
+private fun PlanetsTab(vm: UniverseViewModel, actions: UniverseActions, scene: BlackHoleSceneController, snackbar: SnackbarHostState) {
     val planets by vm.planets.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
     val hide by vm.hideTitles.collectAsStateWithLifecycle()
     var mapView by rememberSaveable { mutableStateOf(true) }
     var renameFor by remember { mutableStateOf<Conversation?>(null) }
-    var deleteFor by remember { mutableStateOf<Conversation?>(null) }
+    // Rows currently being pulled into the black hole (purely visual; data waits in the undo window).
+    val consuming = remember { mutableStateMapOf<String, Boolean>() }
+    val reducedMotion = LocalEfAiExtras.current.reducedMotion
+    val scope = rememberCoroutineScope()
+    val deletedMsg = stringResource(R.string.conversation_deleted)
+    val undoLabel = stringResource(R.string.action_undo)
+    val restoredMsg = stringResource(R.string.conversation_restored)
+    fun consumed(id: String) {
+        vm.delete(id)
+        consuming.remove(id)
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val r = withTimeoutOrNull(UndoWindow.DEFAULT_WINDOW_MS - 400) {
+                snackbar.showSnackbar(deletedMsg, actionLabel = undoLabel, duration = SnackbarDuration.Indefinite)
+            }
+            if (r == SnackbarResult.ActionPerformed && vm.undoDelete(id)) {
+                snackbar.showSnackbar(restoredMsg, duration = SnackbarDuration.Short)
+            }
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -199,10 +240,14 @@ private fun PlanetsTab(vm: UniverseViewModel, actions: UniverseActions) {
         } else {
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(planets, key = { it.conversation.id }) { p ->
-                    ConversationRow(p, onOpen = { actions.openConversation(p.conversation.id) },
+                    val id = p.conversation.id
+                    ConversationRow(p, onOpen = { actions.openConversation(id) },
                         onRename = { renameFor = p.conversation }, onPin = { vm.pin(p.conversation) },
                         onArchive = { vm.archive(p.conversation) }, onPlanet = { vm.planet(p.conversation) },
-                        onDelete = { deleteFor = p.conversation })
+                        onDelete = { cx, cy ->
+                            if (consuming.put(id, true) == null) scene.onConversationConsumed(p.look.hue, cx, cy)
+                        },
+                        consuming = consuming[id] == true, reducedMotion = reducedMotion, onConsumed = { consumed(id) })
                 }
             }
         }
@@ -217,25 +262,50 @@ private fun PlanetsTab(vm: UniverseViewModel, actions: UniverseActions) {
             dismissButton = { TextButton(onClick = { renameFor = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
-    deleteFor?.let { c ->
-        AlertDialog(
-            onDismissRequest = { deleteFor = null },
-            title = { Text(stringResource(R.string.delete_conversation_title)) },
-            text = { Text(stringResource(R.string.delete_conversation_body)) },
-            confirmButton = { TextButton(onClick = { vm.delete(c.id); deleteFor = null }) { Text(stringResource(R.string.action_delete), color = EfAiColors.danger) } },
-            dismissButton = { TextButton(onClick = { deleteFor = null }) { Text(stringResource(R.string.action_cancel)) } },
-        )
-    }
 }
 
 @Composable
 private fun ConversationRow(
     p: PlanetItem, onOpen: () -> Unit, onRename: () -> Unit, onPin: () -> Unit,
-    onArchive: () -> Unit, onPlanet: () -> Unit, onDelete: () -> Unit,
+    onArchive: () -> Unit, onPlanet: () -> Unit,
+    /** Starts the pull into the hole from the row's centre (viewport fractions). */
+    onDelete: (Float, Float) -> Unit,
+    consuming: Boolean, reducedMotion: Boolean, onConsumed: () -> Unit,
 ) {
     val c = p.conversation
     var menu by remember { mutableStateOf(false) }
-    GlassPanel(Modifier.fillMaxWidth().clickable(onClick = onOpen), padding = 12.dp) {
+    // Row centre and the black hole (top centre behind content screens), in root pixels.
+    var center by remember { mutableStateOf(Offset.Zero) }
+    var root by remember { mutableStateOf(Offset(1f, 1f)) }
+    val pull = remember { Animatable(0f) }
+    LaunchedEffect(consuming) {
+        if (!consuming) { pull.snapTo(0f); return@LaunchedEffect }
+        pull.animateTo(1f, tween(if (reducedMotion) 180 else 1000, easing = FastOutLinearInEasing))
+        onConsumed()
+    }
+    val hole = Offset(root.x * 0.5f, root.y * PortalLayout.CONTENT_CENTER_Y)
+    GlassPanel(
+        Modifier.fillMaxWidth()
+            .onGloballyPositioned { co ->
+                center = co.boundsInRoot().center
+                val r = co.findRootCoordinates().size
+                root = Offset(r.width.toFloat(), r.height.toFloat())
+            }
+            .graphicsLayer {
+                // Pulled toward the hole: accelerating, shrinking, twisting (reduced motion: a plain fade).
+                val t = pull.value
+                alpha = 1f - t * t
+                if (!reducedMotion) {
+                    val e = t * t
+                    translationX = (hole.x - center.x) * e
+                    translationY = (hole.y - center.y) * e
+                    scaleX = 1f - 0.9f * e; scaleY = 1f - 0.9f * t
+                    rotationZ = -28f * e
+                }
+            }
+            .clickable(enabled = !consuming, onClick = onOpen),
+        padding = 12.dp,
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).clip(CircleShape).background(planetColor(p.look.hue).copy(alpha = 0.3f)), contentAlignment = Alignment.Center) {
                 Icon(planetIcon(p.look.icon), null, tint = planetColor(p.look.hue))
@@ -262,7 +332,7 @@ private fun ConversationRow(
                         text = { Text(stringResource(if (c.archived) R.string.action_unarchive else R.string.action_archive)) },
                         leadingIcon = { Icon(if (c.archived) Icons.Filled.Unarchive else Icons.Filled.Archive, null) }, onClick = { menu = false; onArchive() },
                     )
-                    DropdownMenuItem(text = { Text(stringResource(R.string.action_delete)) }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = EfAiColors.danger) }, onClick = { menu = false; onDelete() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.action_delete)) }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = EfAiColors.danger) }, onClick = { menu = false; onDelete(center.x / root.x, center.y / root.y) })
                 }
             }
         }

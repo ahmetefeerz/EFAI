@@ -575,4 +575,9 @@
     <string name="studio_entry_active">Personaje principal: %1$s</string>
     <string name="studio_use_classic">Volver a la figura clásica</string>
     <!-- studio:end -->
+    <!-- scene:begin -->
+    <string name="conversation_deleted">Conversación absorbida por el agujero negro</string>
+    <string name="action_undo">Deshacer</string>
+    <string name="conversation_restored">Conversación restaurada</string>
+    <!-- scene:end -->
 </resources>

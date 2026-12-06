@@ -21,6 +21,7 @@ import app.efai.core.data.voice.Speaker
 import app.efai.domain.voice.VoiceEngine
 import app.efai.protocol.SpeechRequest
 import app.efai.core.data.voice.VoiceReplies
+import app.efai.domain.chat.UndoWindow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -67,6 +68,10 @@ class EfAiServices(
     val memory: MemoryRepository by lazy { MemoryRepository(db, cipher) }
     val objects: LiveObjectRepository by lazy { LiveObjectRepository(db, cipher) }
     val chat: ChatRepository by lazy { ChatRepository(db, cipher, client, settings, memory, objects, appScope) }
+    /** Conversation deletions wait out a short "Undo" window in the app scope (see [UndoWindow]). */
+    val pendingDeletes: UndoWindow<String> by lazy {
+        UndoWindow<String>(appScope) { id -> chat.delete(id) }
+    }
     val designer: CharacterDesigner by lazy { CharacterDesigner(client, settings) }
     val connection: ConnectionMonitor by lazy { ConnectionMonitor(app, client, appScope) }
     /** Saved 3D characters of the character studio (device-only). */

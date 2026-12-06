@@ -2,6 +2,29 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/), sürümleme: SemVer.
 
+## [Unreleased]
+
+### Eklendi
+- **Gerçek 3D gezegenler:** bölüm gezegenleri artık kara deliğin çevresinde 3D uzayda, farklı
+  yörünge yarıçapı ve büyüklükte duruyor; gerçek kamera ile perspektif projekte ediliyor. Kara
+  deliğin arkasındaki dev gezegenler diskin ışığının *altında* kalıyor; aradakiler diskten arkadan
+  aydınlanıp atmosfer kenarı parlıyor. Kamera arkasındaki ve gölgenin arkasındaki cisimler çizilmiyor
+  ve dokunulamıyor.
+- **Bakış yönü:** ana ekranda sürükleyerek bakış yönünü çevirme (yörünge değişmez); yan tarafta bir
+  uydu ve kameranın arkasında bir gaz devi yalnızca o yöne bakınca görünür. Bırakınca 6 sn sonra
+  yumuşakça kara deliğe döner; çift dokunuş hemen döndürür. Sinematiklerde ve başka ekranlarda
+  otomatik ortalanır.
+- **Sohbet silme = kara deliğe çekilme:** silinen sohbet kartı hızlanarak kara deliğe doğru çekilip
+  küçülür; sahnede o sohbetin rengindeki cisim spiral çizerek düşer, gelgit etkisiyle uzar ve foton
+  halkası bir kez yumuşakça parlar. 6 saniyelik **Geri al**; veri ancak süre dolunca silinir
+  (uygulama kapanırsa sohbet silinmemiş kalır). Hareket azaltmada kısa bir solma.
+
+### İyileştirildi
+- Telefonda High kademe kare süresi ~20 → ~16,5 ms (aynı ısıda, sıcak cihaz): gezegenler tam ekran
+  geçişten çıkarılıp kendi küçük instanced geçişine alındı; gölgeye düşen ışınlar disk iç kenarından
+  sonra erken bitiyor; opak diskin arkasındaki yıldızlar hesaplanmıyor.
+- Disk dokusu önceden pişirilmiş mipmap'li gürültü dokusundan örnekleniyor (uzak diskte titreme/moiré yok).
+
 ## [0.2.1] — Yayınlanmadı
 
 ### Düzeltildi
