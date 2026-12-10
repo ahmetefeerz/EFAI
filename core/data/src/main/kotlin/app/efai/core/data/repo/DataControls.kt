@@ -38,6 +38,7 @@ class DataControls(
             db.messages().deleteAll()
             db.objects().deleteAll()
             db.memory().deleteAll()
+            db.planetLooks().deleteAll()
             db.conversations().deleteAll()
         }
         characters?.wipe()

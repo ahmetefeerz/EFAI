@@ -139,11 +139,12 @@ class ChatRepository(
     suspend fun setTier(id: String, tier: Tier) { conversation(id)?.let { save(it.copy(tier = tier)) } }
     suspend fun setStarred(messageId: String, starred: Boolean) = db.messages().setStarred(messageId, starred)
 
-    /** Permanent delete: conversation, its messages and its living objects. */
+    /** Permanent delete: conversation, its messages, its living objects and its planet look. */
     suspend fun delete(id: String) {
         cancel(id)
         db.messages().deleteFor(id)
         db.objects().deleteFor(id)
+        db.planetLooks().delete(id)
         db.conversations().delete(id)
     }
 
@@ -184,15 +185,20 @@ class ChatRepository(
         return send(conversationId, FollowUpPrompts.userText(action, lang, java.util.Locale.getDefault().language), task)
     }
 
-    /** Retries the last failed/cancelled answer with the same history (user-initiated only). */
-    suspend fun retry(conversationId: String): String? {
+    /**
+     * Retries the last failed/cancelled answer with the same history (user-initiated only).
+     * With [regenerate], the last *finished* text answer is replaced by a new one instead; answers
+     * that became an object (plan, cards, game) are never regenerated, so no saved object is orphaned.
+     */
+    suspend fun retry(conversationId: String, regenerate: Boolean = false): String? {
         if (isBusy(conversationId)) return null
         val c = conversation(conversationId) ?: return null
         val msgs = messagesOnce(conversationId)
         val last = msgs.lastOrNull() ?: return null
         val task: TaskKind
         if (last.role == MessageRole.ASSISTANT) {
-            if (last.status == MessageStatus.COMPLETE || last.status == MessageStatus.STREAMING) return null
+            if (last.status == MessageStatus.STREAMING) return null
+            if (last.status == MessageStatus.COMPLETE && (!regenerate || last.objectId != null || last.task.structured)) return null
             db.messages().delete(last.id)
             task = msgs.lastOrNull { it.role == MessageRole.USER }?.task ?: TaskKind.CHAT
         } else {

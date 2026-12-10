@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.baselineprofile)
 }
 
 // Release signing is read from an untracked keystore.properties (see docs/RELEASE_GUIDE.md).
@@ -25,8 +26,8 @@ android {
         applicationId = "com.ahmetefe.efai"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.2.3"
+        versionCode = 7
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -56,6 +57,16 @@ android {
             resValue("string", "efai_backend_url", releaseBackendUrl)
             signingConfig = signingConfigs.findByName("release")
         }
+        // Release code (R8, not debuggable) signed with the local debug key, installed next to the
+        // real app. Only for performance measurements (gfxinfo/Perfetto); never uploaded anywhere.
+        create("benchmark") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".bench"
+            versionNameSuffix = "-bench"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isProfileable = true
+        }
     }
 
     compileOptions {
@@ -69,7 +80,18 @@ android {
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/INDEX.LIST", "/META-INF/io.netty.versions.properties", "DebugProbesKt.bin")
     }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // A rare CriticalFlowsTest failure was lost when the next run overwrote the report: failed
+        // tests now print their name and full stack trace to the build log.
+        unitTests.all {
+            it.testLogging {
+                events("failed")
+                exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+                showStandardStreams = false
+            }
+        }
+    }
 }
 
 kotlin {
@@ -77,6 +99,9 @@ kotlin {
 }
 
 dependencies {
+    // Installs the bundled Baseline Profile on devices without Play's cloud profiles (sideloads).
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:data"))
     implementation(project(":core:scene"))
@@ -106,6 +131,26 @@ dependencies {
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.client.mock)
+    testImplementation(libs.okio.fakefilesystem)
     testImplementation(libs.androidx.room.runtime)
     testImplementation(libs.androidx.datastore.preferences)
+}
+
+// Build types the Baseline Profile plugin adds for generation/measurement only are installed on
+// the local emulator, so they use the debug key, never the upload key. finalizeDsl runs after the
+// plugin has created and configured them.
+androidComponents {
+    finalizeDsl { ext ->
+        ext.buildTypes
+            .filter { it.name.startsWith("nonMinified") || (it.name.startsWith("benchmark") && it.name != "benchmark") }
+            .forEach { it.signingConfig = ext.signingConfigs.getByName("debug") }
+    }
+}
+
+// Baseline Profile: generated on a connected device/emulator (API 33+) with
+//   ./gradlew :app:generateReleaseBaselineProfile
+// and committed under app/src/release/generated/baselineProfiles. Builds only read the file.
+baselineProfile {
+    automaticGenerationDuringBuild = false
+    saveInSrc = true
 }

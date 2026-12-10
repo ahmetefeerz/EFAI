@@ -25,6 +25,12 @@ yapay zekâ klişesi değil. Sahne dikkat çeker ama metni okumayı asla zorlaş
   döndürülür, dokununca açılır. Her kapı TalkBack ile odaklanabilir düğmedir.
 - "Menü" düğmesi aynı işlevleri 2D alt panelde listeler (+ sessiz eşlik, kozmik fotoğraf, avatar, ayarlar).
 - Sahneye dokunmak kara delikte küçük bir tepki (ışık dalgası) üretir.
+- **Keşif modu:** İki parmakla ya da sağ üstteki +/− ile yakınlaşılır. Belli bir yakınlıktan sonra kapılar,
+  etiketler, avatar ve parçacıklar yumuşakça gizlenir, kamera kara deliğe odaklanır; tek parmak etrafında
+  döndürür. "Keşiften çık" her şeyi geri getirir. Daha da yaklaşınca olay ufku girişi (açılış dalışının kısa
+  hali, sanatsal) oynar ve başlangıç sahnesine dönülür.
+- **Sohbet gezegenleri:** Konuşmalar kapıların arkasında, diskin üstünde küçük dünyalar olarak görünür.
+  Konuşma büyüdükçe kademeli büyür. Dokununca konuşma açılır, basılı tutunca Gezegen düzenleyici.
 
 ### 3. Sohbet
 - Ana ekrandan veya Konuş'tan soru gönderilir → sinematik yaklaşma + wormhole → yeni yörünge;
@@ -49,6 +55,9 @@ başarısızsa yanıt düz metin kalır.
 - **Gezegenler:** konuşmalar galaksi haritasında (yakınlaştır/dokun) veya listede; arama,
   filtre (Tümü / Sabitlenenler / Gezegenler / Arşiv), yeniden adlandır, sabitle, arşivle, sil.
   "Haritada başlıkları gizle" açıksa haritada başlıklar gösterilmez.
+- **Gezegen düzenleyici:** ad, boyut (Otomatik/Elle), renk (konudan ya da elle), yüzey, atmosfer, ışık
+  yoğunluğu, halka, stil. Değişiklikler kaydedilir ve ana sahnede hemen görünür. Ana sahneden, sohbet
+  menüsünden ve Evrenim listesinden açılır.
 - **Nesneler**, **Kaydedilenler** (yıldızlı yanıtlar), **Hafıza** (kullanıcının elle eklediği
   notlar; aç/kapa, sil, temizle).
 

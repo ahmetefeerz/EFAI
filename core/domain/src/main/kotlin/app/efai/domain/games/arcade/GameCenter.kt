@@ -28,7 +28,7 @@ class FixedStep(val step: Double = 1.0 / 120.0, private val maxFrame: Double = 0
 /** Every game in the game centre. [id] is the stable storage key. */
 enum class GameId(val id: String) {
     REFLEX("reflex"), PUZZLE("puzzle"), QUEST("quest"),
-    GLIDER("glider"), PLATFORMER("platformer"), RUNNER("runner");
+    GLIDER("glider"), PLATFORMER("platformer"), RUNNER("runner"), SLING("sling");
 
     companion object { fun of(id: String) = entries.firstOrNull { it.id == id } }
 }
@@ -77,6 +77,8 @@ data class GameProgress(
     val missionProgress: List<Int> = emptyList(),
     /** Platformer: best star rating (1..3) per level index; unlocked = completed + 1. */
     val levelStars: Map<Int, Int> = emptyMap(),
+    /** Gravity Slingshot: best star rating (1..3) per level index. */
+    val slingStars: Map<Int, Int> = emptyMap(),
     val trail: Cosmetic = Cosmetic.TRAIL_GOLD,
     val suit: Cosmetic = Cosmetic.SUIT_WHITE,
 ) {
@@ -100,6 +102,7 @@ object GameCenter {
         Achievement("level_3", 3, Cosmetic.SUIT_TEAL) { it.levelsCompleted },
         Achievement("all_levels", Platformer.LEVEL_COUNT, null) { it.levelsCompleted },
         Achievement("three_stars", Platformer.LEVEL_COUNT * 3, null) { it.levelStars.values.sum() },
+        Achievement("sling_master", SlingshotGame.LEVELS.size, null) { it.slingStars.size },
         Achievement("explorer", 6, null) { GameId.entries.count { g -> (it.plays[g.id] ?: 0) > 0 } },
     )
 
@@ -158,6 +161,13 @@ object GameCenter {
     /** Stores a finished platformer level (keeps the best rating). */
     fun completeLevel(p: GameProgress, level: Int, stars: Int): Pair<GameProgress, List<Achievement>> {
         val next = p.copy(levelStars = p.levelStars + (level to maxOf(p.levelStars[level] ?: 0, stars.coerceIn(1, 3))))
+        val unlocked = ACHIEVEMENTS.filter { it.id !in next.achievements && it.progress(next) >= it.target }
+        return next.copy(achievements = next.achievements + unlocked.map { it.id }) to unlocked
+    }
+
+    /** Stores a finished slingshot level (keeps the best rating). */
+    fun completeSling(p: GameProgress, level: Int, stars: Int): Pair<GameProgress, List<Achievement>> {
+        val next = p.copy(slingStars = p.slingStars + (level to maxOf(p.slingStars[level] ?: 0, stars.coerceIn(1, 3))))
         val unlocked = ACHIEVEMENTS.filter { it.id !in next.achievements && it.progress(next) >= it.target }
         return next.copy(achievements = next.achievements + unlocked.map { it.id }) to unlocked
     }

@@ -45,6 +45,23 @@ data class SceneStatus(
     val fallback: Boolean = false,
     /** Launch cinematic phase; DONE once the home scene is fully revealed. */
     val introPhase: IntroPhase = IntroPhase.PENDING,
+    /** Home zoom state: orbit, black-hole exploration, or the event-horizon entry. */
+    val exploration: ExplorationMode = ExplorationMode.ORBIT,
+)
+
+/**
+ * One conversation planet as the renderer draws it: no text, no content, only its look.
+ * [surface] is a [app.efai.domain.model.PlanetSurface] ordinal, [style] a [app.efai.domain.model.PlanetStyle] ordinal.
+ */
+data class ScenePlanet(
+    val seed: Long,
+    val radius: Float,
+    val hue: Float,
+    val surface: Int,
+    val style: Int,
+    val atmosphere: Float,
+    val glow: Float,
+    val rings: Boolean,
 )
 
 /**
@@ -86,6 +103,19 @@ interface BlackHoleSceneController {
      * Meant to be read in the layout/draw phase, never to drive recomposition every frame.
      */
     fun readBodies(out: FloatArray): Long
+
+    /** Home zoom by a pinch [factor] (>1 = closer): the camera really moves. Ignored during the horizon entry. */
+    fun zoomBy(factor: Float)
+    /** One step of the + / − control. */
+    fun zoomStep(zoomIn: Boolean)
+    /** Pinch ended with [velocity] (log-zoom per second): a short glide to a soft stop. */
+    fun endZoom(velocity: Float)
+    /** Leaves exploration: zoom back to the home orbit and the camera recentred, smoothly. */
+    fun exitExploration()
+    /** Conversation planets of the home scene, at most [PlanetOrbits.MAX_SHOWN]; [readPlanets] keeps this order. */
+    fun setConversationPlanets(planets: List<ScenePlanet>)
+    /** Projection of the conversation planets ([PortalLayout.STRIDE] floats each), like [readBodies]. */
+    fun readPlanets(out: FloatArray): Long
     /**
      * Purely visual: a deleted conversation (drawn in [hue], 0..1) is pulled into the black hole
      * from viewport position ([x], [y]) — it spirals in, is stretched by tidal forces and its light

@@ -81,36 +81,45 @@ object PortalLayout {
         cam: FloatArray, fovTan: Float, aspect: Float, shadowR: Float,
         frameAz: Float, time: Float, out: FloatArray,
     ) {
+        for (i in bodies.indices) {
+            worldPos(i, frameAz, time, tmp)
+            projectSphere(cam, fovTan, aspect, shadowR, tmp[0], tmp[1], tmp[2], bodies[i].radius, out, i * STRIDE)
+        }
+    }
+
+    /**
+     * Projects one sphere of [radius] at world ([wx], [wy], [wz]) into [out] at offset [o]
+     * ([STRIDE] floats), exactly as [project] does for the section bodies (conversation planets use it too).
+     */
+    fun projectSphere(
+        cam: FloatArray, fovTan: Float, aspect: Float, shadowR: Float,
+        wx: Float, wy: Float, wz: Float, radius: Float, out: FloatArray, o: Int,
+    ) {
         val k = 1f / (2f * fovTan)
         // The hole (origin) in view space, for shadow occlusion.
         val hz = -dot(cam, 0, 9) // (0 - pos) . fwd
         val hx = -dot(cam, 0, 3); val hy = -dot(cam, 0, 6)
         val hpx = if (hz > 0f) hx / hz * k else 0f
         val hpy = if (hz > 0f) hy / hz * k else 0f
-        for ((i, b) in bodies.withIndex()) {
-            val o = i * STRIDE
-            worldPos(i, frameAz, time, tmp)
-            val wx = tmp[0]; val wy = tmp[1]; val wz = tmp[2]
-            val dx = wx - cam[0]; val dy = wy - cam[1]; val dz = wz - cam[2]
-            val z = dx * cam[9] + dy * cam[10] + dz * cam[11]
-            out[o + DEPTH] = z
-            if (z < NEAR) { out[o + VIS] = 0f; out[o + X] = -1f; out[o + Y] = -1f; out[o + R] = 0f; continue }
-            val px = (dx * cam[3] + dy * cam[4] + dz * cam[5]) / z * k
-            val py = (dx * cam[6] + dy * cam[7] + dz * cam[8]) / z * k
-            val r = b.radius / z * k
-            out[o + X] = CENTER_X + px / aspect
-            out[o + Y] = CENTER_Y - py
-            out[o + R] = r
-            // Near-plane fade, off-screen cull, and the shadow hiding bodies that are behind the hole.
-            var vis = smooth(NEAR, NEAR + 2f + b.radius, z)
-            val sx = out[o + X]; val sy = out[o + Y]; val rx = r / aspect
-            if (sx + rx < -0.02f || sx - rx > 1.02f || sy + r < -0.02f || sy - r > 1.02f) vis = 0f
-            if (hz > 0f && z > hz) {
-                val d = sqrt((px - hpx) * (px - hpx) + (py - hpy) * (py - hpy))
-                vis *= smooth(shadowR - r, shadowR + r, d)
-            }
-            out[o + VIS] = vis
+        val dx = wx - cam[0]; val dy = wy - cam[1]; val dz = wz - cam[2]
+        val z = dx * cam[9] + dy * cam[10] + dz * cam[11]
+        out[o + DEPTH] = z
+        if (z < NEAR) { out[o + VIS] = 0f; out[o + X] = -1f; out[o + Y] = -1f; out[o + R] = 0f; return }
+        val px = (dx * cam[3] + dy * cam[4] + dz * cam[5]) / z * k
+        val py = (dx * cam[6] + dy * cam[7] + dz * cam[8]) / z * k
+        val r = radius / z * k
+        out[o + X] = CENTER_X + px / aspect
+        out[o + Y] = CENTER_Y - py
+        out[o + R] = r
+        // Near-plane fade, off-screen cull, and the shadow hiding bodies that are behind the hole.
+        var vis = smooth(NEAR, NEAR + 2f + radius, z)
+        val sx = out[o + X]; val sy = out[o + Y]; val rx = r / aspect
+        if (sx + rx < -0.02f || sx - rx > 1.02f || sy + r < -0.02f || sy - r > 1.02f) vis = 0f
+        if (hz > 0f && z > hz) {
+            val d = sqrt((px - hpx) * (px - hpx) + (py - hpy) * (py - hpy))
+            vis *= smooth(shadowR - r, shadowR + r, d)
         }
+        out[o + VIS] = vis
     }
 
     private val tmp = FloatArray(3)

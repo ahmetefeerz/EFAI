@@ -20,7 +20,12 @@ sealed interface MdBlock {
 
 object Markdown {
 
-    private val numbered = Regex("^(\\d+)[.)]\\s+(.*)")
+    /**
+     * Opening fence: 3+ backticks or tildes, then an optional info string. Any space indent is
+     * accepted because models nest fences under list items without a list container here.
+     */
+    private val fence = Regex("^( *)(`{3,}|~{3,})(.*)$")
+    private val numbered =Regex("^(\\d+)[.)]\\s+(.*)")
     private val tableSeparator = Regex("^\\|?\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)*\\|?$")
     private val rule = Regex("^(-{3,}|\\*{3,}|_{3,})$")
     private val br = Regex("<\\s*br\\s*/?\\s*>", RegexOption.IGNORE_CASE)
@@ -37,14 +42,21 @@ object Markdown {
         fun flush() { if (para.isNotBlank()) out += MdBlock.Para(para.toString().trim()); para.clear() }
         while (i < lines.size) {
             val rawLine = lines[i]
-            if (rawLine.trimStart().startsWith("```")) {
+            val open = fence.find(rawLine)
+            if (open != null && !(open.groupValues[2][0] == '`' && '`' in open.groupValues[3])) {
                 flush()
-                val lang = rawLine.trimStart().removePrefix("```").trim()
-                val buf = StringBuilder()
+                val indent = open.groupValues[1].length
+                val marker = open.groupValues[2]
+                val lang = open.groupValues[3].trim().substringBefore(' ')
+                val body = ArrayList<String>()
                 i++
-                // Code is shown verbatim (tags included): it is code, not markup.
-                while (i < lines.size && !lines[i].trimStart().startsWith("```")) { buf.append(lines[i]).append('\n'); i++ }
-                out += MdBlock.Code(buf.toString().trimEnd(), lang)
+                // Code is kept verbatim (tags, tabs, trailing spaces, blank lines): it is code, not
+                // markup. Only the fence's own indentation is removed, so a block nested in a list
+                // copies without the list's leading spaces. A line closes the block only if it is a
+                // bare fence of the same character at least as long as the opening one, so a
+                // ````-fenced answer can show ``` lines inside it.
+                while (i < lines.size && !closes(lines[i], marker)) { body += dropIndent(lines[i], indent); i++ }
+                out += MdBlock.Code(body.joinToString("\n"), lang)
                 i++
                 continue
             }
@@ -90,6 +102,49 @@ object Markdown {
         }
         flush()
         return out
+    }
+
+    private fun closes(line: String, marker: String): Boolean {
+        val t = line.trim()
+        return t.length >= marker.length && t.all { it == marker[0] }
+    }
+
+    private fun dropIndent(line: String, n: Int): String {
+        var k = 0
+        while (k < n && k < line.length && line[k] == ' ') k++
+        return line.substring(k)
+    }
+
+    /** A link found at a position of inline text: [length] characters are replaced by [label]. */
+    data class Link(val length: Int, val label: String, val url: String)
+
+    private val mdLink = Regex("^\\[([^\\]\\n]+)]\\((https?://[^\\s()]+(?:\\([^\\s()]*\\)[^\\s()]*)*)\\)", RegexOption.IGNORE_CASE)
+    private val bareUrl = Regex("^https?://[^\\s<>\"]+", RegexOption.IGNORE_CASE)
+
+    /**
+     * Matches a Markdown `[label](https://…)` link or a bare http(s) URL starting at [i].
+     * Only http and https are linked; other schemes stay plain text. Trailing sentence
+     * punctuation is not part of a bare URL, and a closing parenthesis only if it is balanced.
+     */
+    fun linkAt(text: String, i: Int): Link? {
+        val c = text[i]
+        if (c == '[') {
+            val m = mdLink.find(text.subSequence(i, text.length)) ?: return null
+            return Link(m.value.length, m.groupValues[1], m.groupValues[2])
+        }
+        if (c != 'h' && c != 'H') return null
+        if (i > 0 && text[i - 1].isLetterOrDigit()) return null
+        var url = bareUrl.find(text.subSequence(i, text.length))?.value ?: return null
+        while (url.isNotEmpty()) {
+            val last = url.last()
+            url = when {
+                last in ".,;:!?'*_`" -> url.dropLast(1)
+                last == ')' && url.count { it == '(' } < url.count { it == ')' } -> url.dropLast(1)
+                else -> break
+            }
+        }
+        if (url.substringAfter("://").isEmpty()) return null
+        return Link(url.length, url, url)
     }
 
     /** Maps leaked HTML to Markdown, drops any other tag and decodes the common entities. */

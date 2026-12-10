@@ -19,6 +19,10 @@ import app.efai.domain.model.AvatarMood
 import app.efai.domain.model.QualityTier
 import app.efai.domain.scene.CinematicMachine
 import app.efai.domain.scene.CinematicSnapshot
+import app.efai.domain.scene.ExplorationMode
+import app.efai.domain.scene.ExplorationPolicy
+import app.efai.domain.scene.PlanetOrbits
+import app.efai.domain.scene.ZoomSpring
 import app.efai.domain.scene.IntroFrame
 import app.efai.domain.scene.IntroVariant
 import app.efai.domain.scene.IntroPhase
@@ -34,6 +38,7 @@ import java.nio.ByteOrder
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.PI
+import kotlin.math.ln
 import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan
@@ -152,6 +157,36 @@ internal class BlackHoleRenderer(
     private val portalLight = FloatArray(MAX_INSTANCES * 4)
     private val bodyProj = FloatArray(PortalLayout.count * PortalLayout.STRIDE)
     private val bodyPub = arrayOf(FloatArray(bodyProj.size), FloatArray(bodyProj.size))
+    private val portalLook = FloatArray(MAX_INSTANCES * 4)
+
+    // Home zoom and black-hole exploration (see ExplorationPolicy): the camera really moves.
+    private val zoomSpring = ZoomSpring(1f)
+    /** The zoom applied to the camera this frame (the spring's, or the horizon pull's). */
+    private var camZoom = 1f
+    private var exploration = ExplorationMode.ORBIT
+    /** 0..1: planets, labels, particles and avatar fade out and the hole is centred as this grows. */
+    private var exploreMix = 0f
+    private var exploreYawS = 0f
+    private var explorePitchS = 0f
+    private var horizonPullMs = -1f
+    private var horizonPullFrom = 1f
+    private var horizonDive = false
+    private var lensMul = 1f
+    private var horizonEmphasis = 0f
+    private var frameDt = 0f
+
+    // Conversation planets (looks from the app, orbits from their seeds, sizes eased on growth).
+    private var planetsSeen = -1L
+    private var planetCount = 0
+    private val planetSeeds = LongArray(PlanetOrbits.MAX_SHOWN)
+    private val planetOrbit = arrayOfNulls<PlanetOrbits.Orbit>(PlanetOrbits.MAX_SHOWN)
+    private val planetTargetR = FloatArray(PlanetOrbits.MAX_SHOWN)
+    private val planetR = FloatArray(PlanetOrbits.MAX_SHOWN)
+    private val planetCol = FloatArray(PlanetOrbits.MAX_SHOWN * 3)
+    private val planetLook = FloatArray(PlanetOrbits.MAX_SHOWN * 4)
+    private val planetProj = FloatArray(PlanetOrbits.MAX_SHOWN * PortalLayout.STRIDE)
+    private val planetPub = arrayOf(FloatArray(planetProj.size), FloatArray(planetProj.size))
+    private var planetPubIdx = 0
     private var bodyPubIdx = 0
     private val bodyW = FloatArray(3)
     // Conversations being pulled into the hole: start ms, hue, start x, start y (gl uv); start < 0 = free.
@@ -245,6 +280,9 @@ internal class BlackHoleRenderer(
             "ANALYTIC_GLOW" to if (q.bloomLevels == 0) 1 else 0,
             "STREAK_SAMPLES" to when (tier) { QualityTier.ULTRA -> 12; QualityTier.HIGH -> 10; QualityTier.MEDIUM -> 7; QualityTier.LOW -> 5 },
             "AVATAR_STEPS" to q.avatarSteps,
+            // Extra disk-texture mip bias in tenths of a level. Low/Medium render the scene at
+            // 0.44/0.58 scale, where the lensed arc's fine filaments otherwise alias into moire.
+            "DISK_LOD_BIAS_X10" to when (tier) { QualityTier.ULTRA, QualityTier.HIGH -> 0; QualityTier.MEDIUM -> 0; QualityTier.LOW -> 0 },
         )
         return try {
             val p = TierPrograms(
@@ -290,9 +328,10 @@ internal class BlackHoleRenderer(
         if (failed) { GLES30.glClearColor(0f, 0f, 0f, 1f); GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT); return }
         val nowNs = System.nanoTime()
         val nowMs = SystemClock.uptimeMillis()
-        val dt = if (lastFrameNs == 0L) 0f else ((nowNs - lastFrameNs) / 1e9f).coerceIn(0f, 0.05f)
+        val dt = (if (lastFrameNs == 0L) 0f else ((nowNs - lastFrameNs) / 1e9f).coerceIn(0f, 0.05f)) * (if (slowMotion) 0.2f else 1f)
         val intervalMs = if (lastFrameNs == 0L) 0f else (nowNs - lastFrameNs) / 1e6f
         lastFrameNs = nowNs
+        frameDt = dt
 
         // 1. Events and quality.
         while (true) { val e = engine.events.poll() ?: break; snapshot = CinematicMachine.reduce(snapshot, e, nowMs) }
@@ -383,6 +422,7 @@ internal class BlackHoleRenderer(
             if (intro.phase == IntroPhase.DONE) introDone = true else introOn = true
             publishIntro(intro.phase)
         }
+        updateExploration(dt, introOn, snapshot.reducedMotion)
 
         // 2. Camera targets + smoothing.
         SceneDirector.sample(snapshot, nowMs, target)
@@ -402,6 +442,7 @@ internal class BlackHoleRenderer(
         diskTime += dt * cur.diskEnergy * energyMood * motionScale
         orbitAccum += dt * cur.orbitSpeed * motionScale
         desat += ((if (mood == AvatarMood.OFFLINE) 0.3f else 0f) - desat) * (1f - exp(-dt * 2f))
+        if (freezeClock) { time = FREEZE_TIME; diskTime = FREEZE_DISK_TIME; orbitAccum = 0f }
 
         // Focus framing.
         val focus = engine.focus
@@ -412,7 +453,10 @@ internal class BlackHoleRenderer(
             SceneFocus.COVERED -> Quad(0.5f, 0.6f, 0f, 0.5f)
         }
         val fk = 1f - exp(-dt * 4f)
-        centerX += (tcx - centerX) * fk; centerY += (tcy - centerY) * fk
+        // Exploring: the hole moves to the screen centre (smoothly, with the zoom).
+        val ecx = tcx + (0.5f - tcx) * exploreMix
+        val ecy = tcy + (0.5f - tcy) * exploreMix
+        centerX += (ecx - centerX) * fk; centerY += (ecy - centerY) * fk
         // Phone tilt: eased so sensor noise never shows; muted during the intro and active cinematics.
         val tiltGain = if (reduced || !engine.motionAllowed || introOn || snapshot.state.isActiveCinematic) 0f else 1f
         val tk = 1f - exp(-dt * 6f)
@@ -422,8 +466,8 @@ internal class BlackHoleRenderer(
         val uiAlpha = if (introOn) intro.uiAlpha else 1f
         if (introOn && intro.cameraActive) {
             // The dive is framed on the screen centre; the cut snaps back (hidden by the darkness).
-            centerX = tcx + (0.5f - tcx) * intro.centerMix
-            centerY = tcy + (0.5f - tcy) * intro.centerMix
+            centerX = ecx + (0.5f - ecx) * intro.centerMix
+            centerY = ecy + (0.5f - ecy) * intro.centerMix
         }
         val app = engine.appearance
         val (tax, tay, tas) = when (focus) {
@@ -433,13 +477,15 @@ internal class BlackHoleRenderer(
             SceneFocus.COVERED -> Triple(0.5f, 0.5f, 0.05f)
         }
         avatarX += (tax - avatarX) * fk; avatarY += (tay - avatarY) * fk; avatarSize += (tas - avatarSize) * fk
-        avatarAlpha += ((if (app.avatar.visible) 1f else 0f) - avatarAlpha) * fk
+        // In content views (chat, lists) the 3D avatar would sit under the top bar's controls; the
+        // answer row already shows the avatar's badge there, so the figure fades out.
+        avatarAlpha += ((if (app.avatar.visible && focus != SceneFocus.CONTENT) 1f - exploreMix else 0f) - avatarAlpha) * fk
 
         updateLook(dt, nowMs, focus, introOn, reduced)
         computeCamera()
         val aspect = surfaceW.toFloat() / surfaceH
         val fov = FOV_TAN
-        val shadowAngle = asin(min(2.598f * cur.lensStrength / cur.distance, 0.999f))
+        val shadowAngle = asin(min(2.598f * cur.lensStrength * lensMul * camZoom / cur.distance, 0.999f))
         val shadowR = tan(shadowAngle) / (2f * fov)
 
         // 3. Scene pass.
@@ -453,10 +499,14 @@ internal class BlackHoleRenderer(
             f("uAspect", aspect); v2("uCenter", centerX, centerY); f("uFov", fov)
             f("uPixelAngle", 2f * fov / scene.height)
             v3("uCamPos", camPos); v3("uCamRight", camRight); v3("uCamUp", camUp); v3("uCamFwd", camFwd)
-            f("uTime", time); f("uDiskTime", diskTime); f("uLens", cur.lensStrength); f("uTunnel", cur.tunnelMix)
+            f("uTime", time); f("uDiskTime", diskTime); f("uLens", cur.lensStrength * lensMul); f("uTunnel", cur.tunnelMix)
             f("uDiskEnergy", cur.diskEnergy * energyMood); f("uHueShift", hueShift); f("uStarSeed", cur.starSeed)
             f("uDesat", desat)
-            f("uRingBoost", ringBoost(nowMs)); f("uShadowR", shadowR)
+            f("uRingBoost", max(ringBoost(nowMs), horizonEmphasis)); f("uShadowR", shadowR)
+            if (freezeClock && ++freezeLogFrame % 120 == 0) {
+                Log.d("EfAiFreeze", "cam ${camPos.joinToString()} | R ${camRight.joinToString()} | U ${camUp.joinToString()} | F ${camFwd.joinToString()} | " +
+                    "c $centerX $centerY | aspect $aspect | lens ${cur.lensStrength} | tier ${q.tier} | scene ${scene.width}x${scene.height}")
+            }
             run {
                 val hz = -(camPos[0] * camFwd[0] + camPos[1] * camFwd[1] + camPos[2] * camFwd[2])
                 if (hz > 0.1f) {
@@ -469,7 +519,7 @@ internal class BlackHoleRenderer(
             v3("uNebula", ScenePalettes.nebula(app.ambient, app.season))
             val shapeAge = (nowMs - engine.shapeAtMs) / 1000f
             f("uShape", engine.shape.ordinal.toFloat())
-            f("uShapeAmt", if (engine.shape == ThoughtShape.PLAIN || reduced) 0f else (1f - shapeAge / 5f).coerceIn(0f, 1f) * 0.8f)
+            f("uShapeAmt", if (engine.shape == ThoughtShape.PLAIN || reduced) 0f else (1f - shapeAge / 5f).coerceIn(0f, 1f) * 0.8f * (1f - exploreMix))
             f("uLdr", if (hdr) 0f else 1f); f("uExposure", cur.exposure)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, diskNoiseTex)
@@ -486,7 +536,7 @@ internal class BlackHoleRenderer(
             portalProg!!.apply {
                 use()
                 v4Array("uPortals", portalData, instanceCount); v4Array("uPortalCol", portalCols, instanceCount)
-                v4Array("uLight", portalLight, instanceCount)
+                v4Array("uLight", portalLight, instanceCount); v4Array("uPortalLook", portalLook, instanceCount)
                 f("uAspect", aspect); f("uTime", time); v3("uPal1", pal.warm)
                 f("uLdr", if (hdr) 0f else 1f); f("uExposure", cur.exposure)
             }
@@ -505,7 +555,8 @@ internal class BlackHoleRenderer(
         }
 
         // 4. Dust particles (additive).
-        val particleCount = (q.particleCount * app.particleDensity.coerceIn(0f, 1f)).toInt()
+        // Exploring hides the dust so only the hole itself remains (the disk keeps its own motion).
+        val particleCount = (q.particleCount * app.particleDensity.coerceIn(0f, 1f) * (1f - exploreMix)).toInt()
         if (particleCount > 0 && cur.tunnelMix < 0.98f && !skipParticles) {
             GLES30.glEnable(GLES30.GL_BLEND)
             GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
@@ -605,6 +656,14 @@ internal class BlackHoleRenderer(
     private val skipParticles = perfLog && Log.isLoggable("EfAiSkipParts", Log.DEBUG)
     private val shaderDebug = if (!perfLog) 0 else (1..4).firstOrNull { Log.isLoggable("EfAiAbl$it", Log.DEBUG) } ?: 0
     private val skipAvatar = perfLog && Log.isLoggable("EfAiSkipAvatar", Log.DEBUG)
+    /**
+     * Developer-only: freeze scene time, disk phase and orbit drift (`setprop log.tag.EfAiFreeze DEBUG`)
+     * so two builds render the same frame and screenshots can be compared pixel by pixel.
+     */
+    private val freezeClock = perfLog && Log.isLoggable("EfAiFreeze", Log.DEBUG)
+    /** Developer check only (needs EfAiPerf too): everything runs at 1/5 speed to inspect transitions frame by frame. */
+    private val slowMotion = perfLog && Log.isLoggable("EfAiSlowMo", Log.DEBUG)
+    private var freezeLogFrame = 0
     /** Developer-only: pin a tier for measurement (`setprop log.tag.EfAiTierHIGH DEBUG`). */
     private val forcedTier = if (!perfLog) null else QualityTier.entries.firstOrNull { Log.isLoggable("EfAiTier${it.name}", Log.DEBUG) }
     private val perfWork = FloatArray(512)
@@ -676,12 +735,14 @@ internal class BlackHoleRenderer(
         val b = cur.breathing
         // Tilt turns the observer a little around the hole (up to ~7° sideways, ~4° vertically):
         // the lensed disk and the star field shift with true 3D parallax, the silhouette stays put.
-        val az = cur.azimuth + orbitAccum + b * 0.02f * sin(time * 0.23f) + tiltX * TILT_YAW
+        val az = cur.azimuth + orbitAccum + b * 0.02f * sin(time * 0.23f) + tiltX * TILT_YAW + exploreYawS * exploreMix
         // The bodies' orbit frame follows the observer (breathing included) so near planets do not
         // swing across the screen; only a little of the tilt is left to them as depth parallax.
         bodyFrameAz = az - tiltX * TILT_YAW * 0.15f
-        val inc = Math.toRadians((cur.inclinationDeg + b * 0.35f * sin(time * 0.17f) + tiltY * TILT_PITCH_DEG).toDouble()).toFloat()
-        val d = cur.distance * (1f + 0.005f * b * sin(time * 0.31f))
+        val inc = Math.toRadians((cur.inclinationDeg + b * 0.35f * sin(time * 0.17f) + tiltY * TILT_PITCH_DEG +
+            ExplorationPolicy.elevationFor(camZoom) + explorePitchS * exploreMix).toDouble()).toFloat()
+        // Zoom moves the camera along its orbit radius (a real dolly, never an image scale).
+        val d = cur.distance * (1f + 0.005f * b * sin(time * 0.31f)) / camZoom
         camPos[0] = d * cos(inc) * sin(az); camPos[1] = d * sin(inc); camPos[2] = d * cos(inc) * cos(az)
         val inv = 1f / sqrt(camPos[0] * camPos[0] + camPos[1] * camPos[1] + camPos[2] * camPos[2])
         camFwd[0] = -camPos[0] * inv; camFwd[1] = -camPos[1] * inv; camFwd[2] = -camPos[2] * inv
@@ -717,7 +778,7 @@ internal class BlackHoleRenderer(
      * hole. Always recentred outside the home screen, during the intro and during cinematics.
      */
     private fun updateLook(dt: Float, nowMs: Long, focus: SceneFocus, introOn: Boolean, reduced: Boolean) {
-        val free = focus == SceneFocus.HOME && !introOn && !snapshot.state.isActiveCinematic
+        val free = focus == SceneFocus.HOME && !introOn && !snapshot.state.isActiveCinematic && exploration == ExplorationMode.ORBIT
         val released = !engine.lookHeld && engine.lookReleasedAtMs != 0L && nowMs - engine.lookReleasedAtMs > LOOK_HOLD_MS
         val recenter = !free || engine.lookRecenterAtMs != 0L || released
         if (recenter) {
@@ -747,8 +808,10 @@ internal class BlackHoleRenderer(
         val t = if (reduced) 0f else time
         PortalLayout.project(camArr, FOV_TAN, aspect, shadowR, frameAz, t, bodyProj)
         publishBodies()
+        projectPlanets(aspect, shadowR, frameAz, t, reduced)
         var n = 0
-        val bodyAlpha = portalAlpha * uiAlpha
+        // Exploring: every planet fades out and is then not drawn at all (its state is kept).
+        val bodyAlpha = portalAlpha * uiAlpha * (1f - exploreMix)
         val holeDepth = -(camPos[0] * camFwd[0] + camPos[1] * camFwd[1] + camPos[2] * camFwd[2])
         farCount = 0
         if (bodyAlpha > 0.001f) for (pass in 0..1) {
@@ -774,12 +837,165 @@ internal class BlackHoleRenderer(
                 portalLight[n * 4 + 1] = (dx * camUp[0] + dy * camUp[1] + dz * camUp[2]) * inv
                 portalLight[n * 4 + 2] = (dx * camFwd[0] + dy * camFwd[1] + dz * camFwd[2]) * inv
                 portalLight[n * 4 + 3] = 0f
+                portalLook[n * 4] = -1f; portalLook[n * 4 + 1] = 0.5f; portalLook[n * 4 + 2] = 0f; portalLook[n * 4 + 3] = 0f
+                n++
+            }
+            for (j in 0 until planetCount) {
+                val o = j * PortalLayout.STRIDE
+                val vis = planetProj[o + PortalLayout.VIS]
+                if (vis <= 0.001f || n >= MAX_INSTANCES - MAX_INFALLS) continue
+                if ((planetProj[o + PortalLayout.DEPTH] > holeDepth) != far) continue
+                portalData[n * 4] = centerX + (planetProj[o + PortalLayout.X] - PortalLayout.CENTER_X)
+                portalData[n * 4 + 1] = centerY + (PortalLayout.CENTER_Y - planetProj[o + PortalLayout.Y])
+                portalData[n * 4 + 2] = planetProj[o + PortalLayout.R]
+                portalData[n * 4 + 3] = vis * bodyAlpha
+                portalCols[n * 4] = planetCol[j * 3]; portalCols[n * 4 + 1] = planetCol[j * 3 + 1]; portalCols[n * 4 + 2] = planetCol[j * 3 + 2]
+                portalCols[n * 4 + 3] = (abs(planetSeeds[j] % 997L)).toFloat() * 0.0131f
+                PlanetOrbits.worldPos(planetOrbit[j]!!, planetSeeds[j], frameAz, t, bodyW)
+                val dx = -bodyW[0]; val dy = -bodyW[1]; val dz = -bodyW[2]
+                val inv = 1f / sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(1e-4f)
+                portalLight[n * 4] = (dx * camRight[0] + dy * camRight[1] + dz * camRight[2]) * inv
+                portalLight[n * 4 + 1] = (dx * camUp[0] + dy * camUp[1] + dz * camUp[2]) * inv
+                portalLight[n * 4 + 2] = (dx * camFwd[0] + dy * camFwd[1] + dz * camFwd[2]) * inv
+                portalLight[n * 4 + 3] = 0f
+                for (c in 0..3) portalLook[n * 4 + c] = planetLook[j * 4 + c]
                 n++
             }
             if (far) farCount = n
         }
+        val firstInfall = n
         n = fillInfalls(n, aspect, shadowR, reduced, nowMs, uiAlpha)
+        for (i in firstInfall until n) { portalLook[i * 4] = -1f; portalLook[i * 4 + 1] = 0.5f; portalLook[i * 4 + 2] = 0f; portalLook[i * 4 + 3] = 0f }
         instanceCount = n
+    }
+
+    /**
+     * Home zoom, black-hole exploration and the event-horizon entry. Runs every frame before the
+     * camera is computed; allocation free.
+     */
+    private fun updateExploration(dt: Float, introOn: Boolean, reduced: Boolean) {
+        if (horizonDive) {
+            // Inside the darkness (or the dive was skipped / has finished): back to the home orbit,
+            // hidden by the black core, so the reveal opens on the start scene with zoom reset.
+            if (!introOn || !intro.cameraActive) {
+                horizonDive = false
+                zoomSpring.snap(ExplorationPolicy.ZOOM_AFTER_ENTRY); camZoom = ExplorationPolicy.ZOOM_AFTER_ENTRY
+                exploreMix = 0f; exploreYawS = 0f; explorePitchS = 0f; lensMul = 1f; horizonEmphasis = 0f
+                engine.homeZoom = ExplorationPolicy.ZOOM_AFTER_ENTRY; engine.exploreYaw = 0f; engine.explorePitchDeg = 0f
+                setExploration(ExplorationPolicy.afterHorizonEntry())
+            }
+            return
+        }
+        if (exploration == ExplorationMode.HORIZON_ENTRY) {
+            horizonPullMs += dt * 1000f
+            val p = if (reduced) 1f else (horizonPullMs / HORIZON_PULL_MS).coerceIn(0f, 1f)
+            val e = p * p // accelerating, like a fall
+            camZoom = exp(ln(horizonPullFrom) + (ln(HORIZON_PULL_ZOOM) - ln(horizonPullFrom)) * e)
+            horizonEmphasis = p * p * (3f - 2f * p)
+            lensMul = 1f + 0.25f * e
+            exploreMix = 1f
+            if (p >= 1f) startHorizonDive(reduced)
+            return
+        }
+        val homeFree = engine.focus == SceneFocus.HOME && !introOn && !snapshot.state.isActiveCinematic
+        if (!homeFree) { engine.homeZoom = 1f; engine.exploreYaw = 0f; engine.explorePitchDeg = 0f }
+        zoomSpring.step(engine.homeZoom, dt, if (reduced) 16f else 9f)
+        camZoom = zoomSpring.zoom
+        val next = ExplorationPolicy.next(exploration, camZoom)
+        if (next == ExplorationMode.HORIZON_ENTRY) { horizonPullMs = 0f; horizonPullFrom = camZoom }
+        if (next != exploration) setExploration(next)
+        if (exploration == ExplorationMode.ORBIT) { engine.exploreYaw = 0f; engine.explorePitchDeg = 0f }
+        exploreMix = ExplorationPolicy.exploreAmount(camZoom)
+        val k = 1f - exp(-dt * if (reduced) 14f else 6f)
+        exploreYawS += (engine.exploreYaw - exploreYawS) * k
+        explorePitchS += (engine.explorePitchDeg - explorePitchS) * k
+    }
+
+    /**
+     * Hands the camera to the existing short intro dive, entered where its camera matches the one on
+     * screen and cross-faded from it (no cut). Reduced motion: the gentle fade-and-iris instead.
+     */
+    private fun startHorizonDive(reduced: Boolean) {
+        val dist = cur.distance / camZoom
+        if (reduced) {
+            playing = IntroVariant.REDUCED; introClockMs = 0f; switchElapsedMs = -1f
+        } else {
+            switchFrom.phase = IntroPhase.EVENT_HORIZON; switchFrom.cameraActive = true
+            switchFrom.distance = dist
+            switchFrom.inclinationDeg = cur.inclinationDeg + ExplorationPolicy.elevationFor(camZoom) + explorePitchS * exploreMix
+            switchFrom.azimuth = cur.azimuth + orbitAccum + exploreYawS * exploreMix
+            switchFrom.lensStrength = cur.lensStrength * lensMul; switchFrom.diskEnergy = cur.diskEnergy
+            switchFrom.streak = cur.streak; switchFrom.particleFlow = cur.particleFlow; switchFrom.vortex = 0f
+            switchFrom.chroma = 0f; switchFrom.distortion = 0f; switchFrom.blackout = 0f; switchFrom.reveal = 1f
+            switchFrom.fade = 1f; switchFrom.uiAlpha = 0f; switchFrom.exposure = cur.exposure; switchFrom.centerMix = 1f
+            introClockMs = IntroSequence.shortStartFor(dist).toFloat()
+            playing = IntroVariant.SHORT; switchElapsedMs = 0f
+        }
+        introDone = false; inspecting = false
+        horizonDive = true; horizonPullMs = -1f
+        // The dive owns the camera from here: no zoom or exploration orbit on top of it.
+        zoomSpring.snap(1f); camZoom = 1f; exploreYawS = 0f; explorePitchS = 0f; lensMul = 1f; horizonEmphasis = 0f
+        engine.homeZoom = 1f; engine.exploreYaw = 0f; engine.explorePitchDeg = 0f
+    }
+
+    private fun setExploration(m: ExplorationMode) {
+        exploration = m
+        engine.exploration = m
+        val st = engine.mutableStatus.value
+        if (st.exploration != m) engine.mutableStatus.value = st.copy(exploration = m)
+    }
+
+    /** Picks up a new planet list (only when it changed): orbits from seeds, sizes carried over by identity. */
+    private fun syncPlanets() {
+        val v = engine.planetsVersion
+        if (v == planetsSeen) return
+        planetsSeen = v
+        val list = engine.planets
+        val oldN = planetCount
+        val oldSeeds = planetSeeds.copyOf(oldN)
+        val oldR = planetR.copyOf(oldN)
+        planetCount = min(list.size, PlanetOrbits.MAX_SHOWN)
+        for (j in 0 until planetCount) {
+            val p = list[j]
+            planetSeeds[j] = p.seed
+            planetOrbit[j] = PlanetOrbits.orbitFor(p.seed)
+            planetTargetR[j] = p.radius
+            val prev = oldSeeds.indexOf(p.seed)
+            // An existing planet keeps its current size and grows from it; a new one emerges from nothing.
+            planetR[j] = if (prev >= 0) oldR[prev] else 0f
+            val (sat, value) = when (p.style) { 1 -> 0.28f to 0.95f; 2 -> 0.78f to 0.62f; else -> 0.5f to 0.85f }
+            hsv(p.hue, sat, value, planetCol, j * 3)
+            planetLook[j * 4] = p.surface.toFloat(); planetLook[j * 4 + 1] = p.atmosphere
+            planetLook[j * 4 + 2] = p.glow; planetLook[j * 4 + 3] = if (p.rings) 1f else 0f
+        }
+        for (i in planetCount * PortalLayout.STRIDE until planetProj.size) planetProj[i] = 0f
+    }
+
+    private fun projectPlanets(aspect: Float, shadowR: Float, frameAz: Float, t: Float, reduced: Boolean) {
+        syncPlanets()
+        val g = 1f - exp(-frameDt * if (reduced) 8f else 1.8f)
+        for (j in 0 until planetCount) {
+            planetR[j] += (planetTargetR[j] - planetR[j]) * g
+            PlanetOrbits.worldPos(planetOrbit[j]!!, planetSeeds[j], frameAz, t, bodyW)
+            PortalLayout.projectSphere(camArr, FOV_TAN, aspect, shadowR, bodyW[0], bodyW[1], bodyW[2], planetR[j], planetProj, j * PortalLayout.STRIDE)
+        }
+        val prev = planetPub[planetPubIdx]
+        var changed = engine.planetProjVersion == 0L
+        if (!changed) for (j in planetProj.indices) if (abs(planetProj[j] - prev[j]) > 1e-4f) { changed = true; break }
+        if (!changed) return
+        planetPubIdx = 1 - planetPubIdx
+        planetProj.copyInto(planetPub[planetPubIdx])
+        engine.planetProj = planetPub[planetPubIdx]
+        engine.planetProjVersion++
+    }
+
+    private fun hsv(h: Float, s: Float, v: Float, out: FloatArray, o: Int) {
+        val hh = ((h % 1f) + 1f) % 1f * 6f
+        val i = hh.toInt().coerceIn(0, 5)
+        val f = hh - i
+        val p = v * (1f - s); val q = v * (1f - s * f); val tt = v * (1f - s * (1f - f))
+        val (r, g, b) = when (i) { 0 -> Triple(v, tt, p); 1 -> Triple(q, v, p); 2 -> Triple(p, v, tt); 3 -> Triple(p, q, v); 4 -> Triple(tt, p, v); else -> Triple(v, p, q) }
+        out[o] = r; out[o + 1] = g; out[o + 2] = b
     }
 
     private fun publishBodies() {
@@ -1008,11 +1224,18 @@ internal class BlackHoleRenderer(
     companion object {
         /** tan(half vertical field of view). */
         const val FOV_TAN = 0.5f
-        const val MAX_INSTANCES = 12
+        /** 7 section bodies + up to 8 conversation planets + 4 infalls (shader arrays hold 24). */
+        const val MAX_INSTANCES = 24
+        /** The pull toward the horizon before the dive: accelerating in, ring and lensing intensifying. */
+        const val HORIZON_PULL_MS = 900f
+        /** Zoom at the end of the pull (camera at ≈ 5.2, where the short dive picks it up). */
+        const val HORIZON_PULL_ZOOM = 5f
         const val MAX_INFALLS = 4
         const val INFALL_MS = 2600f
         const val INFALL_REDUCED_MS = 700f
         const val LOOK_HOLD_MS = 6000L
+        const val FREEZE_TIME = 40f
+        const val FREEZE_DISK_TIME = 25f
         private val GIANT_COLOR = floatArrayOf(0.62f, 0.42f, 0.26f)
         private val MOON_COLOR = floatArrayOf(0.42f, 0.44f, 0.5f)
         private const val DISK_NOISE_W = 1024

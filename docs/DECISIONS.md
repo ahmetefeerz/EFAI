@@ -346,3 +346,174 @@ dokunma hedeflerini ve etiketleri bu sayılardan *layout/draw* aşamasında yerl
 - **Alınmayanlar:** Cohere (yalnızca ticari olmayan kullanım), kart doğrulaması isteyenler
   (Aion Labs, AxForge), anahtarsız/anonim uç noktalar (kötüye kullanım kontrolü yok; Kilo, LLM7, OVH),
   kimlik doğrulaması isteyen Çin sağlayıcıları (ModelScope, SiliconFlow), Z AI (veri yerleşimi belirsiz).
+
+## D29 — Kütleçekim Sapanı: el yapımı bölümler, testle kanıtlanan çözülebilirlik
+
+- **Karar:** Yörünge temalı yeni oyun olarak "Kütleçekim Sapanı" seçildi (brief'teki Yörünge Ustası /
+  Sapan / Gelgitten Kaçış / Diskin Mimarı adayları arasından). Tek atışlık bir bulmaca; hassas, sürekli
+  dokunmatik kontrol istemiyor, TalkBack ile düğmelerden oynanabiliyor ve var olan Compose Canvas +
+  sabit adımlı fizik düzenine (D23) yeni çerçeve eklemeden oturuyor.
+- **Fizik:** 120 Hz sabit adım, her adım iki yarım adımlı simplektik Euler; yumuşatılmış Newton çekimi.
+  Gezegen konumları zamanın saf fonksiyonu, bu yüzden bir atışın sonucu yalnızca nişan ve atış anına
+  bağlı. Önizleme, oyunla aynı integratörü kullanıyor (ayrı "yaklaşık" yol yok); çizim son iki adım
+  arasında ara değerle yapılıyor (90/144 Hz'de takılmasın diye, 0.2.3'teki düzeltmeyle aynı yöntem).
+- **Bölümler:** Prosedürel üretim yerine 8 el yapımı bölüm. Birim testi her bölümde kazanan ve 3 yıldızlık
+  bir atış arıyor; parçalar, sağlam (komşu nişanları da kazanan) bir atışın yolu üzerine yerleştirildi.
+  Kazanma oranı nişan ızgarasının %1–3'ü; önizleme olmadan zor, önizlemeyle adil.
+- **Pil:** Hareketsiz bölümlerde nişan alırken kare döngüsü durur, yalnızca dokunuşta yeniden çizilir.
+  Oyun açıkken 3D kara delik sahnesi çizilmez (`SceneFocus.COVERED`).
+- **Alınmayanlar:** Günlük görev havuzuna eklenmedi (mevcut günlerin görev listesini değiştirirdi);
+  gezegenlerin ana sahnede kendiliğinden yörüngeden çıkıp diske düşmesi eklenmedi: ana ekranda dikkat
+  dağıtır, aynı anlatım sohbet silmede (D26) ve bu oyunda zaten var.
+
+## D30 — Beklerken oyna
+
+- **Karar:** İstekler `EfAiServices` uygulama kapsamında yürüdüğü için ekrandan çıkınca iptal olmuyor.
+  Sohbette istek sürerken "Beklerken oyna" gösteriliyor; oyun ekranlarındayken tamamlanan yanıt için
+  kökte küçük bir işaret çıkıyor. Bildirim (notification) kullanılmadı: uygulama zaten önde, izin
+  gerekmesin ve sohbet içeriği bildirime düşmesin.
+
+
+## D31 — Kod blokları: kopyalama, bağlantılar, yeniden üretme
+
+- **Karar:** Kod blokları kendi başlığında dil etiketi ve "Kodu kopyala" düğmesiyle çiziliyor. Başlık seçilebilir
+  metnin dışında. Düğme fence'ler arasındaki metni olduğu gibi panoya yazıyor ve pano geri okunarak doğrulanıyor.
+  120 satırdan uzun bloklar önce önizleme olarak gösteriliyor.
+- **Neden:** Kod, sohbetin ana kullanımlarından biri. Ham Markdown'ı kopyalamak, ters tırnakları ve liste
+  girintisini de kopyalıyordu.
+- **Alternatifler:** Sözdizimi renklendirme. Eklenmedi: bağımlılık ve bakım yükü getiriyor, kopyalama
+  güvenilirliğine katkısı yok. Dosya olarak indirme: izin ve depolama akışı gerektiriyor, sonraya bırakıldı.
+- **Yeniden üret:** Son metin yanıtını siler ve yenisini ister. Eski sürümler saklanmıyor; sürüm geçmişi
+  sonraya. Nesneye dönüşmüş yanıtlar yeniden üretilmiyor, kaydedilmiş nesne sahipsiz kalmasın.
+
+## D32 — Skiller
+
+- **Karar:** `npx skiller@0.11.1 init` ile `AGENTS.md` ve `.agents/skiller.toml` eklendi; ajanlar
+  `claude-code` ve `codex` ile sınırlandı. `skiller apply` sonucu **tutulmadı**.
+- **Neden:** `apply`, `.claude/skills/*` klasörlerini `.agents/skills`'e sembolik bağlantıya çevirdi ve
+  SKILL.md ön bilgisini yeniden yazdı. Bu, SHA-256 ile doğrulanmış `efai-ascension` dosyasını değiştirdi.
+  Windows'ta git sembolik bağlantıları düz metin olarak çıkarıyor. Ayrıca `--dry-run`, `.claude/skills`'i
+  `.gitignore`'a eklemeyi öneriyordu. Orijinal dosyalar kaynaklarından geri yüklendi; SHA-256 değerleri tuttu.
+- **Sonra:** Skiller sembolik bağlantısız (kopya) kipi sunarsa yeniden değerlendirilecek.
+
+## D33 — Baseline Profile
+
+- **Karar:** `:baselineprofile` modülü (androidx.benchmark 1.5.0) açılış, ana sahne, sohbet ekranı ve altı
+  oyunun ilk saniyelerini kaydediyor. Profil `app/src/release/generated/baselineProfiles` altında depoda
+  tutuluyor; derleme yalnızca dosyayı okuyor (`automaticGenerationDuringBuild = false`). `profileinstaller`,
+  Play dışı kurulumlarda da profili uyguluyor.
+- **Neden:** Emülatör izinde ilk oyun karelerindeki 115 ms'lik karenin nedeni JIT'ti; AOT ile 42–48 ms'ye indi.
+- **Maliyet:** `profileinstaller` ~30 KB. Profil, uygulama akışı değişince yeniden üretilmeli.
+
+## D34 — Low/Medium disk dokusu kenar yumuşatma
+
+- **Karar:** Disk gürültü dokusunun mip seviyesine kademe başına sapma eklendi (Low +1,0, Medium +0,5,
+  High/Ultra 0). Diski ikinci kez kesen, yani kara deliğin çevresinden dolaşan ışığa +0,75 eklendi.
+  Filament kontrast eğrisi kaba mip'lerde gevşiyor. Foton halkası en az bir piksel genişliğinde, toplam
+  enerjisi aynı.
+- **Neden:** Low (render ölçeği 0,44) ve Medium (0,58) kademelerinde mercek yayında moiré ve basamaklı
+  kenar vardı. Ek maliyet yok: aynı tek doku okuması.
+- **Alternatif:** Kompozit geçişinde bikübik büyütme. Tam ekran ek örnek gerektiriyor; Low'un amacına aykırı.
+
+## D35 — 0.3.0 görsel restorasyon: 0.2.3 karakteri, yapay halka yok
+
+- **Bulgu (ölçümle):** Aynı dondurulmuş kare (`scripts/visual/capture.sh`) 0.2.3 ve 0.2.4 shader'larıyla
+  karşılaştırıldı. 0.2.4'te gölgenin çevresinde her yönde aynı parlaklıkta, gri, yumuşak kenarlı bir çember
+  vardı. Cevap gelince parlayan halka da ayrı bir ekran yarıçapında çiziliyordu. İkisi de diskten bağımsız
+  boyanmış şekillerdi. Ayrıca D34'ün kontrast gevşetmesi High/Ultra'da bile doğrudan disk görüntüsünü
+  yumuşatıyordu.
+- **Karar:**
+  1. Boyanmış iki halka kaldırıldı. Foton halkası artık `photonRing()` içinde fiziksel olarak hesaplanıyor:
+     ışık, foton küresini (r = 1,5 Rs) sıyırıp kaçan, iç diskin kendi ışığı. Diskin hareketine göre Doppler
+     ile parlıyor (yaklaşan taraf ~2 kat parlak; diskin kendisiyle aynı yön). Kritik çarpma parametresinin
+     hemen dışında, b_c'nin ~%0,6'sı genişliğinde ince bir bant. Öndeki disk onu örtüyor. Disk enerjisi
+     sıfırsa halka da yok. Cevap anındaki vurgu aynı halkanın parlaklığını en fazla 1,6 katına çıkarıyor;
+     ikinci bir halka çizilmiyor.
+  2. Doğrudan görüntüde kontrast gevşetmesi ve kademe mip sapması kaldırıldı. 0.2.3'ün filament netliği
+     geri geldi. Gevşetme yalnızca merceklenmiş görüntülerde (k > 0) kaldı; moiré yalnızca orada görülmüştü.
+  3. 0.2.3'teki Low'un çamurlu kahverengi halesi geri gelmedi (D34'teki ışıma düzeltmesi korundu).
+- **Doğrulama:** Bağımsız iki yakalama arasındaki ortalama fark ≤ 0,24/255 (deterministik). Kademe
+  tutarlılığı (Ultra'ya göre ortalama fark): Low 11,54 → 5,83, Medium 5,55 → 2,13, High 2,86 → 1,71.
+  Görsel: `docs/visual-baseline/compare_0.2.3_vs_0.3.0.png`.
+
+## D36 — Işın integratörü: velocity Verlet ve yumuşak adım
+
+- **Bulgu (ölçümle):** `scripts/visual/geodesic_check.py`, shader'ın integratörünü aynı kamerada ince adımlı
+  bir RK4 referansıyla karşılaştırıyor. Yarı-örtük Euler, merceklenmiş görüntüyü (diskin altından dolaşan
+  ışık) belirgin biçimde yanlış yere koyuyordu: medyan yarıçap hatası Ultra 0,20, High 0,27, Medium 0,40,
+  Low 0,84 Rs. Kademeler arası "şekil farkı" fizik değil, sayısal hataydı. r = 4 ve 9'da sıçrayan adım
+  katsayısı ise komşu piksellerin hatasını sıçratıyor, alt yayda testere dişi kenar oluşturuyordu.
+- **Karar:** Kick-drift-kick velocity Verlet (ikinci derece, adım başına yine tek ivme hesabı; bir önceki
+  ivme saklanıyor) ve smoothstep ile sürekli adım katsayısı.
+- **Sonuç:** Medyan merceklenmiş yarıçap hatası Ultra 0,008, High 0,015, Medium 0,032, Low 0,105 Rs (~20 kat
+  daha az). Doğrudan görüntü p95 hatası High 0,19 → 0,019. Testere dişi kenar kalktı. Denenip bırakılanlar:
+  Hermite kesişim interpolasyonu (ölçülebilir fark yok) ve kesişimde 4 alt adım (Verlet ile gereksiz).
+- **Maliyet:** Adım başına ivme hesabı sayısı aynı, döngüde bir vec3 fazla. Emülatörün GPU zamanlaması
+  farkı ölçemeyecek kadar gürültülü; gerçek cihazda ölçülmedi.
+
+## D37 — Sohbet görünümünde 3D avatar gizleniyor
+
+- **Bulgu:** Sohbet ekranında (CONTENT odağı) avatar üst çubuğun arkasında kalıyor, "Fast" düğmesi ve
+  menünün üstüne biniyordu.
+- **Karar:** Avatar CONTENT odağında yumuşakça kayboluyor. Yanıt satırında avatarın rozeti zaten var. Ana
+  ekran ve avatar düzenleyicide değişiklik yok. Avatar çizilmediği için SDF geçişi de atlanıyor (sohbette
+  daha az GPU işi).
+
+## D38 — Görsel regresyon araçları
+
+- **Karar:** Yalnızca geliştirici derlemesinde, sistem özelliğiyle açılan `EfAiFreeze` bayrağı. Sahne
+  zamanını, disk fazını ve yörünge kaymasını sabitliyor; kamera parametrelerini log'a yazıyor. Araçlar:
+  `scripts/visual/capture.sh` (her kademeyi sabitleyip ekran görüntüsü), `compare.py` (taban çizgisine ve
+  Ultra'ya göre eşikli karşılaştırma, çıkış kodu 1 = değişti), `geodesic_check.py` (integratör doğruluğu).
+  Taban çizgisi `docs/visual-baseline/`.
+- **Neden:** Görsel değişikliklerin öznel değerlendirmeyle kabul edilmemesi için.
+- **Sınır:** Emülatör görüntüsü ile karşılaştırılıyor. Başka bir GPU ya da çözünürlükte taban çizgisi
+  yeniden alınmalı. Bayrak release kullanıcısı için etkisiz: ancak `adb setprop` ile açılıyor ve `EfAiPerf`
+  ile birlikte çalışıyor.
+
+## D39 — Keşif modu: gerçek kamera yakınlaşması, histerezisli eşik
+
+- **Karar:** Yakınlaştırma görüntü ölçeklemesi değil; kamera mesafesi `26 / zoom`. Sınırlar 0.75–4.4.
+  Keşif moduna 1.6'da girilir, 1.4'ün altında çıkılır (eşikte titreme yok). Yakınlaştıkça kamera +9°'ye
+  kadar yükselir; diskin üstünden bakış merkezi siyah bir duvara dönüştürmüyor.
+- **Yumuşaklık:** Log-zoom uzayında kritik sönümlü yay (`ZoomSpring`, sertlik 9). Kare hızından bağımsız
+  (testte 30/60/120 Hz aynı sonuca yakınsıyor). Hızlanma ve yavaşlama yayın kendisinden geliyor.
+- **Gizleme:** Kapılar, etiketler, avatar, parçacıklar ve sohbet gezegenleri `exploreMix` ile sönüyor;
+  silinmiyor, durumları korunuyor, alfa 0 iken hiç çizilmiyor. Üst çubuk ve yazma alanı gizleniyor; yerine
+  tek satırlık keşif göstergesi (canlı bölge) ve "Keşiften çık" düğmesi geliyor.
+- **Girdi:** Tek parmak keşifte kara deliğin etrafında döner (yaw/pitch, ±28°), iki parmak pinch. Ayrıca
+  +/− düğmeleri (44 dp, TalkBack etiketli) pinch yapamayanlar için eşdeğer.
+- **Alternatif:** Zoom'u Compose `graphicsLayer` ölçeğiyle yapmak. Reddedildi: merceklenme ve parallax
+  değişmez, piksel bulanıklaşır.
+
+## D40 — Olay ufku girişi: mevcut açılış dalışının yeniden kullanımı
+
+- **Karar:** Zoom kritik eşiği (3.9) geçince 900 ms'lik bir "çekim" başlar: zoom 5'e hızlanır, merceklenme
+  %25'e kadar güçlenir, foton halkası vurgulanır. Ardından mevcut açılış sinemasının SHORT varyantı, kameranın
+  o anki mesafesine en yakın kareden (`shortStartFor`) 350 ms çapraz geçişle devralır. Kesme anında zoom 1'e,
+  mod ORBIT'e döner; kullanıcı başlangıç sahnesinde kalır. Azaltılmış harekette REDUCED varyantı kullanılır.
+- **Neden:** Yeni bir sinema yazmak yerine test edilmiş, kare hızından bağımsız akışı yeniden kullanmak.
+  Sert kesme yok.
+- **Kurgu:** Ufkun "içine girme" sanatsal bir geçiştir; fiziksel bir iddia değildir (BLACK_HOLE_MODEL).
+- **Güvenlik:** Giriş sırasında zoom/look/çıkış komutları yok sayılır; dokunma geçişi atlar.
+
+## D41 — Sohbet gezegenleri: tohumdan yörünge, eşikli boyut
+
+- **Yörünge:** Yalnızca konuşmanın `orbitSeed` değerinden (SplitMix64). Kapıların karşı tarafında 180±10°,
+  yarıçap 31–38, diskin üstünde 3–10.5 birim yükseklik. Başka bir gezegen eklenince ya da silinince diğerleri
+  kımıldamaz. En fazla 8 gezegen (önce sabitlenenler, sonra en yeniler).
+- **Boyut:** Hacim = karakter + 160 × mesaj. Beş kademe (0/1500/5000/16000/50000), yarıçap 0.32–1.15.
+  Gezegen yalnızca kademe atlayınca büyür; renderer yarıçapı saniyede 1.8 katsayıyla yumuşakça yaklaştırır.
+  Elle boyut seçildiyse otomatik büyüme onu asla ezmez.
+- **Görünüm:** Beş yüzey (bantlı, kayalık, buz, okyanus, lav), atmosfer, ışık, halka, üç stil. Renk varsayılan
+  olarak konudan (`contentHue`). Shader dizileri 12 → 24 örneğe büyüdü; ek uniform tek `vec4` dizisi.
+- **Alternatif:** Sürekli (kademesiz) büyüme. Reddedildi: her mesajda titreyen boyut göz yoruyor.
+
+## D42 — Gezegen görünümü kalıcılığı: Room v2
+
+- **Karar:** Yeni `planet_looks` tablosu, `MIGRATION_1_2` ile (mevcut veriler korunuyor). Kullanıcı adı
+  şifreli (`ContentCipher`), diğer alanlar içerik olmayan görünüm ayarları. İstatistikler ayrı saklanmıyor:
+  SQL `COUNT` ve `SUM(LENGTH(content))` ile tamamlanmış/iptal edilmiş mesajlardan hesaplanıyor.
+  Keystore şifreli metinde uzunluk, base64 ve IV/etiket payı çıkarılarak tahmin ediliyor (değer başına
+  ±2 karakter).
+- **Silme:** Konuşma silinince ve "Tüm verileri sil"de görünüm de siliniyor.

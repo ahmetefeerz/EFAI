@@ -1,6 +1,5 @@
 package app.efai.feature.chat
 
-import android.content.ClipData
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -94,6 +93,7 @@ import androidx.compose.material.icons.filled.Flag
 import app.efai.protocol.ReportReason
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
@@ -113,6 +113,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -122,7 +123,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -140,6 +140,7 @@ import app.efai.core.designsystem.EfAiColors
 import app.efai.core.designsystem.GlassPanel
 import app.efai.core.designsystem.R
 import app.efai.core.designsystem.RichText
+import app.efai.core.designsystem.copyPlainText
 import app.efai.core.designsystem.SceneTopBar
 import app.efai.domain.chat.ContinuationAction
 import app.efai.domain.model.Message
@@ -155,6 +156,10 @@ data class ChatActions(
     val back: () -> Unit,
     val openConversation: (String) -> Unit,
     val openObject: (String) -> Unit,
+    /** Opens the games while the answer is being written (null when games are turned off). */
+    val playWhileWaiting: (() -> Unit)? = null,
+    /** Planet editor for this conversation. */
+    val editPlanet: (String) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -166,7 +171,8 @@ fun ChatScreen(services: EfAiServices, scene: BlackHoleSceneController, conversa
     val busy by vm.busy.collectAsStateWithLifecycle()
     val input by vm.input.collectAsStateWithLifecycle()
     val document by vm.document.collectAsStateWithLifecycle()
-    val sceneStatus by scene.status.collectAsStateWithLifecycle()
+    val sceneStatusState = scene.status.collectAsStateWithLifecycle()
+    val cinematicActive by remember { derivedStateOf { sceneStatusState.value.state.isActiveCinematic } }
     val context = LocalContext.current
     val res = LocalResources.current
     val clipboard = LocalClipboard.current
@@ -210,8 +216,9 @@ fun ChatScreen(services: EfAiServices, scene: BlackHoleSceneController, conversa
     val lastContent = messages.lastOrNull()?.content?.length ?: 0
     LaunchedEffect(messages.size, lastContent) { if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size) }
 
+    // Copies the answer verbatim and only says "copied" if the clipboard really has it.
     fun copy(text: String) {
-        scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("EfAi", text))) }
+        scope.launch { toastRes(if (clipboard.copyPlainText("EfAi", text)) R.string.chat_copied else R.string.copy_failed) }
     }
     fun share(text: String) {
         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
@@ -238,13 +245,20 @@ fun ChatScreen(services: EfAiServices, scene: BlackHoleSceneController, conversa
                         leadingIcon = { Icon(Icons.Filled.PushPin, null) }, onClick = { menu = false; vm.togglePin() },
                     )
                     DropdownMenuItem(text = { Text(stringResource(R.string.chat_save_planet)) }, leadingIcon = { Icon(Icons.Filled.Public, null) }, onClick = { menu = false; vm.continueWith(ContinuationAction.SAVE_AS_PLANET) })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.planet_edit)) }, leadingIcon = { Icon(Icons.Filled.Palette, null) }, onClick = { menu = false; actions.editPlanet(conversationId) })
                     DropdownMenuItem(text = { Text(stringResource(R.string.action_export)) }, leadingIcon = { Icon(Icons.Filled.Share, null) }, onClick = { menu = false; vm.shareConversation() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.action_delete)) }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = EfAiColors.danger) }, onClick = { menu = false; deleteOpen = true })
                 }
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = EfAiColors.gold, trackColor = Color.Transparent)
-        if (sceneStatus.state.isActiveCinematic) {
+        if (busy && actions.playWhileWaiting != null) {
+            // The request keeps running in the app scope; a banner says when the answer is in.
+            TextButton(onClick = actions.playWhileWaiting, modifier = Modifier.align(Alignment.End).padding(end = 8.dp)) {
+                Text(stringResource(R.string.chat_play_while_waiting))
+            }
+        }
+        if (cinematicActive) {
             TextButton(onClick = scene::skipCinematic, modifier = Modifier.align(Alignment.End).padding(end = 8.dp)) {
                 Text(stringResource(R.string.chat_skip_transition))
             }
@@ -288,7 +302,7 @@ fun ChatScreen(services: EfAiServices, scene: BlackHoleSceneController, conversa
                         UserBubble(
                             m = m,
                             answered = messages.getOrNull(i + 1)?.let { it.role == MessageRole.ASSISTANT && it.status == MessageStatus.COMPLETE } == true,
-                            onLongPress = { copy(m.content); toastRes(R.string.chat_copied) },
+                            onLongPress = { copy(m.content) },
                         )
                     } else {
                         AssistantBubble(
@@ -298,10 +312,11 @@ fun ChatScreen(services: EfAiServices, scene: BlackHoleSceneController, conversa
                             busy = busy,
                             speaking = speakingId == m.id,
                             onSpeak = { vm.speak(m) },
-                            onCopy = { copy(m.content); toastRes(R.string.chat_copied) },
+                            onCopy = { copy(m.content) },
                             onShare = { share(m.content) },
                             onReport = { reportFor = m },
                             onRetry = vm::retry,
+                            onRegenerate = vm::regenerate,
                             onLongPress = { sheetFor = m },
                             onOpenObject = { m.objectId?.let(actions.openObject) },
                             onContinue = vm::continueWith,
@@ -569,6 +584,7 @@ private fun AssistantBubble(
     onShare: () -> Unit,
     onReport: () -> Unit,
     onRetry: () -> Unit,
+    onRegenerate: () -> Unit,
     onLongPress: () -> Unit,
     onOpenObject: () -> Unit,
     onContinue: (ContinuationAction) -> Unit,
@@ -632,6 +648,9 @@ private fun AssistantBubble(
                         IconButton(onClick = onCopy) { Icon(Icons.Filled.ContentCopy, stringResource(R.string.action_copy), tint = EfAiColors.textMuted) }
                         IconButton(onClick = onShare) { Icon(Icons.Filled.Share, stringResource(R.string.action_share), tint = EfAiColors.textMuted) }
                         IconButton(onClick = onReport) { Icon(Icons.Filled.Flag, stringResource(R.string.report_answer), tint = EfAiColors.textMuted) }
+                        if (!busy && m.status == MessageStatus.COMPLETE && m.objectId == null && !m.task.structured) {
+                            IconButton(onClick = onRegenerate) { Icon(Icons.Filled.Refresh, stringResource(R.string.action_regenerate), tint = EfAiColors.textMuted) }
+                        }
                     }
                     if (!busy && (m.status == MessageStatus.FAILED || m.status == MessageStatus.CANCELLED)) {
                         TextButton(onClick = onRetry) {

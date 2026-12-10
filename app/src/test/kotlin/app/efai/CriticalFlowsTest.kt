@@ -20,6 +20,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.ktor.http.HttpStatusCode
 import app.efai.domain.model.AvatarFamily
 import app.efai.domain.model.GraphicsProfile
+import app.efai.domain.model.PlanetSizeMode
+import app.efai.domain.model.PlanetSurface
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import android.net.ConnectivityManager
@@ -99,6 +101,27 @@ class CriticalFlowsTest {
         rule.waitUntilAtLeastOneExists(hasText("Daha kısa"), 5_000)
     }
 
+    /** "Copy code" puts exactly the code on the clipboard: no fences, no language label, nothing changed. */
+    @Test fun codeBlockCopyIsVerbatim() {
+        val first = "fun main() {\n\tval s = \"çğıöşü 🚀\"  \n\n    println(s)\n}"
+        val second = "SELECT 1;"
+        val answer = "İşte kod:\n\n```kotlin\n$first\n```\n\nve:\n```sql\n$second\n```"
+        fun esc(s: String) = s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\t", "\\t")
+        TestEfAiApplication.chatReply = HttpStatusCode.OK to
+            "event: meta\ndata: {\"modelRole\":\"fast\"}\n\nevent: delta\ndata: {\"text\":\"${esc(answer)}\"}\n\nevent: done\ndata: {}\n\n"
+        skipOnboarding()
+        rule.onNodeWithText("EfAi'ye bir şey sor…").performTextInput("Kod yaz")
+        rule.onNodeWithContentDescription("Gönder").performClick()
+        rule.waitUntilAtLeastOneExists(hasText("Kodu kopyala"), 15_000)
+        rule.onNodeWithText("kotlin").assertExists()
+        val cm = app.getSystemService(android.content.ClipboardManager::class.java)
+        rule.onAllNodesWithText("Kodu kopyala")[1].performClick()
+        rule.waitUntilAtLeastOneExists(hasText("Kod kopyalandı"), 5_000)
+        kotlin.test.assertEquals(second, cm.primaryClip!!.getItemAt(0).text.toString())
+        rule.onAllNodesWithText("Kodu kopyala").onFirst().performClick()
+        rule.waitUntil(5_000) { cm.primaryClip?.getItemAt(0)?.text?.toString() == first }
+    }
+
     @Test fun serverErrorIsShownHonestlyWithRetry() {
         TestEfAiApplication.chatReply = HttpStatusCode.ServiceUnavailable to """{"code":"NOT_CONFIGURED","message":"no key"}"""
         skipOnboarding()
@@ -126,6 +149,25 @@ class CriticalFlowsTest {
         }
     }
 
+    /** Chat menu → planet editor: manual size and surface are saved and survive re-reading from the database. */
+    @Test fun planetEditorPersistsManualSizeAndSurface() {
+        skipOnboarding()
+        rule.onNodeWithText("EfAi'ye bir şey sor…").performTextInput("Gezegenim olsun")
+        rule.onNodeWithContentDescription("Gönder").performClick()
+        rule.waitUntilAtLeastOneExists(hasText("Merhaba, ben EfAi."), 15_000)
+        rule.onNodeWithContentDescription("Diğer seçenekler").performClick()
+        rule.onNodeWithText("Gezegeni düzenle").performClick()
+        rule.waitUntilAtLeastOneExists(hasText("Gezegen düzenleyici"), 10_000)
+        rule.onNodeWithText("Elle").performClick()
+        rule.onNodeWithText("Lav").performScrollTo().performClick()
+        eventually {
+            val id = app.services.db.conversations().all().single().id
+            val look = app.services.planets.appearance(id)
+            look.sizeMode == PlanetSizeMode.MANUAL &&
+                look.surface == PlanetSurface.LAVA
+        }
+    }
+
     @Test fun gamesCanBeDisabledInSettingsAndPuzzleIsPlayable() {
         skipOnboarding()
         rule.onNodeWithContentDescription("Menü (tüm alanlar)").performClick()
@@ -148,7 +190,9 @@ class CriticalFlowsTest {
         skipOnboarding()
         rule.onNodeWithContentDescription("Menü (tüm alanlar)").performClick()
         rule.onAllNodesWithText("Oyna").onFirst().performClick()
-        rule.waitUntilAtLeastOneExists(hasText("Foton Yakala"), 10_000)
+        // Arcade games come first; the classic reflex game is further down the list.
+        rule.waitUntilAtLeastOneExists(hasText("Ufuk Koşusu"), 10_000)
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Foton Yakala"))
         rule.onNodeWithText("Foton Yakala").performClick()
         // The game runs an endless frame loop; drive the clock manually so Compose can go idle.
         rule.waitUntilAtLeastOneExists(hasText("Başla"), 5_000)

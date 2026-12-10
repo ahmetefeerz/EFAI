@@ -1,7 +1,7 @@
 // Home-scene bodies (section planets, moon, gas giant) and conversations falling into the hole,
 // one instance each: a quad covering only that body and its glow, never the whole screen.
-uniform vec4 uPortals[12];  // x, y (gl uv), radius (viewport-height units), alpha
-uniform vec4 uLight[12];    // body: light direction (view space), 0 | infall: path dir xy, stretch, 1
+uniform vec4 uPortals[24];  // x, y (gl uv), radius (viewport-height units), alpha
+uniform vec4 uLight[24];    // body: light direction (view space), 0 | infall: path dir xy, stretch, 1
 uniform float uAspect;
 uniform int uFirst;          // instance offset (far and near groups are separate draws)
 out vec2 vD;                // offset from the centre, in body radii

@@ -63,7 +63,10 @@ vec3 palette(float t) {
 
 // Shades one disk crossing. Returns premultiplied colour and coverage.
 // [w] is the world-space size of this pixel at the hit (ray path length x pixel angle).
-vec4 diskSample(vec3 h, vec3 v, float w) {
+// [k] counts earlier disk crossings: light that already wrapped around the hole (the lensed arc
+// over and under the shadow) arrives through a diverging beam, so its footprint is larger than
+// the straight-path estimate and it gets a coarser mip.
+vec4 diskSample(vec3 h, vec3 v, float w, float k) {
     float r = length(h.xz);
     if (r < R_IN * 0.9 || r > R_OUT) return vec4(0.0);
 
@@ -80,10 +83,15 @@ vec4 diskSample(vec3 h, vec3 v, float w) {
     // filaments fade to their average instead of aliasing into moire.
     vec2 tuv = vec2((q.x - 7.0) / 13.0, q.y / 22.0);
     float lod = log2(max(7.5 * fs * uDiskNoiseSize.x / 13.0, 22.0 / TAU * fs * uDiskNoiseSize.y / 22.0) + 1e-6);
+    lod += float(DISK_LOD_BIAS_X10) * 0.1 + k * 0.75;
     vec2 nn = textureLod(uDiskNoise, tuv, max(lod, 0.0)).rg;
     float n1 = nn.r;
     float n2 = nn.g;
-    float fil = smoothstep(0.32, 0.92, n1 * 0.62 + n2 * 0.55);
+    // The contrast curve would re-sharpen what the mip just averaged, so it relaxes as the
+    // footprint grows. Only where aliasing was actually seen: the lensed images (k > 0) and the
+    // low-resolution tiers. The direct image on High/Ultra keeps the full filament contrast.
+    float soften = clamp(lod * 0.08, 0.0, 0.22) * min(1.0, k + float(DISK_LOD_BIAS_X10) * 0.2);
+    float fil = smoothstep(0.32 - soften, 0.92 + soften, n1 * 0.62 + n2 * 0.55);
 
     // Temperature: T ~ r^-3/4 * (1 - sqrt(r_in / r))^1/4, normalised to ~1 at its peak.
     float x = R_IN / r;
@@ -181,6 +189,47 @@ vec3 thoughtShape(vec2 pc, vec3 col) {
     return col + add * band * uShapeAmt;
 }
 
+// Photon ring: light that orbited the photon sphere (r = 1.5 Rs) once or more before escaping.
+// These higher-order images of the disk pile up in an exponentially thin band just outside the
+// critical impact parameter b_c (each extra half-orbit shrinks the band by e^-pi in Schwarzschild).
+// No step budget resolves that band, so it is shaded analytically, but only from what is physically
+// there: the inner disk's own emission, Doppler-beamed by the disk's motion where the grazing
+// photons last skimmed it. No disk light, no ring; never a uniform painted circle.
+vec3 photonRing(float b, float bc, float bw, float alpha, vec3 rd) {
+    // Point on the photon sphere seen at this pixel's position angle, and the photon's direction
+    // when it leaves toward the camera.
+    vec3 side = rd - uCamFwd * dot(rd, uCamFwd);
+    float sl = length(side);
+    if (sl < 1e-5) return vec3(0.0);
+    vec3 ps = side / sl * (1.5 * RS * uLens);
+    vec3 nPhoton = -uCamFwd;
+    // Disk matter at that azimuth: inner disk (near the temperature peak), Keplerian speed.
+    float rr = R_IN * 1.35;
+    vec2 az = normalize(ps.xz + vec2(1e-5, 0.0));
+    vec3 tang = vec3(-az.y, 0.0, az.x);
+    float beta = 0.9 * sqrt(0.5 / rr);
+    float gamma = inversesqrt(1.0 - beta * beta);
+    float D = 1.0 / (gamma * (1.0 - beta * dot(tang, nPhoton)));
+    float g = D * sqrt(1.0 - RS / rr);
+    float beam = mix(1.0, g * g * g, 0.72);
+    float x = R_IN / rr;
+    float temp = 2.05 * pow(x, 0.75) * pow(max(1.0 - sqrt(x * 0.985), 0.0), 0.25);
+    float I = (0.2 + 1.9 * temp * temp) * beam * uDiskEnergy;
+    vec3 c = hueRotate(palette(clamp(pow(temp, 1.6) * (0.7 + 0.4 * g), 0.0, 1.15)), uHueShift);
+    // Band profile in impact-parameter space: one-sided (nothing escapes below b_c). The second-order
+    // image is about e^-pi of the first-order arc's width, ~0.6% of b_c. Never narrower than one pixel
+    // footprint, with height scaled down to keep its energy, so it neither breaks up nor stair-steps
+    // at low render scales. The band carries only the inner disk's filaments, so its effective
+    // coverage is low (0.12): a faint thread at the shadow's edge, never a painted outline.
+    float w = max(0.006, bw / bc);
+    float u = max(b - bc, 0.0) / (bc * w);
+    float band = smoothstep(bc - bw, bc + bw, b) * exp(-u * u) * (0.006 / w) * 0.12;
+    // Disk matter in front hides the ring completely; the answer's arrival brightens this same ring.
+    float clear = (1.0 - alpha) * (1.0 - alpha);
+    clear *= clear; clear *= clear;
+    return c * I * band * clear * (1.0 + 0.6 * uRingBoost);
+}
+
 void main() {
     vec2 uv = vUv;
     vec2 pc = (uv - uCenter) * vec2(uAspect, 1.0);
@@ -199,6 +248,7 @@ void main() {
         float alpha = 0.0;
         bool captured = false;
         bool march = true;
+        float crossings = 0.0;
         // Far camera (launch intro): bending is negligible out there, so fly straight to r = 40
         // first; the march budget is then spent where the lensing actually happens.
         float c0 = dot(p, p) - 1600.0;
@@ -217,6 +267,8 @@ void main() {
         float path = length(p - uCamPos);
         const float STEP_K = 5.6 / float(RAY_STEPS);
         if (uDebug == 1) march = false;
+        float rp2 = dot(p, p);
+        vec3 ag = -1.5 * h2 * p / (rp2 * rp2 * sqrt(rp2)) * uLens;
         int steps = uDebug == 4 ? RAY_STEPS / 2 : RAY_STEPS;
         for (int i = 0; i < RAY_STEPS; i++) {
             if (!march || i >= steps) break;
@@ -226,13 +278,22 @@ void main() {
             // Below the critical impact parameter an ingoing ray has no turning point: inside the
             // disk's inner edge it can never cross the disk again, so it is done.
             if (r < R_IN * 0.9 && b < bc && dot(p, v) < 0.0) { captured = true; break; }
-            float dt = clamp(STEP_K * r * (r < 4.0 ? 0.55 : (r > 9.0 ? 1.7 : 1.0)), 0.012, 3.0);
-            vec3 a = -1.5 * h2 * p / (r2 * r2 * r) * uLens;
-            vec3 vn = v + a * dt;
-            vec3 pn = p + vn * dt;
+            // Step length varies smoothly with r. (A stepwise factor made neighbouring rays take
+            // differently sized steps, so their integration errors jumped from pixel to pixel and
+            // the lensed arcs' edges came out saw-toothed.)
+            float dt = clamp(STEP_K * r * mix(0.55, 1.0, smoothstep(3.0, 5.0, r)) * mix(1.0, 1.7, smoothstep(8.0, 10.0, r)), 0.012, 3.0);
+            // Velocity Verlet (kick-drift-kick): second order for the same single acceleration per
+            // step as Euler. Checked against a fine RK4 reference of the same camera: the lensed
+            // image's disk radius error drops ~20x (High: median 0.27 -> 0.015 Rs; Low: 0.84 -> 0.10).
+            vec3 vh = v + ag * (0.5 * dt);
+            vec3 pn = p + vh * dt;
+            float rn2 = dot(pn, pn);
+            vec3 agn = -1.5 * h2 * pn / (rn2 * rn2 * sqrt(rn2)) * uLens;
+            vec3 vn = vh + agn * (0.5 * dt);
             if (p.y * pn.y < 0.0) {
                 float t = p.y / (p.y - pn.y);
-                vec4 dc = diskSample(mix(p, pn, t), normalize(vn), uPixelAngle * (path + dt * t));
+                vec4 dc = diskSample(mix(p, pn, t), normalize(mix(v, vn, t)), uPixelAngle * (path + dt * t), crossings);
+                crossings += 1.0;
                 acc += (1.0 - alpha) * dc.rgb;
                 alpha += (1.0 - alpha) * dc.a;
                 if (alpha > 0.97) break;
@@ -240,6 +301,7 @@ void main() {
             path += dt;
             p = pn;
             v = vn;
+            ag = agn;
             // Outgoing and beyond the disk: nothing left to hit and the remaining bend is < 1 degree.
             if (r > R_OUT + 2.0 && dot(p, v) > 0.0) break;
         }
@@ -253,14 +315,15 @@ void main() {
         if (bgVis < 1.0) captured = true;
         col = acc + bg * (1.0 - alpha);
         occl = max(alpha, 1.0 - bgVis);
-        // Photon-ring emphasis when the user's answer arrives (soft, never a flash).
         vec2 hp = pc - uHolePc;
-        float ringD = abs(length(hp) - uShadowR * 1.02);
-        col += uPal0 * exp(-ringD / (uShadowR * 0.035)) * 0.25 * uRingBoost;
+        col += photonRing(b, bc, bw, alpha, rd);
 #if ANALYTIC_GLOW
         // No bloom pass on this tier: fold a cheap halo into the main pass.
         // Never inside the shadow: captured rays stay black (the event horizon must read as dark).
+        // The halo starts outside the dark band (not at the shadow edge): a glow hugging the edge
+        // and cut hard by the shadow read as a murky dark-green rim above the hole.
         float g = captured ? 0.0 : exp(-max(length(hp) - uShadowR, 0.0) / (uShadowR * 0.6));
+        g *= smoothstep(bc * 1.15, bc * 1.7, b);
         col += uPal1 * g * 0.025 * uDiskEnergy * (1.0 - alpha);
 #endif
     }

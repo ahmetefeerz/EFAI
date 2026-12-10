@@ -34,6 +34,8 @@ import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material3.LinearProgressIndicator
 import app.efai.domain.games.arcade.Achievement
 import app.efai.domain.games.arcade.GameId
+import app.efai.domain.games.arcade.SlingshotGame
+import androidx.compose.material.icons.filled.Public
 import app.efai.domain.games.arcade.Mission
 import app.efai.domain.games.arcade.Platformer
 import androidx.compose.material.icons.filled.Bolt
@@ -145,6 +147,16 @@ class GamesViewModel(private val services: EfAiServices) : ViewModel() {
         }
     }
 
+    /** Slingshot level finished: stores its star rating, then records the run. */
+    fun completeSling(level: Int, stars: Int, result: RunResult, onDone: (ArcadeOutcome) -> Unit) {
+        viewModelScope.launch {
+            val fromLevel = services.settings.updateGameProgress { GameCenter.completeSling(it, level, stars) }
+            val record = services.settings.submitScore(result.game.id, result.score)
+            val unlocked = services.settings.updateGameProgress { GameCenter.record(it, result, LocalDate.now().toEpochDay()) }
+            onDone(ArcadeOutcome(record, fromLevel + unlocked))
+        }
+    }
+
     fun setCosmetic(c: Cosmetic) {
         viewModelScope.launch {
             services.settings.updateGameProgress { p -> (if (c.isTrail) p.copy(trail = c) else p.copy(suit = c)) to Unit }
@@ -181,6 +193,10 @@ fun GamesHubScreen(services: EfAiServices, scene: BlackHoleSceneController, acti
             item {
                 val stars = progress.levelStars.values.sum()
                 GameCard(Icons.Filled.Terrain, R.string.game_platformer, R.string.game_platformer_desc, stringResource(R.string.plat_stars, stars) + " · " + stringResource(R.string.ach_progress, progress.levelsCompleted, Platformer.LEVEL_COUNT)) { actions.openGame(GameId.PLATFORMER.id) }
+            }
+            item {
+                val stars = progress.slingStars.values.sum()
+                GameCard(Icons.Filled.Public, R.string.game_sling, R.string.game_sling_desc, stringResource(R.string.plat_stars, stars) + " · " + stringResource(R.string.ach_progress, progress.slingStars.size, SlingshotGame.LEVEL_COUNT)) { actions.openGame(GameId.SLING.id) }
             }
             item { GameCard(Icons.AutoMirrored.Filled.DirectionsRun, R.string.game_runner, R.string.game_runner_desc, stringResource(R.string.arcade_best, progress.bestOf(GameId.RUNNER))) { actions.openGame(GameId.RUNNER.id) } }
             item { SectionTitle(stringResource(R.string.games_section_classic)) }

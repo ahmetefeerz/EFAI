@@ -225,6 +225,7 @@ fun achievementTitle(id: String): String = stringResource(
         "level_3" -> R.string.ach_level_3
         "all_levels" -> R.string.ach_all_levels
         "three_stars" -> R.string.ach_three_stars
+        "sling_master" -> R.string.ach_sling_master
         else -> R.string.ach_explorer
     },
 )

@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
@@ -102,6 +103,7 @@ fun RunnerScreen(services: EfAiServices, scene: BlackHoleSceneController, back: 
     var frame by remember { mutableIntStateOf(0) }
     val swipePx = with(LocalDensity.current) { 36.dp.toPx() }
     val area = stringResource(R.string.runner_area)
+    val drawCache = rememberRunnerDrawCache()
 
     // The game covers the whole screen: stop the 3D scene so it doesn't compete for the GPU.
     LaunchedEffect(Unit) { scene.setFocus(SceneFocus.COVERED) }
@@ -185,7 +187,7 @@ fun RunnerScreen(services: EfAiServices, scene: BlackHoleSceneController, back: 
                 },
         ) {
             @Suppress("UNUSED_EXPRESSION") frame
-            drawRunner(game, Color(progress.suit.color), Color(progress.trail.color), reduced)
+            drawRunner(game, Color(progress.suit.color), Color(progress.trail.color), reduced, drawCache)
         }
         // Run missions, top-left.
         Column(Modifier.align(Alignment.TopStart).padding(10.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x99030510)).padding(8.dp)) {
@@ -242,96 +244,158 @@ fun RunnerScreen(services: EfAiServices, scene: BlackHoleSceneController, back: 
 private const val CAM_BACK = 6.0
 private const val CAM_H = 4.0
 private const val LANE_W = 1.6
+private val LANE_LINES = doubleArrayOf(-LANE_W * 0.5, LANE_W * 0.5)
 
-private fun DrawScope.drawRunner(g: RunnerGame, suit: Color, trail: Color, reduced: Boolean) {
+/**
+ * Drawing scratch for one runner canvas. Every frame used to allocate three gradient brushes, a
+ * path per obstacle, a sorted list of (depth, lambda) pairs and the projection lambdas; measured on
+ * the emulator this was the only arcade game with steady GC and a render thread over budget. The
+ * brushes are now rebuilt only when the zone, canvas size or trail colour changes, the paths and
+ * the depth-sort buffers are reused, and the projection is plain fields. The picture is unchanged.
+ */
+private class RunnerDrawCache {
+    // Projection for the current frame.
+    var w = 0f; var horizon = 0f; var f = 0f; var camX = 0.0
+    fun sx(x: Double, d: Double) = (w / 2 + (x - camX) * f / d).toFloat()
+    fun sy(y: Double, d: Double) = (horizon + (CAM_H - y) * f / d).toFloat()
+
+    private var key = -1L
+    private var trailColor: Color? = null
+    lateinit var sky: Brush
+    lateinit var trackBrush: Brush
+    lateinit var glow: Brush
+    lateinit var trailBrush: Brush
+    val track = Path()
+    val path = Path()
+
+    /** Depth-sorted draw list: ref >= 0 is an obstacle index, ref < 0 is item index -(ref + 1). */
+    var depth = DoubleArray(64)
+    var ref = IntArray(64)
+    var n = 0
+
+    fun brushes(zone: Int, look: ZoneLook, width: Float, height: Float, bh: Offset, bhR: Float, trail: Color, s: Float) {
+        val k = (zone.toLong() shl 48) xor (width.toRawBits().toLong() shl 24) xor height.toRawBits().toLong()
+        if (k != key) {
+            key = k
+            sky = Brush.verticalGradient(listOf(look.skyTop, look.skyBottom), endY = horizon * 1.05f)
+            trackBrush = Brush.verticalGradient(listOf(look.skyBottom, look.track), startY = horizon, endY = height)
+            glow = Brush.radialGradient(listOf(look.accent.copy(alpha = 0.35f), Color.Transparent), center = bh, radius = bhR * 3.5f)
+            trailColor = null
+        }
+        if (trail != trailColor) {
+            trailColor = trail
+            // Centred on the origin; drawn translated to the runner.
+            trailBrush = Brush.radialGradient(listOf(trail.copy(alpha = 0.55f), Color.Transparent), center = Offset.Zero, radius = 0.6f * s)
+        }
+    }
+
+    fun add(d: Double, r: Int) {
+        if (n == depth.size) { depth = depth.copyOf(n * 2); ref = ref.copyOf(n * 2) }
+        // Insertion sort, far to near (lists are short and nearly ordered already).
+        var i = n++
+        while (i > 0 && depth[i - 1] < d) { depth[i] = depth[i - 1]; ref[i] = ref[i - 1]; i-- }
+        depth[i] = d; ref[i] = r
+    }
+}
+
+@Composable
+private fun rememberRunnerDrawCache() = remember { RunnerDrawCache() }
+
+private fun DrawScope.drawRunner(g: RunnerGame, suit: Color, trail: Color, reduced: Boolean, c: RunnerDrawCache) {
     val look = ZONE_LOOKS[g.zone.ordinal]
     val w = size.width; val h = size.height
     val horizon = h * 0.30f
     val f = h * 0.75f
-    val camX = g.rLaneX * LANE_W * 0.55
-    fun sx(x: Double, d: Double) = (w / 2 + (x - camX) * f / d).toFloat()
-    fun sy(y: Double, d: Double) = (horizon + (CAM_H - y) * f / d).toFloat()
-
-    drawRect(Brush.verticalGradient(listOf(look.skyTop, look.skyBottom), endY = horizon * 1.05f), size = Size(w, horizon + 2))
-    drawRect(look.skyBottom, Offset(0f, horizon), Size(w, h - horizon))
-    for (s in STARS) if (s[1] < 0.4f) drawCircle(Color.White.copy(alpha = s[3] * 0.7f), s[2], Offset(s[0] * w, s[1] * horizon * 2.4f))
+    c.w = w; c.horizon = horizon; c.f = f; c.camX = g.rLaneX * LANE_W * 0.55
     // Black hole on the horizon grows with distance (largest in the final zone).
     val bhR = h * (0.04f + 0.02f * g.zone.ordinal)
     val bh = Offset(w * 0.5f, horizon - bhR * 0.4f)
-    drawCircle(Brush.radialGradient(listOf(look.accent.copy(alpha = 0.35f), Color.Transparent), center = bh, radius = bhR * 3.5f), bhR * 3.5f, bh)
+    val s = (f / CAM_BACK).toFloat()
+    c.brushes(g.zone.ordinal, look, w, h, bh, bhR, trail, s)
+
+    drawRect(c.sky, size = Size(w, horizon + 2))
+    drawRect(look.skyBottom, Offset(0f, horizon), Size(w, h - horizon))
+    for (st in STARS) if (st[1] < 0.4f) drawCircle(Color.White.copy(alpha = st[3] * 0.7f), st[2], Offset(st[0] * w, st[1] * horizon * 2.4f))
+    drawCircle(c.glow, bhR * 3.5f, bh)
     drawOval(look.accent.copy(alpha = 0.8f), Offset(bh.x - bhR * 2.2f, bh.y - bhR * 0.28f), Size(bhR * 4.4f, bhR * 0.56f), style = Stroke(bhR * 0.18f))
     drawCircle(Color.Black, bhR, bh)
 
     // Track surface.
     val near = 1.2; val far = 160.0
     val edge = LANE_W * 1.5
-    val track = Path().apply {
-        moveTo(sx(-edge, near), sy(0.0, near)); lineTo(sx(-edge, far), sy(0.0, far))
-        lineTo(sx(edge, far), sy(0.0, far)); lineTo(sx(edge, near), sy(0.0, near)); close()
-    }
-    drawPath(track, Brush.verticalGradient(listOf(look.skyBottom, look.track), startY = horizon, endY = h))
+    c.track.rewind()
+    c.track.moveTo(c.sx(-edge, near), c.sy(0.0, near)); c.track.lineTo(c.sx(-edge, far), c.sy(0.0, far))
+    c.track.lineTo(c.sx(edge, far), c.sy(0.0, far)); c.track.lineTo(c.sx(edge, near), c.sy(0.0, near)); c.track.close()
+    drawPath(c.track, c.trackBrush)
     // Lane lines and moving dashes.
-    for (lx in doubleArrayOf(-LANE_W * 0.5, LANE_W * 0.5)) {
+    val dash = look.accent.copy(alpha = 0.35f)
+    for (lx in LANE_LINES) {
         var z = 8.0 - (g.rDist % 8.0)
         while (z < far) {
             val d0 = z + CAM_BACK; val d1 = z + 3.5 + CAM_BACK
-            drawLine(look.accent.copy(alpha = 0.35f), Offset(sx(lx, d0), sy(0.0, d0)), Offset(sx(lx, d1), sy(0.0, d1)), (0.07 * f / d0).toFloat().coerceAtLeast(1f))
+            drawLine(dash, Offset(c.sx(lx, d0), c.sy(0.0, d0)), Offset(c.sx(lx, d1), c.sy(0.0, d1)), (0.07 * f / d0).toFloat().coerceAtLeast(1f))
             z += 8.0
         }
     }
-    for (lx in doubleArrayOf(-edge, edge)) drawLine(look.accent.copy(alpha = 0.7f), Offset(sx(lx, near), sy(0.0, near)), Offset(sx(lx, far), sy(0.0, far)), 3f)
+    val rail = look.accent.copy(alpha = 0.7f)
+    drawLine(rail, Offset(c.sx(-edge, near), c.sy(0.0, near)), Offset(c.sx(-edge, far), c.sy(0.0, far)), 3f)
+    drawLine(rail, Offset(c.sx(edge, near), c.sy(0.0, near)), Offset(c.sx(edge, far), c.sy(0.0, far)), 3f)
     // Side pylons every 12 m for a sense of speed.
     run {
         var z = 12.0 - (g.rDist % 12.0)
+        val extra = if (g.zone.ordinal == 1) 2.5 else 0.0
         while (z < 120.0) {
             val d = z + CAM_BACK
-            for (side in intArrayOf(-1, 1)) {
-                val x = side * (edge + 0.8)
-                val top = sy(3.2 + (if (g.zone.ordinal == 1) 2.5 else 0.0), d); val bot = sy(0.0, d)
-                val pw = (0.25 * f / d).toFloat()
-                drawRect(look.accent.copy(alpha = (0.55f * (1f - (z / 120.0).toFloat())).coerceAtLeast(0.05f)), Offset(sx(x, d) - pw / 2, top), Size(pw, bot - top))
-            }
+            val top = c.sy(3.2 + extra, d); val bot = c.sy(0.0, d)
+            val pw = (0.25 * f / d).toFloat()
+            val col = look.accent.copy(alpha = (0.55f * (1f - (z / 120.0).toFloat())).coerceAtLeast(0.05f))
+            drawRect(col, Offset(c.sx(-(edge + 0.8), d) - pw / 2, top), Size(pw, bot - top))
+            drawRect(col, Offset(c.sx(edge + 0.8, d) - pw / 2, top), Size(pw, bot - top))
             z += 12.0
         }
     }
 
     // Obstacles and pickups, far to near.
-    val drawables = ArrayList<Pair<Double, () -> Unit>>(g.obstacles.size + g.items.size)
-    for (o in g.obstacles) {
+    c.n = 0
+    for (i in g.obstacles.indices) {
+        val o = g.obstacles[i]
         val d = o.z - g.rDist + CAM_BACK
         if (d < CAM_BACK - 0.6 || d > far) continue
-        drawables += d to { drawObstacle(o, d, LANE_W, ::sx, ::sy, f, look, g.rTime, reduced) }
+        c.add(d, i)
     }
-    for (it in g.items) {
+    for (i in g.items.indices) {
+        val it = g.items[i]
         if (it.taken) continue
         val d = it.z - g.rDist + CAM_BACK
         if (d < CAM_BACK - 0.6 || d > far) continue
-        drawables += d to {
-            val c = Offset(sx(it.x * LANE_W, d), sy(it.height, d))
-            val r = (0.28 * f / d).toFloat()
-            when (it.kind) {
-                RunnerGame.Pickup.CELL -> {
-                    drawCircle(Color(0x55E7D5B1), r * 1.6f, c)
-                    drawCircle(EfAiColors.gold, r * 0.8f, c)
-                    drawCircle(Color.White, r * 0.35f, c)
-                }
-                RunnerGame.Pickup.SHIELD -> { drawCircle(Color(0x668FC7C9), r * 1.8f, c); drawCircle(Color(0xFF8FC7C9), r * 1.5f, c, style = Stroke(r * 0.3f)) }
-                RunnerGame.Pickup.MAGNET -> { drawCircle(Color(0x66D98F84), r * 1.8f, c); drawArc(Color(0xFFD98F84), 0f, 180f, false, Offset(c.x - r, c.y - r), Size(2 * r, 2 * r), style = Stroke(r * 0.5f)) }
+        c.add(d, -(i + 1))
+    }
+    for (k in 0 until c.n) {
+        val d = c.depth[k]
+        val r = c.ref[k]
+        if (r >= 0) { drawObstacle(g.obstacles[r], d, LANE_W, c, look, g.rTime, reduced); continue }
+        val it = g.items[-(r + 1)]
+        val cc = Offset(c.sx(it.x * LANE_W, d), c.sy(it.height, d))
+        val rr = (0.28 * f / d).toFloat()
+        when (it.kind) {
+            RunnerGame.Pickup.CELL -> {
+                drawCircle(Color(0x55E7D5B1), rr * 1.6f, cc)
+                drawCircle(EfAiColors.gold, rr * 0.8f, cc)
+                drawCircle(Color.White, rr * 0.35f, cc)
             }
+            RunnerGame.Pickup.SHIELD -> { drawCircle(Color(0x668FC7C9), rr * 1.8f, cc); drawCircle(Color(0xFF8FC7C9), rr * 1.5f, cc, style = Stroke(rr * 0.3f)) }
+            RunnerGame.Pickup.MAGNET -> { drawCircle(Color(0x66D98F84), rr * 1.8f, cc); drawArc(Color(0xFFD98F84), 0f, 180f, false, Offset(cc.x - rr, cc.y - rr), Size(2 * rr, 2 * rr), style = Stroke(rr * 0.5f)) }
         }
     }
-    drawables.sortByDescending { it.first }
-    for ((_, draw) in drawables) draw()
 
     // The runner, seen from behind.
     val d = CAM_BACK
-    val s = (f / d).toFloat()
-    val x = sx(g.rLaneX * LANE_W, d)
-    val footY = sy(g.rHeight, d)
-    val ground = sy(0.0, d)
+    val x = c.sx(g.rLaneX * LANE_W, d)
+    val footY = c.sy(g.rHeight, d)
+    val ground = c.sy(0.0, d)
     drawOval(Color(0x66000000), Offset(x - 0.35f * s, ground - 0.06f * s), Size(0.7f * s, 0.12f * s))
     // Trail streaks.
-    drawOval(Brush.radialGradient(listOf(trail.copy(alpha = 0.55f), Color.Transparent), center = Offset(x, ground), radius = 0.6f * s), Offset(x - 0.6f * s, ground - 0.14f * s), Size(1.2f * s, 0.28f * s))
+    translate(x, ground) { drawOval(c.trailBrush, Offset(-0.6f * s, -0.14f * s), Size(1.2f * s, 0.28f * s)) }
     if (g.sliding && !g.airborne) {
         drawRoundRect(suit, Offset(x - 0.38f * s, footY - 0.55f * s), Size(0.76f * s, 0.5f * s), CornerRadius(0.2f * s))
         drawCircle(Color(0xFFF3F1EC), 0.24f * s, Offset(x, footY - 0.7f * s))
@@ -352,50 +416,51 @@ private fun DrawScope.drawRunner(g: RunnerGame, suit: Color, trail: Color, reduc
 }
 
 private fun DrawScope.drawObstacle(
-    o: RunnerGame.Obstacle, d: Double, laneW: Double,
-    sx: (Double, Double) -> Float, sy: (Double, Double) -> Float, f: Float, look: ZoneLook, time: Double, reduced: Boolean,
+    o: RunnerGame.Obstacle, d: Double, laneW: Double, c: RunnerDrawCache, look: ZoneLook, time: Double, reduced: Boolean,
 ) {
+    val f = c.f
     val cx = o.lane * laneW
     val half = laneW * 0.44
     fun box(y0: Double, y1: Double, front: Color, top: Color) {
-        val l = sx(cx - half, d); val r = sx(cx + half, d)
-        val t = sy(y1, d); val b = sy(y0, d)
+        val l = c.sx(cx - half, d); val r = c.sx(cx + half, d)
+        val t = c.sy(y1, d); val b = c.sy(y0, d)
         val d2 = d + 0.8
-        val tl = sx(cx - half, d2); val tr = sx(cx + half, d2); val tt = sy(y1, d2)
-        drawPath(Path().apply { moveTo(l, t); lineTo(tl, tt); lineTo(tr, tt); lineTo(r, t); close() }, top)
+        val tl = c.sx(cx - half, d2); val tr = c.sx(cx + half, d2); val tt = c.sy(y1, d2)
+        c.path.rewind()
+        c.path.moveTo(l, t); c.path.lineTo(tl, tt); c.path.lineTo(tr, tt); c.path.lineTo(r, t); c.path.close()
+        drawPath(c.path, top)
         drawRect(front, Offset(l, t), Size(r - l, b - t))
     }
     when (o.kind) {
         RunnerGame.Kind.LOW_BARRIER -> {
             box(0.0, 0.85, Color(0xFF3B3F5E), look.accent.copy(alpha = 0.8f))
-            val l = sx(cx - half, d); val r = sx(cx + half, d)
-            drawRect(look.accent, Offset(l, sy(0.62, d)), Size(r - l, (0.08 * f / d).toFloat()))
+            val l = c.sx(cx - half, d); val r = c.sx(cx + half, d)
+            drawRect(look.accent, Offset(l, c.sy(0.62, d)), Size(r - l, (0.08 * f / d).toFloat()))
         }
         RunnerGame.Kind.HIGH_BEAM -> {
-            val l = sx(cx - half, d); val r = sx(cx + half, d)
+            val l = c.sx(cx - half, d); val r = c.sx(cx + half, d)
             val pw = (0.14 * f / d).toFloat()
-            drawRect(Color(0xFF59607E), Offset(l, sy(2.3, d)), Size(pw, sy(0.0, d) - sy(2.3, d)))
-            drawRect(Color(0xFF59607E), Offset(r - pw, sy(2.3, d)), Size(pw, sy(0.0, d) - sy(2.3, d)))
-            drawRect(Color(0xFFFF7A8A), Offset(l, sy(1.75, d)), Size(r - l, sy(1.15, d) - sy(1.75, d)))
-            drawRect(Color(0xFFFFC2CC), Offset(l, sy(1.5, d)), Size(r - l, (0.06 * f / d).toFloat()))
+            drawRect(Color(0xFF59607E), Offset(l, c.sy(2.3, d)), Size(pw, c.sy(0.0, d) - c.sy(2.3, d)))
+            drawRect(Color(0xFF59607E), Offset(r - pw, c.sy(2.3, d)), Size(pw, c.sy(0.0, d) - c.sy(2.3, d)))
+            drawRect(Color(0xFFFF7A8A), Offset(l, c.sy(1.75, d)), Size(r - l, c.sy(1.15, d) - c.sy(1.75, d)))
+            drawRect(Color(0xFFFFC2CC), Offset(l, c.sy(1.5, d)), Size(r - l, (0.06 * f / d).toFloat()))
         }
         RunnerGame.Kind.WALL -> box(0.0, 2.9, Color(0xFF262B45), Color(0xFF3B4266))
         RunnerGame.Kind.DRONE -> {
             val bob = if (reduced) 0.0 else sin(time * 5 + o.z) * 0.08
-            val c = Offset(sx(cx, d), sy(1.45 + bob, d))
+            val cc = Offset(c.sx(cx, d), c.sy(1.45 + bob, d))
             val r = (0.55 * f / d).toFloat()
-            drawOval(Color(0xFF59607E), Offset(c.x - r, c.y - r * 0.45f), Size(r * 2, r * 0.9f))
-            drawCircle(Color(0xFFFF8A8A), r * 0.22f, c)
-            drawLine(Color(0x99B9BFD3), Offset(c.x - r * 1.2f, c.y - r * 0.55f), Offset(c.x + r * 1.2f, c.y - r * 0.55f), r * 0.08f)
+            drawOval(Color(0xFF59607E), Offset(cc.x - r, cc.y - r * 0.45f), Size(r * 2, r * 0.9f))
+            drawCircle(Color(0xFFFF8A8A), r * 0.22f, cc)
+            drawLine(Color(0x99B9BFD3), Offset(cc.x - r * 1.2f, cc.y - r * 0.55f), Offset(cc.x + r * 1.2f, cc.y - r * 0.55f), r * 0.08f)
         }
         RunnerGame.Kind.GAP -> {
             val d2 = d + o.length
-            val p = Path().apply {
-                moveTo(sx(cx - half, d), sy(0.0, d)); lineTo(sx(cx - half, d2), sy(0.0, d2))
-                lineTo(sx(cx + half, d2), sy(0.0, d2)); lineTo(sx(cx + half, d), sy(0.0, d)); close()
-            }
-            drawPath(p, Color.Black)
-            drawPath(p, look.accent.copy(alpha = 0.7f), style = Stroke(2f))
+            c.path.rewind()
+            c.path.moveTo(c.sx(cx - half, d), c.sy(0.0, d)); c.path.lineTo(c.sx(cx - half, d2), c.sy(0.0, d2))
+            c.path.lineTo(c.sx(cx + half, d2), c.sy(0.0, d2)); c.path.lineTo(c.sx(cx + half, d), c.sy(0.0, d)); c.path.close()
+            drawPath(c.path, Color.Black)
+            drawPath(c.path, look.accent.copy(alpha = 0.7f), style = Stroke(2f))
         }
     }
 }

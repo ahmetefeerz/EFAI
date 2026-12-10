@@ -51,6 +51,10 @@ ayrıntılar [docs/QUALITY_REPORT.md](docs/QUALITY_REPORT.md).
 - **Sinematik akış:** `IDLE_ORBIT → QUESTION_RECEIVED → GRAVITATIONAL_APPROACH → WORMHOLE_TRANSIT → ANSWER_EMERGENCE → NEW_ORBIT`
   (brief'teki ORBIT_IDLE → … → ANSWER_VISIBLE akışının karşılığı);
   iptal, hata ve atlama için deterministik çıkışlar; azaltılmış hareket modunda yumuşak geçişler.
+- **Keşif modu:** iki parmakla ya da +/− ile gerçek kamera yakınlaşması; arayüz gizlenir, kamera kara
+  deliğe odaklanır, tek dokunuşla çıkılır. Kritik yakınlıkta sanatsal olay ufku girişi ve başlangıca dönüş.
+- **Sohbet gezegenleri:** konuşmalar ana sahnede küçük dünyalar; konuşma büyüdükçe kademeli büyür.
+  Gezegen düzenleyici: ad, otomatik/elle boyut, renk, yüzey, atmosfer, ışık, halka, stil (kalıcı).
 - **Grafik profilleri:** Otomatik / Ultra / Yüksek / Orta / Düşük; kare süresi, ısı ve pil
   tasarrufu sinyalleriyle histerezisli otomatik ayar; yeniden başlatmadan değişir. 3D
   başlatılamazsa 2D statik sahneye düşer, sohbet çalışmaya devam eder.
@@ -103,7 +107,7 @@ ayrıntılar [docs/QUALITY_REPORT.md](docs/QUALITY_REPORT.md).
                            Groq API
 ```
 
-Ayrıntılar: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), kararlar: [docs/DECISIONS.md](docs/DECISIONS.md).
+Ayrıntılar: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), kararlar: [docs/DECISIONS.md](docs/DECISIONS.md), kara delik fizik modeli ve sanatsal varsayımlar: [docs/BLACK_HOLE_MODEL.md](docs/BLACK_HOLE_MODEL.md). Görsel regresyon: `scripts/visual/`.
 
 ## Teknoloji ve lisanslar
 

@@ -99,7 +99,8 @@ fun StaticSceneFallback(modifier: Modifier = Modifier) {
             radius = r * 1.55f, center = c,
         )
         drawCircle(Color.Black, radius = r * 1.18f, center = c)
-        drawCircle(Color(0xFFFFF1D6), radius = r * 1.2f, center = c, style = Stroke(width = r * 0.025f))
+        // Photon ring: a faint hairline at the shadow edge, as in the 3D scene (not a bright outline).
+        drawCircle(Color(0x40FFF1D6), radius = r * 1.185f, center = c, style = Stroke(width = r * 0.012f))
         // The home planets at their rest positions (same projection the 3D scene uses).
         val bodies = PortalLayout.restProjection(size.width / size.height)
         for (i in 0 until PortalLayout.count) {

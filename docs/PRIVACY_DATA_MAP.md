@@ -10,6 +10,7 @@
 | Canlı nesneler (plan/quiz/kart/fikir/hikâye JSON) | Room | Aynı | Nesne ekranında sil / Tüm verileri sil |
 | Dünya hafızası notları | Room | Aynı | Hafıza sekmesi / Tüm verileri sil |
 | Metadata: zaman damgaları, durum, sabit/arşiv, renk/ikon, mod, orbitSeed, hata kodu | Room | Şifresiz (içerik değil) | Konuşmayla birlikte |
+| Gezegen görünümü (ad, boyut modu, renk, yüzey, atmosfer, ışık, halka, stil) | Room `planet_looks` | Ad şifreli (aynı Keystore anahtarı); diğerleri içerik değil | Gezegen düzenleyicide "Otomatiğe dön", konuşmayla birlikte, Tüm verileri sil |
 | Ayarlar, avatar, oyun rekorları | DataStore | Şifresiz (hassas değil) | Ayarları sıfırla / Tüm verileri sil |
 | Rastgele kurulum kimliği (UUID) | DataStore | Şifresiz | Tüm verileri sil yeni kimlik üretir |
 | Paylaşım için geçici görseller (kozmik fotoğraf) | `cache/share/` | Uygulama özel | Sistem önbellek temizliğinde |

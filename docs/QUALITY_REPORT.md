@@ -330,3 +330,331 @@ küçülüyor → boş liste + "Geri al" çubuğu: [`screenshots/21-delete-black
 | Oyun kare istatistiği | `dumpsys gfxinfo`, Ufuk Koşusu ~12 sn, aynı girdiler | 0.2.2: %0,56 takılan kare; 0.2.3: %1,6. İkisi de gürültü seviyesinde. Emülatör 60 Hz olduğu ve gfxinfo GL yüzeyini ölçmediği için 90/144 Hz titremesini burada göstermek mümkün değil; gerçek cihaz doğrulaması bekliyor. |
 | İmza | `apksigner verify --print-certs` | v2, sertifika SHA-256 `3501c0af…8e47ed00` (Play'e yüklenen upload anahtarıyla aynı). |
 | Güncelleme kurulumu | `adb install -r EfAi-0.2.3-release.apk` 0.2.2 üzerine | Başarılı, versionName 0.2.3, versionCode 5. |
+
+## 0.2.4 turu: Kütleçekim Sapanı, beklerken oyna — 2026-12-07
+
+Brief (AAA kara delik deneyimi) depoyla karşılaştırıldı. Gezegenli 3D sahne ve kamera arkasındakilerin
+gizlenmesi (D26), soru → yaklaşma → solucan deliği → yeni yörünge durum makinesi (D9), geri alınabilir
+"kara deliğe çekilme" silmesi, aynı renderer'la açılış sineması (D15/D17) ve Ultra/High/Medium/Low +
+Otomatik profiller zaten vardı; bu turda yeniden yazılmadı. Eklenenler: yeni yörünge oyunu ve
+yanıt beklerken oyun akışı.
+
+| Kontrol | Komut / ortam | Sonuç |
+|---|---|---|
+| Birim testleri | `./gradlew testDebugUnitTest :core:domain:test` | 170 test. İlk koşuda 2 hata: `reflexGameStartsOffline` (yeni oyun kartı Foton Yakala'yı listede aşağı itti; test, bulmaca testindeki gibi kaydırarak bulacak şekilde düzeltildi) ve `serverErrorIsShownHonestlyWithRetry` (15 sn zaman aşımı; değişmeyen akış). Düzeltmeden sonra `CriticalFlowsTest` üç ayrı koşuda (ikisi `--rerun-tasks`) 8/8 geçti. |
+| Yeni testler | `SlingshotTest` (6), `SlingshotStarsTest` (2) | Geçti. Her bölüm oyunla aynı fizikle çözülebiliyor ve 3 yıldızlık atışı var; bulunan atış 60/90/144 Hz kare akışında da kazanıyor; önizleme gerçek yolla 1e-4 içinde örtüşüyor; ilk bölümde hedefe düz atış kazanmıyor. |
+| Zorluk | Nişan ızgarası taraması (37 güç × 180 açı) | Kazanan nişan oranı bölüm başına %0,9–2,7. |
+| Lint | `./gradlew :app:lintDebug` | 0 hata. |
+| Oyun ekranı | Emülatör `efai36` (1080×2400, 60 Hz) | Bölüm 1 açıldı; sürükleyip bırakma ile atış yapıldı; sonda kara deliğe düştü, gelgit uzaması oynadı, "Tekrar dene" göründü. Mesaj başta hedef işaretin üstüne biniyordu, alta taşındı. |
+| Beklerken oyna | Emülatör, gerçek sunucu (Vercel proxy, Groq) | Uzun soru gönderildi → "Beklerken oyna" → Oyna ekranında "Yanıtın hazır · Aç" çıktı → dokununca aynı sohbet açıldı (kopya açılmadı), geri tuşu Konuş ekranına döndü. |
+| Ölçülemeyen | — | Fiziksel cihaz yok: 90/120/144 Hz akıcılık, GPU/ısı ve uzun oturum ölçümleri hâlâ yapılmadı (bkz. "Ölçüm planı"). |
+
+## Üretim öncesi denetim: oyun akıcılığı, açılış, skill yönetişimi — 2026-12-07
+
+**Ortam ve sınırlar:** Ölçümler yalnızca emülatörde alındı (`efai36`, Android 16, 1080×2400, 60 Hz, Windows
+konağı GPU'su). Gerçek cihaz değil; 90/120 Hz, termal ve pil davranışı **doğrulanmadı**. Ölçümler `benchmark`
+derleme türüyle (R8, profillenebilir) yapıldı.
+
+**Başlangıç durumu:** `main`, HEAD `ec91246`; 0.2.4 işi commit'lenmemiş olarak korundu.
+
+**Skiller: ENGELLİ.** Makinede Node.js ve npm yok (`node`, `npm`, `npx` bulunamadı). `npx skiller@latest init`
+ve `apply --dry-run` çalıştırılamadı. Mevcut durum: depoda `.claude/skills/efai-blackhole-cinematics/SKILL.md`
+var; `.agents/`, `AGENTS.md` ve skill kilit dosyası yok. Node 18+ kurulunca bu iki komutla devam edilebilir.
+
+**Oyunlar, `dumpsys gfxinfo` (her oyun ~20 sn aktif oynanış):**
+
+| Oyun | Kare | Janky | p50 | p90 | p95 | p99 |
+|---|---|---|---|---|---|---|
+| Foton Kanadı | 1222 | %0,82 | 17 ms | 20 ms | 21 ms | 27 ms |
+| Ufuk Koşusu | 1522 | %0,85 | 17 ms | 20 ms | 21 ms | 23 ms |
+| Kuasar Yolu | 1332 | %0,23 | 19 ms | 21 ms | 22 ms | 26 ms |
+| Kütleçekim Sapanı (bölüm 1) | 2747 | %0,55 | 5 ms | 17 ms | 17 ms | 18 ms |
+| Foton Yakala | 184 | %1,63 | 8 ms | 18 ms | — | — |
+| Yıldız Söndür | 701 | %0,71 | 17 ms | 18 ms | — | — |
+
+Boşta 10 sn: bulmaca 0 kare, oyun merkezi 0 kare (gereksiz çizim yok). Ana ekran boşta 301 kare, p50 6 ms,
+p95 18 ms. Yeni "janky" ölçütü %36 gösteriyor, eski ölçüt %0. Gezegen etiketleri sahneyi izlediği için her
+karede çizim var; kare süreleri bütçe içinde. Emülatörde bunun kare kaçırma mı yoksa zamanlama ölçütü mü
+olduğu ayrılamadı (**gerçek cihazda bakılmalı**).
+
+**Kök neden analizi (atrace 15 sn, Foton Kanadı ve Kuasar Yolu):**
+- Ana iş parçacığı: `Choreographer#doFrame` p50 5,4 ve 6,3 ms. Compose yeniden oluşturma 15 sn'de yalnızca
+  4 kez oldu, yani kare başına yeniden oluşturma yok.
+- GC: 15 sn'de 0–1 arka plan GC. Kare başına bellek ayırma kaynaklı takılma görülmedi.
+- RenderThread: `DrawFrames` p50 15–17 ms; bunun ~10–12 ms'si `dequeueBuffer` beklemesi. Emülatörde darboğaz
+  konak GPU'su ve tampon kuyruğu, uygulama kodu değil.
+- Oyun sırasında GLThread etkinliği 0: 3D sahne gerçekten duruyor (0.2.3 düzeltmesi doğrulandı).
+- ~~Kuasar Yolu'nda bir kez 624 ms'lik kare: emülatör GPU takılması.~~ **Düzeltme (2026-12-10):** bu yorum
+  yanlıştı. O iz yalnızca ~3,6 sn tutuyordu; CPU2/3 tamponları tam o karede bitiyordu. 624 ms bir iz kesilme
+  artefaktı. Tam kapsamlı yeni izde böyle bir kare yok (aşağıdaki bölüm). Yukarıdaki tablodaki "p50 17 ms"
+  değerleri de çoğunlukla `dequeueBuffer` geri basıncı; uygulamanın iş süresi değil.
+- **Sonuç:** Emülatörde uygulama kaynaklı takılma bulunmadı. Kullanıcının gerçek cihazda gördüğü titremenin
+  en olası nedeni, 0.2.3'te giderilen 90/120 Hz'de düzensiz fizik adımıydı (ara değerle çizim). Bu, 0.2.3
+  cihazda denenene kadar **doğrulanmadı**.
+
+**Açılıştaki koyu kuşak (kullanıcı bildirimi):** Açılış kareleri yakalandı; merkezin üstünde dikey piksel
+profili alındı (x=540).
+- Önce: gölge kenarının hemen dışında 50 piksel boyunca ~(15,30,22) koyu-yeşil, ardından sert biçimde (0,0,0).
+- Neden: Low kademenin analitik parıltısı gölge kenarında tepe yapıyor ve gölge içinde sıfıra iniyordu.
+- Düzeltme: parıltı b ≥ 1,15·b_c'den başlıyor; b_c'de ince foton halkası var, önündeki disk (1−α)⁴ ile
+  gizliyor.
+- Sonra: bant ~(6,6,6) temiz koyu, kenarda halka var; halka ön diskin üstünde görünmüyor. Ekran görüntüleriyle
+  karşılaştırıldı.
+- Bloom'lu kademelerde (Medium/High/Ultra) değişiklik yalnızca foton halkası; bu kademelerin görüntüsü bu
+  turda **gözle doğrulanmadı**.
+
+**Yaşam döngüsü:** Uygulama 3 kez arka plana alınıp geri getirildi. Çökme yok, sahne geri geldi, logcat'te
+GL hatası yok.
+
+**Kod değişiklikleri:** Kök ve sohbet ekranında sahne durumu `derivedStateOf` ile daraltıldı. "Beklerken oyna"
+ayarı akışı `remember` içine alındı; önceden her yeniden oluşturmada yeni akış kuruluyordu.
+
+**Doğrulama:** `testDebugUnitTest`, `:backend:test`, `lintDebug`, `:app:assembleBenchmark`, `:app:assembleDebug`
+başarılı; 170 test, 0 hata.
+- İlk koşuda `CriticalFlowsTest` bir kez DataStore geçici dosyasını yeniden adlandıramadı (Windows dosya
+  kilidi). Ardından 3 koşu temiz geçti.
+- Bu turda imzalı APK/AAB üretilmedi, Play'e yüklenmedi.
+
+**Doğrulanmadı:** gerçek cihaz kare süreleri, 90/120 Hz, 10 dk termal, dört grafik profilinin cihazda ölçümü,
+sohbet ve Groq hata yolları, silme/geri alma, TalkBack. Bu turda yalnızca birim ve Robolectric testleri
+kapsadı; elle uçtan uca denenmedi.
+
+## İkinci geçiş: ham iz doğrulaması, Ufuk Koşusu düzeltmesi, kod kopyalama — 2026-12-07 → 2026-12-10
+
+**Ortam:** emülatör `efai36` (Android 16, 1080×2400, **yalnız 60 Hz**, 4 vCPU, Windows konak GPU'su),
+`benchmark` derlemesi (`com.ahmetefe.efai.bench`, R8, profillenebilir), grafik profili Auto (ölçümler sırasında
+Low/Medium). Girdi `adb shell input` ile verildi. **Fiziksel cihaz bağlı değildi**; aşağıdaki her sayı emülatör
+sayısıdır. Ham veriler: `build/perf-audit-2026-12-07/` (gfxinfo, atrace `.txt.gz`, ekran görüntüleri, betikler;
+`build/` git'e girmez).
+
+**Tanımlar.**
+- *Kare bütçesi:* 60 Hz = 16,67 ms, 90 Hz = 11,1 ms, 120 Hz = 8,33 ms.
+- *Yeni jank* (`dumpsys gfxinfo` "Janky frames"): karenin bitişi FrameDeadline'ı geçti.
+- *Eski jank* (legacy): vsync kaçırma sayımı. `input` ile verilen dokunuşlar "High input latency" olarak bunu
+  şişiriyor, bu yüzden oyunlarda anlamsız.
+- *İş süresi:* framestats'ta bitiş − amaçlanan başlangıç − `dequeueBuffer` beklemesi (son 120 kare). gfxinfo
+  kare süresi 60 fps kilidinde normal olan tampon bekleme süresini de içeriyor; iş süresi bunu çıkarıyor.
+
+**1. Kuasar Yolu 623/624 ms karesi — kök neden: iz artefaktı.** Eski `plat_atrace` yalnızca ~3,6 sn tutuyordu;
+CPU2/3 tamponları 2656,34'te, tam o karede bitiyordu. Yeni iz `-b 32768` ile 12 sn tam kapsamlı (bölüm
+başlangıcı dahil):
+
+| İş parçacığı / dilim | n | p50 | p95 | p99 | maks |
+|---|---|---|---|---|---|
+| Ana `Choreographer#doFrame` | 1085 | 2,8 ms | 8,4 ms | 10,5 ms | 36,7 ms |
+| RenderThread `DrawFrames` | — | 16,4 ms | 18,3 ms | — | 37,4 ms |
+| RenderThread `dequeueBuffer` | — | 12,0 ms | — | — | — |
+
+12 sn'de 2 GC; GLThread etkinliği 0 (oyunda 3D sahne duruyor); gerçek `Compose:recompose` 17 kez.
+
+**2. Foton Kanadı "p50 17 / p95 21 ms".** Bu gfxinfo kare süresi, `dequeueBuffer` geri basıncını içeriyor. İş
+süresi p50 8,8–9,8 / p95 11,5–11,9 / maks 14,5 ms: 60 Hz bütçesinin içinde. 90 Hz'de (11,1 ms) p95 sınırda,
+120 Hz'de (8,33 ms) p50 aşılıyor. **Gerçek cihazda 90/120 Hz ölçülmedi.**
+
+**3. Ana ekran boşta: 307 kare, %36–46 yeni jank / %0 eski jank.** 10 sn'de 303 kare (sahne bilinçli olarak
+30 fps). Yeni jank 140 (%46), eski 0, kaçan vsync 0. Geç karelerin hepsi "Slow issue draw". Framestats: uygulama
+issue 1,5 ms, swap sonrası GPU 15 ms'ye kadar, dequeue ~0. Gezegen etiketleri 30 fps GL iş parçacığını izliyor;
+kareler 1/2/3 vsync aralıkla geliyor ve konak GPU'su kareyi FrameDeadline'dan geç bitiriyor. Görülebilir kare
+kaçırma yok (vsync kaçırma 0). Etiket temposunu sahneye sabitlemek ayrı bir iyileştirme (sıradaki işler).
+
+**4. Bulmaca: dokunuşsuz taban ve kontrollü dokunuşlar.** Dokunmadan 10 sn: 0 kare (×2). 8 dokunuş/10 sn:
+425 ve 424 kare, %1,88 / %1,89 yeni jank (dokunuş başına 1 geç kare). Geç karelerde UI 0,7–1,9 ms, issue
+1,3–4 ms, swap→bitiş 11–14 ms: konak GPU'su, uygulama kodu değil.
+
+**5. Altı oyun, gfxinfo framestats (2 tekrar).**
+
+| Oyun | Tekrar | Kare / süre | fps | Yeni jank | Maks | İş süresi p50/p95/maks |
+|---|---|---|---|---|---|---|
+| Foton Kanadı | r1 | 568 / 9 sn | 60,6 | 1 (%0,18) | 30 ms | 9,8 / 11,9 / 13,1 |
+| Foton Kanadı | r2 | 565 / 9 sn | 60,6 | 0 | 31 ms | 8,8 / 11,5 / 14,5 |
+| Kuasar Yolu | r1 | 554 / 9 sn | 59,7 | 1 (%0,18) | 48 ms | 9,3 / 11,3 / 15,9 |
+| Kuasar Yolu | r2 | 556 / 9 sn | 59,7 | 2 (%0,36) | 48 ms | 13,6 / 16,6 / 20,9 |
+| Kütleçekim Sapanı | r1 | 795 / 13 sn | 59,7 | 2 (%0,25) | 19 ms | — |
+| Kütleçekim Sapanı | r2 | 796 / 13 sn | 59,7 | 4 (%0,50) | 31 ms | — |
+| Foton Yakala (refleks) | r1 | 567 / 9 sn | 59,7 | 2 (%0,35) | 19 ms | — |
+| Foton Yakala (refleks) | r2 | 577 / 10 sn | 59,6 | 4 (%0,69) | 34 ms | — |
+| Yıldız Söndür (bulmaca, 8 dokunuş) | r1/r2 | 425 / 424, 10 sn | 41,4 | 8 (%1,9) | 19 ms | — |
+| Ufuk Koşusu — önce | r3/r4 | 780 / 771, 15 sn | 50,8 | 9 (%1,15) / 14 (%1,82) | 350 ms | p95 ~35 |
+| Ufuk Koşusu — sonra | r1/r2 | 687 / 676, 15 sn | 45,7 | 6 (%0,87) / 12 (%1,78) | 65 ms / tek ≥550 ms | p95 18,9 / 18,1 |
+| Ufuk Koşusu — sonra, AOT `speed` | r1/r2 | — | — | 6 (%0,87) / 6 (%0,87) | 42 / 48 ms | p95 18,6 / 18,4 |
+
+Ufuk Koşusu'nda fps farkı senaryo zamanlamasından (yeniden başlatma ekranında çizim yok). Karşılaştırma için
+iş süresi ve iz verisi esas.
+
+**6. Ufuk Koşusu darboğazı ve düzeltme.** Önceki izde `doFrame` p50 12,4 / p95 27,4 / p99 38,6 / maks 52,8 ms,
+15 sn'de 4 GC; her karede yeni `Brush`, `Path` ve sıralama listeleri ayrılıyordu. `RunnerDrawCache`
+(`feature/games/.../RunnerScreen.kt`): fırçalar bölge/boyut/renk değişince yeniden kuruluyor, `Path`'ler
+`rewind()` ile yeniden kullanılıyor, derinlik sırası ayırma yapmadan diziyle tutuluyor. Sonra: `doFrame` p50
+11,9 / p95 15,0 / p99 21,0 / maks 33,2 ms; `DrawFrames` p95 19,4 / p99 27,6 ms; GC 4 → 1. Görüntü ekran
+görüntüsüyle karşılaştırıldı (`screens/runnerFIX_play.png`).
+- Kalan uzun kare (32 sn izde 115 ms): RenderThread 113 ms `dequeueBuffer`'da bekledi, CPU'lar boştaydı; aynı
+  anda JIT iş parçacığı 114 ms çalıştı ve HwcPresentDisplay vsync başına ~9 ms sürdü. Emülatör kompozitörü ve
+  JIT. AOT (`cmd package compile -m speed`) ile maks 42/48 ms'ye indi. Depoda Baseline Profile yok;
+  eklenmesi önerilir (sıradaki işler).
+
+**7. Oyun sırasında "canlı sahne".** Oyunlar opak ve `SceneFocus.COVERED` ayarlıyor; sahne görünmüyor ve
+GLThread 0. Görünmeyen sahneyi çizmek yalnızca pil ve ısı harcar. Mevcut davranış (duraklat) korundu.
+
+**8. Grafik profilleri (emülatör ekran görüntüleri).** `build/profiles_ultra_high_medium_low.png`. Dördünde de
+gölge, foton halkası ve diskin deliğin üstünden/altından geçen görüntüsü var; x=540, y=760/800 pikseli dördünde de
+(0,0,0). Medium/Low'da mercek yayında basamaklı kenar var: render ölçeği 0,58/0,44. Önce/sonra koyu kuşak:
+`build/blackhole_top_before_after.png`. Renderer durum satırı tüm profillerde "~29 FPS" gösteriyor çünkü ayarlar
+açıkken okundu; bu bir ölçüm değil.
+
+**9. Sohbet hata akışı (emülatör, sunucusuz `benchmark`).** Hata hemen görünüyor, "Tekrar dene" var, sahne
+sakin. Yaklaşma/solucan deliği/yanıt yörüngesi bu turda gözle **doğrulanmadı** (sunucu gerekiyor).
+
+**10. DataStore test kararsızlığı.** İzole tekrar: 0/300 (6 düzenlemeli 150 koşu %TEMP%'te, 150 `build/tmp`'de).
+Tam koşular (`testDebugUnitTest lintDebug --rerun-tasks`): 3 koşudan 1'inde `:app:testDebugUnitTest` 1 test
+hatası verdi; rapor sonraki koşuyla üzerine yazıldığı için hangi test olduğu kaydedilemedi. Ardından
+`:app:testDebugUnitTest --rerun-tasks` 4 koşu: 4/4 geçti (5. ve 6. koşu benim yarım kalan düzenlememin derleme
+hatasıyla düştü; test hatası değil). Kök neden **kanıtlanmadı**; fikstür değiştirilmedi.
+
+**11. Kod blokları ve kopyalama (bu turun kullanıcıya görünen ana işi).** Önce: kod bloklarında kopyala düğmesi
+yoktu (yalnızca tüm mesajı ham Markdown olarak kopyalama). Listeye girintili fence'ler girintiyle kopyalanıyordu,
+dört ters tırnaklı bir bloğun içindeki üç ters tırnaklı satırlar bloğu erken kapatıyordu, son satırdaki boşluklar siliniyordu,
+bağlantılar düz metindi. Pano yazımı başarısız olsa da "Kopyalandı" deniyordu.
+- `Markdown.parse`: CommonMark'a yakın fence kuralları. Açılıştan uzun veya eşit, bilgi dizesi olmayan aynı
+  karakterli satır kapatır; `~~~` destekleniyor; yalnızca fence'in kendi girintisi çıkarılıyor; içerik başka
+  değişmiyor (sekme, sondaki boşluk, boş satır, Unicode).
+- `RichText` kod bloğu: dil etiketi ve "Kodu kopyala" düğmesi seçilebilir metnin dışında bir başlıkta. Düğme
+  yalnızca kodu kopyalıyor ve 2 sn "Kod kopyalandı" / "Kopyalanamadı" gösteriyor (TalkBack canlı bölge).
+  120 satırdan uzun bloklarda önce önizleme var, kopyalama her zaman tamamını alıyor.
+- `copyPlainText`: panoya yazıp geri okuyor. Farklı veya eksikse başarısız sayıyor. Mesaj kopyalama da bunu
+  kullanıyor.
+- Bağlantılar: `[etiket](https://…)` ve çıplak http(s) adresleri dokununca açılan bağlantı oluyor; diğer
+  şemalar düz metin.
+- Son tamamlanan metin yanıtı için "Yeniden üret" düğmesi eklendi. Nesneye dönüşmüş yanıtlarda yok.
+- Testler: `MarkdownTest` (+5), `ChatRepositoryTest.regenerateReplacesOnlyAFinishedTextAnswerWhenAsked`,
+  `CriticalFlowsTest.codeBlockCopyIsVerbatim`. Robolectric'te iki bloklu yanıtta düğmeye basılıyor; panodaki
+  metnin bloğun içeriğiyle birebir aynı olduğu doğrulanıyor.
+- Emülatörde gerçek yanıtla (debug derlemesi, Vercel proxy'si, Fast): kod bloğu dil etiketi ve "Copy code"
+  düğmesiyle çiziliyor, uzun satır yatay kayıyor. Düğmeye basınca "Code copied" görünüyor; Android'in pano
+  önizlemesi `fun reverseString(input: String): String {` ile başlıyor, fence ve etiket yok.
+  `build/perf-audit-2026-12-07/screens/codeblock_chat.png`, `codeblock_copied.png`.
+
+**Son doğrulama (2026-12-10, son düzenlemelerden sonra):**
+- `testDebugUnitTest :backend:test lintDebug :app:assembleDebug :app:assembleBenchmark` çıkış kodu 0.
+- `--rerun-tasks` ile testler ve `:core:domain:test :shared:protocol:test --rerun`: **177 test, 0 hata** (app 9,
+  backend 41, core:data 17, core:domain 99, protocol 11).
+- APK'lar: `app/build/outputs/apk/debug/app-debug.apk` (debug imzalı),
+  `app/build/outputs/apk/benchmark/app-benchmark.apk` (debug imzalı, profillenebilir). İmzalı sürüm APK/AAB
+  **üretilmedi**; commit, push ve yayın yapılmadı.
+
+**Fiziksel cihaz test matrisi (yapılmadı; cihaz gerekiyor):**
+
+| Ekran Hz | Profil | Senaryo | Süre | Ölçüm |
+|---|---|---|---|---|
+| 60 / 90 / 120 | Low, Medium, High, Ultra | ana ekran boşta, soru → solucan deliği → yanıt | 60 sn × 3 | `dumpsys gfxinfo <paket> framestats` |
+| 60 / 90 / 120 | Auto | altı oyunun her biri | 30 sn × 2 | framestats + `atrace -b 32768 -t 15 gfx view sched freq` |
+| en yüksek Hz | Ultra, sonra Auto | ana ekran + sohbet döngüsü | 10 dk | `dumpsys thermalservice`, `dumpsys battery`, kare süresi eğilimi |
+| — | Auto | arka plan/ön plan ×5, ekran döndürme, TalkBack ile kod kopyalama | — | logcat GL hatası, çökme |
+
+## Üçüncü geçiş: Skiller, sinematik akış, Low/Medium kenar yumuşatma, Baseline Profile — 2026-12-10
+
+**Ortam:** Emülatör `efai36` (Android 16, 60 Hz). Fiziksel cihaz yok; tüm sayılar emülatör sayısı.
+
+**Skiller.** Node.js 26.15.0 (winget `OpenJS.NodeJS.LTS`, hash doğrulandı) ve npm 11.21.3 kuruldu.
+- `skiller@0.11.1` (udecode, MIT) paket bilgisi kontrol edildi. `init`, `AGENTS.md` ve `.agents/skiller.toml`
+  oluşturdu. `AGENTS.md` proje kurallarıyla dolduruldu; ajanlar `claude-code` ve `codex` ile sınırlandı.
+- `apply --dry-run`, `.claude/skills`'i `.gitignore`'a ekleyecekti. `apply --no-gitignore` ise skill
+  klasörlerini sembolik bağlantıya çevirdi ve SKILL.md ön bilgisini yeniden yazdı.
+- Orijinaller kaynaklarından geri yüklendi: `efai-ascension` 8a76265d…, `efai-blackhole-cinematics`
+  6ba06b4f…, ikisi de doğrulandı. `apply` çıktısı tutulmadı (D32).
+
+**Sinematik sohbet akışı (debug derlemesi, gerçek proxy, Fast).** Gönderimden sonraki 14 kare yakalandı:
+`build/perf-audit-2026-12-07/screens/flow/flow_sheet.png`.
+- Boşta yörünge.
+- Yaklaşma: kamera deliğe dalıyor.
+- Solucan deliği: radyal ışık izleri.
+- Yanıt: yeni yörünge, disk farklı açıda.
+
+Yanıt metni tünel sürerken de okunuyor; "Geçişi atla" ve "Beklerken oyna" görünüyor; durdur düğmesi
+yanıt bitince mikrofona dönüyor. Akış takılmadan tamamlandı.
+
+**Low/Medium kenar yumuşatma (D34).** Önce/sonra, aynı derleme ve sahne:
+- Low'un mercek yayındaki taramalı moiré ve basamaklı kenar giderildi. Foton halkası en az bir piksel
+  genişliğinde.
+- Dört profil aynı kompozisyonu koruyor: gölge, halka, diskin üstten ve alttan görüntüsü, alt yay.
+- Görüntüler `build/perf-audit-2026-12-07/screens/aa/` (`aa_zoom_low2.png`, `final_profiles.png`).
+- Ek GPU maliyeti yok (aynı tek doku okuması); kare süresi ayrıca ölçülmedi.
+
+**Ana ekran etiket temposu.** Etiketler yalnızca GL iş parçacığı yeni bir izdüşüm yayınlayınca yeniden
+çiziliyor (30 fps). Emülatördeki "yeni jank" ölçütü konak GPU'sunun bu çizimleri geç bitirmesinden geliyor;
+kaçan vsync 0. Uygulamada görünür bir kusur bulunmadı; kod değiştirilmedi. Gerçek cihazda bakılmalı.
+
+**Baseline Profile (D33).** `:app:generateReleaseBaselineProfile` emülatörde çalıştı.
+- 28 016 kural; altı oyunun ekranlarını ve ana sahneyi kapsıyor (RunnerScreen 106, SlingshotScreen 137,
+  GamesScreens 273, HomeScreen 225 kural).
+- Sohbet ekranı kapsanmadı: üretici Compose metin alanına yazamadı.
+- APK'da `assets/dexopt/baseline.prof` (11,7 KB).
+- Soğuk açılış (`am start -W`, 5 tekrar): profilsiz (JIT) 520/531/547/486/489 ms, profilli 502/519/502/511/466 ms.
+  Ortanca 520 → 502 ms (~%3).
+- Ufuk Koşusu (14 sn, aynı senaryo): en uzun kare 30 ms profilsiz, 29 ms profilli. Önceki 115 ms'lik JIT
+  karesi bu koşuda iki derlemede de oluşmadı; oyun içi fark ölçülemedi. Profilli derlemenin ilk koşusu
+  geçersiz (ilk açılış tanıtımı gezinmeyi engelledi).
+- Emülatörün hızlı konak CPU'sunda kazanç küçük; gerçek telefonda ölçülmedi.
+
+**Test kararsızlığı: kök neden bulundu ve giderildi.** Tam koşuda yeniden oluştu, bu sefer rapor korundu.
+- Test: `CriticalFlowsTest.avatarEditorChangesApplyImmediately`.
+- Hata: DataStore'un atomik yeniden adlandırması (`…preferences_pb.tmp` → `…preferences_pb`, %TEMP%) içinde
+  `java.nio.file.AccessDeniedException`. Editör art arda yazıyor; Windows, hedef dosya başka bir süreç
+  tarafından (örneğin antivirüs taraması) açık tutulurken üzerine yeniden adlandırmaya izin vermiyor.
+  Android'deki rename bu duruma düşmüyor; yalnızca test ortamı sorunu.
+- Düzeltme: test uygulaması DataStore'u Okio `FakeFileSystem` (bellek içi) üzerinde kuruyor. Disk ve
+  antivirüs devreden çıkıyor; DataStore kodu aynı kalıyor.
+- Ayrıca başarısız birim testleri artık adlarını ve tam yığın izini derleme günlüğüne yazıyor.
+- Doğrulama: `:app:testDebugUnitTest --rerun` art arda 6 koşu, 6/6 temiz. Ardından tam koşu (`--rerun-tasks`):
+  `testDebugUnitTest :core:domain:test :shared:protocol:test :backend:test lintDebug :app:assembleDebug
+  :app:assembleBenchmark` çıkış 0. **177 test, 0 hata**: app 9, backend 41, core:data 17, core:domain 99,
+  protocol 11.
+
+## Keşif modu ve sohbet gezegenleri (0.3.0) — 2026-12-10
+
+**Otomatik kontroller.** `testDebugUnitTest :core:domain:test :shared:protocol:test :backend:test lintDebug
+:app:assembleDebug :app:assembleBenchmark` çıkış 0, lint temiz. Ardından eklenen editör testiyle
+`:app:testDebugUnitTest` 10/10. **199 test, 0 hata**: app 10, backend 41, core:data 22, core:domain 115,
+protocol 11.
+- Yeni domain testleri (`ExplorationTest`, `PlanetSizingTest`): zoom sınırları, giriş/çıkış histerezisi,
+  kritik eşik ve girişten sonra ORBIT'e dönüş, yayın yumuşaklığı ve 30/60/120 Hz'de aynı sonuca yakınsaması,
+  tohumdan sabit yörünge (başka gezegen eklenince kımıldamıyor), ev kamerasında görünürlük, seçim sırası,
+  kademeli boyut, elle boyutun otomatik büyümeyle ezilmemesi.
+- Yeni veri testleri (`PlanetRepositoryTest`): görünümün kaydedilip okunması (ad şifreli), istatistiklerin
+  yalnızca bitmiş mesajlardan sayılması, silmeyle temizlenme, Keystore uzunluk tahmini, v1 → v2 göçü.
+- Yeni arayüz testi (`CriticalFlowsTest.planetEditorPersistsManualSizeAndSurface`): sohbet menüsü →
+  editör → Elle + Lav → veritabanında ikisi de kayıtlı.
+  - **Bu test gerçek bir hata buldu:** art arda iki hızlı düzenlemede ikincisi, veritabanından henüz
+    dönmemiş eski değerin üstüne kuruluyor ve ilkini siliyordu. Düzeltme: editör, kaydı bitmemiş son değeri
+    tutuyor ve yazmalar sırayla (Mutex) yapılıyor.
+
+**Emülatör (`efai36`, debug APK, gözle).**
+- İlk derleme 3D yerine yedek 2D sahneyi açtı: `portal.frag` içinde `vnoise3` iki kez tanımlıydı (shader
+  derleme hatası). Ortak tanım kullanıldı; düzeltildi. Yedek sahnenin devreye girmesi, çökme olmadan sohbetin
+  çalışmaya devam ettiğini de gösterdi.
+- Fransızca kaynak derlenemiyordu (yeni metinlerdeki kesme işareti). Tipografik kesme işaretine geçildi.
+- **Yakınlaşma:** + düğmesiyle kamera kara deliğe yaklaşıyor. Eşikte kapılar, etiketler, avatar, parçacıklar,
+  sohbet gezegenleri ve yazma alanı yumuşakça kayboluyor; "Keşif modu / Keşiften çık / Daha da yaklaş: olay
+  ufku" göstergesi beliriyor. Pinch emülatörde `adb` ile denenemedi (çok parmak yok); kod yolu düğmelerle
+  aynı (`zoomBy` ve `zoomStep` aynı yayı sürüyor).
+- **Çıkış:** "Keşiften çık" tek dokunuşla başlangıç görünümünü eksiksiz geri getiriyor (kapılar, etiketler,
+  avatar, gezegenler, yazma alanı).
+- **Olay ufku girişi:** 1/5 hızda kare kare yakalandı (geliştirici bayrağı `EfAiSlowMo`). Sıra: yaklaşma →
+  foton halkası vurgusu → ufuk ekranı dolduruyor → açılış dalışı → başlangıç sahnesi, zoom 1. Sert kesme
+  görülmedi.
+- **Sohbet gezegenleri:** mevcut 5 konuşma kapıların arkasında, diskin üstünde görünüyor, gölgenin arkasına
+  düşmüyor. Erişilebilirlik ağacında "Sohbet gezegeni" düğmeleri var. Basılı tutma editörü açıyor.
+  Editörde Elle boyut + Lav + Halkalar → ana sahnede gezegen hemen büyüdü, lav yüzeyli ve halkalı.
+- **Kalıcılık:** uygulama tamamen kapatılıp açıldı; gezegen aynı yörüngede, aynı görünümle geldi.
+
+**Dört profil (emülatör, `EfAiTier*` ile sabit, Gradle kapalıyken, `EfAiPerf` ~6 sn pencere).**
+
+| Profil | Çözünürlük | Yörünge fps / work p95 | Keşif fps / work p95 |
+|---|---|---|---|
+| Ultra | 918×2040 | 30.7 / 32.1 ms | 35.6 / 21.3 ms |
+| High | 777×1726 | 31.5 / 31.1 ms | 33.1 / 20.7 ms |
+| Medium | 625×1391 | 29.5 / 26.6 ms | 29.9 / 17.4 ms |
+| Low | 475×1055 | 30.0 / 21.8 ms | 30.0 / 16.9 ms |
+
+- Keşif modu her profilde yörüngeden daha ucuz: gizlenen cisimler çizilmiyor, parçacıklar kapalı.
+- Emülatör yazılım/konak GPU'sudur; bu sayılar gerçek telefon performansı değildir, yalnızca göreli karşılaştırma.
+  Gerçek cihazda ölçülmedi.

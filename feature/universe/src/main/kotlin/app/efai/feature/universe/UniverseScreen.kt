@@ -64,6 +64,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -123,6 +124,7 @@ data class UniverseActions(
     val back: () -> Unit,
     val openConversation: (String) -> Unit,
     val openObject: (String) -> Unit,
+    val editPlanet: (String) -> Unit = {},
 )
 
 fun planetColor(hue: Float): Color = Color.hsv((hue * 360f) % 360f, 0.55f, 0.95f)
@@ -244,6 +246,7 @@ private fun PlanetsTab(vm: UniverseViewModel, actions: UniverseActions, scene: B
                     ConversationRow(p, onOpen = { actions.openConversation(id) },
                         onRename = { renameFor = p.conversation }, onPin = { vm.pin(p.conversation) },
                         onArchive = { vm.archive(p.conversation) }, onPlanet = { vm.planet(p.conversation) },
+                        onEditPlanet = { actions.editPlanet(id) },
                         onDelete = { cx, cy ->
                             if (consuming.put(id, true) == null) scene.onConversationConsumed(p.look.hue, cx, cy)
                         },
@@ -267,7 +270,7 @@ private fun PlanetsTab(vm: UniverseViewModel, actions: UniverseActions, scene: B
 @Composable
 private fun ConversationRow(
     p: PlanetItem, onOpen: () -> Unit, onRename: () -> Unit, onPin: () -> Unit,
-    onArchive: () -> Unit, onPlanet: () -> Unit,
+    onArchive: () -> Unit, onPlanet: () -> Unit, onEditPlanet: () -> Unit,
     /** Starts the pull into the hole from the row's centre (viewport fractions). */
     onDelete: (Float, Float) -> Unit,
     consuming: Boolean, reducedMotion: Boolean, onConsumed: () -> Unit,
@@ -328,6 +331,7 @@ private fun ConversationRow(
                     DropdownMenuItem(text = { Text(stringResource(R.string.action_rename)) }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, onClick = { menu = false; onRename() })
                     DropdownMenuItem(text = { Text(stringResource(if (c.pinned) R.string.action_unpin else R.string.action_pin)) }, leadingIcon = { Icon(Icons.Filled.PushPin, null) }, onClick = { menu = false; onPin() })
                     DropdownMenuItem(text = { Text(stringResource(if (c.savedAsPlanet) R.string.uni_unplanet else R.string.chat_save_planet)) }, leadingIcon = { Icon(Icons.Filled.Public, null) }, onClick = { menu = false; onPlanet() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.planet_edit)) }, leadingIcon = { Icon(Icons.Filled.Palette, null) }, onClick = { menu = false; onEditPlanet() })
                     DropdownMenuItem(
                         text = { Text(stringResource(if (c.archived) R.string.action_unarchive else R.string.action_archive)) },
                         leadingIcon = { Icon(if (c.archived) Icons.Filled.Unarchive else Icons.Filled.Archive, null) }, onClick = { menu = false; onArchive() },

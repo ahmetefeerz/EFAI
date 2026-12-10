@@ -27,7 +27,7 @@ if (providers.gradleProperty("efai.jvmOnly").orNull != "true") {
     listOf(
         ":app", ":core:designsystem", ":core:data", ":core:scene",
         ":feature:home", ":feature:chat", ":feature:universe", ":feature:games",
-        ":feature:avatar", ":feature:settings",
+        ":feature:avatar", ":feature:settings", ":baselineprofile",
     ).forEach { path ->
         // Only include modules that exist on disk (keeps partial checkouts configurable).
         if (file(path.removePrefix(":").replace(':', '/')).resolve("build.gradle.kts").exists()) include(path)

@@ -10,6 +10,10 @@ import app.efai.domain.model.PowerMode
 import app.efai.domain.scene.BlackHoleSceneController
 import app.efai.domain.scene.CinematicEvent
 import app.efai.domain.scene.DeviceClass
+import app.efai.domain.scene.ExplorationMode
+import app.efai.domain.scene.ExplorationPolicy
+import app.efai.domain.scene.PlanetOrbits
+import app.efai.domain.scene.ScenePlanet
 import app.efai.domain.scene.IntroPhase
 import app.efai.domain.scene.IntroSequence
 import app.efai.domain.scene.IntroVariant
@@ -79,6 +83,18 @@ class SceneEngine(val deviceClass: DeviceClass) : BlackHoleSceneController {
     /** Camera distance when inspection began (set by the renderer) so zoom limits have no dead zone. */
     @Volatile internal var inspectBaseDistance = 20f
 
+    // Home zoom / black-hole exploration (written by the UI, followed by the renderer's spring).
+    @Volatile internal var homeZoom = 1f
+    /** Mirror of the renderer's exploration mode, for routing gestures (the renderer owns it). */
+    @Volatile internal var exploration = ExplorationMode.ORBIT
+    /** Exploration orbit around the hole (drag while exploring): radians / degrees. */
+    @Volatile internal var exploreYaw = 0f
+    @Volatile internal var explorePitchDeg = 0f
+    @Volatile internal var planets: List<ScenePlanet> = emptyList()
+    @Volatile internal var planetsVersion = 0L
+    @Volatile internal var planetProj: FloatArray? = null
+    @Volatile internal var planetProjVersion = 0L
+
     internal val mutableStatus = MutableStateFlow(SceneStatus())
     override val status: StateFlow<SceneStatus> = mutableStatus
 
@@ -127,6 +143,16 @@ class SceneEngine(val deviceClass: DeviceClass) : BlackHoleSceneController {
 
     override fun look(dYaw: Float, dPitch: Float) {
         interact()
+        when (exploration) {
+            // Exploring: the drag circles the camera around the hole instead of turning the view away.
+            ExplorationMode.EXPLORING -> {
+                exploreYaw -= dYaw * EXPLORE_YAW_GAIN
+                explorePitchDeg = (explorePitchDeg - dPitch * EXPLORE_PITCH_GAIN).coerceIn(-EXPLORE_MAX_PITCH, EXPLORE_MAX_PITCH)
+                return
+            }
+            ExplorationMode.HORIZON_ENTRY -> return
+            ExplorationMode.ORBIT -> Unit
+        }
         lookHeld = true
         lookRecenterAtMs = 0L
         lookYaw += dYaw
@@ -136,6 +162,35 @@ class SceneEngine(val deviceClass: DeviceClass) : BlackHoleSceneController {
     override fun releaseLook() { lookHeld = false; lookReleasedAtMs = now() }
 
     override fun recenterLook() { lookHeld = false; lookRecenterAtMs = now() }
+
+    override fun zoomBy(factor: Float) {
+        if (exploration == ExplorationMode.HORIZON_ENTRY) return
+        interact(); homeZoom = ExplorationPolicy.pinch(homeZoom, factor)
+    }
+    override fun zoomStep(zoomIn: Boolean) {
+        if (exploration == ExplorationMode.HORIZON_ENTRY) return
+        interact(); homeZoom = if (zoomIn) ExplorationPolicy.stepIn(homeZoom) else ExplorationPolicy.stepOut(homeZoom)
+    }
+    override fun endZoom(velocity: Float) {
+        if (exploration == ExplorationMode.HORIZON_ENTRY) return
+        interact(); homeZoom = ExplorationPolicy.fling(homeZoom, velocity)
+    }
+    override fun exitExploration() {
+        if (exploration == ExplorationMode.HORIZON_ENTRY) return
+        interact()
+        homeZoom = 1f; exploreYaw = 0f; explorePitchDeg = 0f
+        recenterLook()
+    }
+    override fun setConversationPlanets(planets: List<ScenePlanet>) {
+        val p = planets.take(PlanetOrbits.MAX_SHOWN)
+        if (p != this.planets) { this.planets = p; planetsVersion++ }
+    }
+    override fun readPlanets(out: FloatArray): Long {
+        val b = planetProj ?: return 0L
+        val v = planetProjVersion
+        b.copyInto(out, 0, 0, minOf(b.size, out.size))
+        return v
+    }
 
     override fun readBodies(out: FloatArray): Long {
         val b = bodies ?: return 0L
@@ -218,7 +273,13 @@ class SceneEngine(val deviceClass: DeviceClass) : BlackHoleSceneController {
         inspectActive = false; inspectZoom = 1f; inspectYaw = 0f; inspectPitchDeg = 0f
     }
 
-    companion object { const val MAX_LOOK_PITCH = 0.6f }
+    companion object {
+        const val MAX_LOOK_PITCH = 0.6f
+        /** A full-width drag circles ~140° around the hole; a full-height drag tilts ~50°. */
+        const val EXPLORE_YAW_GAIN = 1.0f
+        const val EXPLORE_PITCH_GAIN = 70f
+        const val EXPLORE_MAX_PITCH = 28f
+    }
 
     override fun pause() { events += CinematicEvent.Pause }
     override fun resume() { events += CinematicEvent.Resume; interact() }

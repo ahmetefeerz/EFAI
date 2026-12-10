@@ -12,14 +12,36 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import app.efai.domain.scene.PlanetOrbits
+import app.efai.domain.scene.ScenePlanet
+import app.efai.domain.scene.toScenePlanet
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+
+/** One conversation planet on the home screen: what to open, what (if anything) to print, how to draw it. */
+data class HomePlanet(val conversationId: String, val label: String?, val scene: ScenePlanet)
 
 class HomeViewModel(private val services: EfAiServices) : ViewModel() {
 
     val connection: StateFlow<ConnectionState> = services.connection.state
 
     val settings = services.settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * Conversation planets of the home scene, in the stable order the renderer keeps. A label is
+     * shown only for a planet the user named, or with conversation titles allowed in the map.
+     */
+    val planets: StateFlow<List<HomePlanet>> = combine(
+        services.planets.observePlanets(),
+        services.settings.settings.map { it.hideTitlesInMap }.distinctUntilChanged(),
+    ) { list, hideTitles ->
+        PlanetOrbits.select(list).map { p ->
+            HomePlanet(p.conversationId, p.appearance.name ?: if (hideTitles) null else p.title.ifBlank { null }, p.toScenePlanet())
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** "Silent companionship" focus timer: remaining seconds, or null when not running. */
     private val _focusRemaining = MutableStateFlow<Int?>(null)

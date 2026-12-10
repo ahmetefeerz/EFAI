@@ -134,6 +134,22 @@ class ChatRepositoryTest {
         assertEquals(MessageStatus.COMPLETE, msgs.last().status)
     }
 
+    @Test fun regenerateReplacesOnlyAFinishedTextAnswerWhenAsked() = runBlocking<Unit> {
+        chatHandler = { HttpStatusCode.OK to "event: delta\ndata: {\"text\":\"ilk\"}\n\nevent: done\ndata: {}\n\n" }
+        val r = repo()
+        val c = r.createConversation()
+        r.send(c.id, "soru")
+        r.awaitIdle(c.id)
+        // A plain retry never throws away a finished answer.
+        assertEquals(null, r.retry(c.id))
+        chatHandler = { HttpStatusCode.OK to "event: delta\ndata: {\"text\":\"ikinci\"}\n\nevent: done\ndata: {}\n\n" }
+        assertNotNull(r.retry(c.id, regenerate = true))
+        r.awaitIdle(c.id)
+        val msgs = r.messagesOnce(c.id)
+        assertEquals(listOf("soru", "ikinci"), msgs.map { it.content })
+        assertEquals(MessageStatus.COMPLETE, msgs.last().status)
+    }
+
     @Test fun cancelKeepsPartialMarkedCancelled() = runBlocking<Unit> {
         gate = CompletableDeferred()
         chatHandler = { HttpStatusCode.OK to "event: delta\ndata: {\"text\":\"x\"}\n\nevent: done\ndata: {}\n\n" }

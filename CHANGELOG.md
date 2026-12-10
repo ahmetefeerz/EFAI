@@ -4,6 +4,78 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/), sürümleme: SemVer.
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-10
+
+0.2.4 hiç yayınlanmadı; değişiklikleri bu sürümde.
+
+### Eklendi — Keşif modu ve sohbet gezegenleri
+- **Kara deliği keşfet:** İki parmakla ya da +/− düğmeleriyle gerçek kamera yakınlaşması. Belli bir
+  yakınlıktan sonra keşif modu: arayüz ve gezegenler yumuşakça gizlenir, kamera kara deliğe odaklanır, tek
+  parmakla etrafında dönülür. Tek dokunuşla çıkış her şeyi geri getirir.
+- **Olay ufku girişi:** Kritik yakınlıkta kısa bir çekim, güçlenen foton halkası ve açılış dalışı; ardından
+  başlangıç sahnesi. Sanatsal bir geçiş; atlanabilir; azaltılmış harekette sade hali.
+- **Sohbet gezegenleri:** Konuşmalar ana sahnede küçük dünyalar olarak görünür, konuşma büyüdükçe kademeli
+  büyür. Dokununca açılır, basılı tutunca düzenlenir.
+- **Gezegen düzenleyici:** ad, otomatik/elle boyut, renk, beş yüzey, atmosfer, ışık, halka, stil. Kalıcı
+  (Room v2, ad şifreli); otomatik büyüme elle seçilen boyutu asla ezmez.
+
+### Değişti — kara delik görsel restorasyonu
+- **Foton halkası fiziksel:** Gölgenin çevresine boyanmış, her yönde aynı parlaklıktaki gri halka ve cevap
+  anındaki ikinci halka kaldırıldı. Yerine, iç diskin kendi ışığından gelen, yaklaşan tarafta parlak, çok
+  ince, öndeki diskin örttüğü tek halka geldi.
+- **Daha doğru merceklenme:** Işın integratörü velocity Verlet'e geçti (aynı maliyet). Merceklenmiş disk
+  görüntüsünün konum hatası ~20 kat azaldı. Alt yaydaki testere dişi kenar giderildi. Dört kalite profili
+  artık aynı geometriyi gösteriyor.
+- **0.2.3'ün disk netliği geri geldi:** Doğrudan disk görüntüsündeki gereksiz yumuşatma kaldırıldı.
+  Low/Medium filamentleri keskin, moiré yok.
+- Sohbet ekranında 3D avatar artık üst çubuğun arkasına binmiyor; bu görünümde gizleniyor.
+- 3D desteklenmeyen cihazlardaki yedek sahnede foton halkası da ince ve soluk.
+
+### Eklendi (geliştirici)
+- Görsel regresyon: `scripts/visual/` (deterministik kare yakalama, eşikli karşılaştırma, integratör
+  doğruluk testi) ve `docs/visual-baseline/`.
+- `docs/BLACK_HOLE_MODEL.md`: neyin fiziksel, neyin sanatsal yorum olduğu.
+- Baseline Profile artık sohbet, konuşma listesi ve ayarları da kapsıyor.
+
+
+### Eklendi
+- **Kütleçekim Sapanı** (yeni mini oyun, 8 bölüm): sonda bir kez fırlatılıyor; kara delik ve gezegenler
+  (bazıları yörüngede dönüyor) rotayı büküyor. Geri çekip bırakarak veya erişilebilir açı/güç düğmeleriyle
+  nişan alınıyor. Yolun ilk kısmı noktalarla gösteriliyor; yardımlı modda daha uzun gösteriliyor. Olay
+  ufkuna düşen sonda ani yok olmak yerine gelgitle uzayıp halkaya karışıyor. Bölüm yıldızları (1 + toplanan
+  parça) cihazda saklanıyor; "Yörünge ustası" başarımı eklendi. Her bölümün çözülebilir olduğu ve 3 yıldızlık
+  atışın bulunduğu, oyunla aynı fizikle birim testinde doğrulanıyor.
+- **Beklerken oyna:** yanıt yazılırken sohbette "Beklerken oyna" düğmesi görünüyor (oyunlar açıksa). İstek
+  uygulama kapsamında sürüyor; yanıt gelince oyunun üstünde "Yanıtın hazır · Aç" işareti 10 sn görünüyor
+  (TalkBack'e duyuruluyor), oyunu durdurmuyor ve kontrolleri kapatmıyor.
+- `efai-blackhole-cinematics` skill dosyası depoda (`.claude/skills/`), ekip aynı sahne kurallarını kullansın.
+- `benchmark` derleme türü (R8'li, profillenebilir, debug imzalı; paket `com.ahmetefe.efai.bench`): sürüm
+  derlemesine yakın koşullarda ölçüm için. Mağazaya gitmez.
+- **Kodu kopyala:** her kod bloğunun başlığında dil etiketi ve "Kodu kopyala" düğmesi var. Düğme yalnızca kodu
+  kopyalıyor; fence ve etiket kopyalanmıyor, girinti, sekme, boş satır ve Unicode aynen kalıyor. Pano geri
+  okunuyor; kopyalama başarısızsa "Kopyalanamadı" deniyor. 120 satırdan uzun bloklar önce önizleme olarak
+  gösteriliyor.
+- Yanıtlardaki `[etiket](https://…)` ve çıplak http(s) adresleri dokununca açılan bağlantı.
+- Son yanıt için **Yeniden üret** düğmesi (nesneye dönüşmüş yanıtlar hariç).
+- **Baseline Profile:** açılış, ana sahne ve altı oyun önceden derlenmiş geliyor (`profileinstaller` Play dışı kurulumda
+  da uyguluyor).
+- `AGENTS.md` ve Skiller yapılandırması (`.agents/skiller.toml`): ajanlar için ortak proje kuralları.
+
+### Düzeltildi
+- **Açılışta kara deliğin üstündeki koyu kuşak.** Low kademede (bloom yok) eklenen analitik parıltı tam gölge
+  kenarında en parlak başlıyor, gölgenin içinde ise sıfıra iniyordu. Merkezin üstünde bulanık koyu-yeşil bir
+  halka oluşuyordu. Parıltı artık koyu bandın dışından başlıyor. Gölge kenarına ince bir foton halkası
+  eklendi; halka ön diskin arkasında kalıyor.
+- Kod blokları: listeye girintili blok artık liste girintisi olmadan; dört ters tırnaklı blok içindeki ``` satırları
+  bloğu kapatmıyor; `~~~` fence'i tanınıyor; son satırdaki boşluklar silinmiyor.
+- **Low/Medium görüntü:** mercek yayındaki moiré ve basamaklı kenar giderildi; foton halkası düşük çözünürlükte
+  kesik görünmüyor.
+- Mesaj kopyalama başarısız olduğunda da "Kopyalandı" diyordu; artık sonucu doğru bildiriyor.
+- **Ufuk Koşusu akıcılığı:** her karede yeni fırça, yol ve liste ayrılıyordu. Önbellekle ana iş parçacığı kare
+  süresi p95 27,4 → 15,0 ms, p99 38,6 → 21,0 ms; 15 sn'de GC 4 → 1 (emülatör, benchmark derlemesi).
+- Kök ekran ve sohbet ekranı sahne durumunu (saniyede bir yeniden yayınlanıyor) bütünüyle izliyordu. Artık
+  yalnızca okudukları alanlar değişince yeniden çiziliyorlar.
+
 ## [0.2.3] — Yayınlanmadı
 
 ### Düzeltildi

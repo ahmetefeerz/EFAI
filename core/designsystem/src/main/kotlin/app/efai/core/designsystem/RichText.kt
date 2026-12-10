@@ -11,25 +11,53 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import app.efai.domain.text.Markdown
 import app.efai.domain.text.MdBlock
 
@@ -48,20 +76,7 @@ fun RichText(markdown: String, modifier: Modifier = Modifier, color: Color = EfA
     val content: @Composable () -> Unit = {
         Column(modifier) {
             for (b in blocks) when (b) {
-                is MdBlock.Code -> Text(
-                    b.text,
-                    fontFamily = FontFamily.Monospace,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = EfAiColors.text,
-                    softWrap = false,
-                    modifier = Modifier
-                        .padding(vertical = 6.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF060914))
-                        .horizontalScroll(rememberScrollState())
-                        .padding(10.dp),
-                )
+                is MdBlock.Code -> CodeBlock(b)
                 is MdBlock.Heading -> Text(
                     inline(b.text),
                     style = if (b.level <= 2) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
@@ -148,14 +163,107 @@ private fun MdTable(t: MdBlock.Table, color: Color) {
     }
 }
 
-/** Inline **bold**, *italic*, `code`. Unmatched markers are shown literally. */
+private const val CODE_PREVIEW_LINES = 120
+
+/**
+ * A fenced code block: language label and a "Copy code" button in a header that is not part of
+ * the selectable text, then the code with horizontal scrolling for long lines. The button copies
+ * exactly [MdBlock.Code.text] (no fences, no label) and says whether it worked. Very long blocks
+ * show a preview first so a huge answer cannot stall the list; copying always takes all of it.
+ */
+@Composable
+private fun CodeBlock(b: MdBlock.Code) {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    var result by remember(b.text) { mutableStateOf<Boolean?>(null) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val lineCount = remember(b.text) { b.text.count { it == '\n' } + 1 }
+    val shown = remember(b.text, expanded) {
+        if (expanded || lineCount <= CODE_PREVIEW_LINES) b.text
+        else b.text.split('\n').take(CODE_PREVIEW_LINES).joinToString("\n")
+    }
+    val clipLabel = stringResource(R.string.code_block_label)
+    val shape = RoundedCornerShape(10.dp)
+    Column(Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(shape).background(Color(0xFF060914)).border(1.dp, EfAiColors.outline.copy(alpha = 0.6f), shape)) {
+        DisableSelection {
+            Row(
+                Modifier.fillMaxWidth().background(Color(0xFF0D1222)).padding(start = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    b.language.ifBlank { clipLabel },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = EfAiColors.textMuted,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                )
+                val status = when (result) {
+                    true -> stringResource(R.string.code_copied)
+                    false -> stringResource(R.string.copy_failed)
+                    null -> stringResource(R.string.code_copy)
+                }
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            result = clipboard.copyPlainText(clipLabel, b.text)
+                            delay(2_000)
+                            result = null
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    colors = ButtonDefaults.textButtonColors(contentColor = if (result == false) EfAiColors.danger else EfAiColors.gold),
+                ) {
+                    Icon(
+                        when (result) { true -> Icons.Filled.Check; false -> Icons.Filled.ErrorOutline; null -> Icons.Filled.ContentCopy },
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(status, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+        Text(
+            shown,
+            fontFamily = FontFamily.Monospace,
+            style = MaterialTheme.typography.bodyMedium,
+            color = EfAiColors.text,
+            softWrap = false,
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(10.dp),
+        )
+        if (lineCount > CODE_PREVIEW_LINES) {
+            DisableSelection {
+                TextButton(onClick = { expanded = !expanded }, modifier = Modifier.padding(start = 4.dp)) {
+                    Text(
+                        if (expanded) stringResource(R.string.code_show_less)
+                        else stringResource(R.string.code_show_all, lineCount),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val linkStyles = TextLinkStyles(SpanStyle(color = Color(0xFF8EC5FF), textDecoration = TextDecoration.Underline))
+
+/**
+ * Inline **bold**, *italic*, `code` and http(s) links (`[label](url)` or a bare URL). Links open
+ * only when the user taps them. Unmatched markers are shown literally.
+ */
 fun inline(text: String): AnnotatedString = buildAnnotatedString {
     var i = 0
     while (i < text.length) {
+        val link = if (text[i] == '[' || text[i] == 'h' || text[i] == 'H') Markdown.linkAt(text, i) else null
+        if (link != null) {
+            withLink(LinkAnnotation.Url(link.url, linkStyles)) { append(link.label) }
+            i += link.length
+            continue
+        }
         when {
             text.startsWith("**", i) -> {
                 val end = text.indexOf("**", i + 2)
-                if (end > i + 2) { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(text.substring(i + 2, end)) }; i = end + 2 }
+                if (end > i + 2) { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(inline(text.substring(i + 2, end))) }; i = end + 2 }
                 else { append("**"); i += 2 }
             }
             text[i] == '`' -> {
@@ -167,7 +275,7 @@ fun inline(text: String): AnnotatedString = buildAnnotatedString {
             }
             text[i] == '*' && i + 1 < text.length && text[i + 1] != ' ' -> {
                 val end = text.indexOf('*', i + 1)
-                if (end > i + 1) { withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(text.substring(i + 1, end)) }; i = end + 1 }
+                if (end > i + 1) { withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(inline(text.substring(i + 1, end))) }; i = end + 1 }
                 else { append('*'); i++ }
             }
             else -> { append(text[i]); i++ }

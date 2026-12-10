@@ -14,6 +14,12 @@ import javax.crypto.spec.GCMParameterSpec
 interface ContentCipher {
     fun encrypt(plain: String): String
     fun decrypt(stored: String): String
+
+    /**
+     * Estimated plaintext size (UTF-8 bytes) of [count] stored values whose stored lengths add up to
+     * [storedChars], without decrypting them. Used only for planet sizing.
+     */
+    fun plainLengthEstimate(storedChars: Long, count: Int): Long = storedChars
 }
 
 /**
@@ -62,6 +68,10 @@ class KeystoreContentCipher(private val alias: String = "efai_content_v1") : Con
             UNREADABLE
         }
     }
+
+    /** `e1:` + base64(12-byte IV + ciphertext + 16-byte tag): about 3/4 of the base64 minus 31 bytes each. */
+    override fun plainLengthEstimate(storedChars: Long, count: Int): Long =
+        ((storedChars - PREFIX.length.toLong() * count) * 3 / 4 - 28L * count).coerceAtLeast(0L)
 
     companion object {
         private const val TRANSFORM = "AES/GCM/NoPadding"

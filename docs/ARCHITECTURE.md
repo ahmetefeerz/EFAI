@@ -68,6 +68,20 @@ ekranlarında kamera kara deliği ekranın üst kısmına çerçeveler (`SceneFo
 - Yeni yörünge, konuşmanın `orbitSeed` değerinden türetilir (aynı konuşma = aynı manzara).
 - Zaman, kare süresi 50 ms ile sınırlanarak ilerler; kare düşüşünde sıçrama olmaz.
 
+## Keşif modu ve sohbet gezegenleri
+
+- `core:domain/scene/Exploration.kt`: `ExplorationPolicy` (sınırlar, histerezis, kritik eşik, pinch/adım),
+  `ZoomSpring` (log-zoom kritik sönümlü yay). Saf Kotlin, birim testli.
+- `SceneController`: `zoomBy`, `zoomStep`, `endZoom`, `exitExploration`, `setConversationPlanets`,
+  `readPlanets`. Durum `SceneStatus.exploration` (ORBIT / EXPLORING / HORIZON_ENTRY) ile UI'ya akar; kare
+  başına Compose güncellemesi yok.
+- `BlackHoleRenderer.updateExploration()`: yay, mod geçişi, ufuk çekimi ve açılış dalışına devir.
+  Gezegen izdüşümleri önceden ayrılmış dizilere yazılır (kare başına ayırma yok).
+- `core:domain/scene/PlanetOrbits.kt`: tohumdan yörünge ve seçim. `core:domain/model/Planet.kt`:
+  görünüm, istatistik, `PlanetSizing` kademeleri.
+- `core:data/repo/PlanetRepository.kt` + Room v2 `planet_looks`. `feature:universe/PlanetEditor.kt`:
+  düzenleyici ekranı ve ViewModel (`planet/{id}` rotası).
+
 ## Açılış sineması
 
 `IntroPolicy.choose(coldStart, seenBefore, reducedMotion, cinematicOff)` → `FULL (3000 ms) | SHORT

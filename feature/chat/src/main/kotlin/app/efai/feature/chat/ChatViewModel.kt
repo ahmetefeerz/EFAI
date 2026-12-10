@@ -123,6 +123,7 @@ class ChatViewModel(private val services: EfAiServices, val conversationId: Stri
 
     fun cancel() = chat.cancel(conversationId)
     fun retry() { viewModelScope.launch { chat.retry(conversationId) } }
+    fun regenerate() { viewModelScope.launch { chat.retry(conversationId, regenerate = true) } }
 
     fun continueWith(action: ContinuationAction) {
         viewModelScope.launch {

@@ -10,6 +10,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /** Text columns marked (enc) hold [app.efai.core.data.crypto.ContentCipher] output, never plaintext. */
@@ -62,6 +64,61 @@ data class MemoryNoteEntity(
     val text: String,            // (enc)
     val createdAt: Long,
 )
+
+/**
+ * The user's look for one conversation's planet (see [app.efai.domain.model.PlanetAppearance]).
+ * A missing row means "all automatic". Removed together with its conversation.
+ */
+@Entity(tableName = "planet_looks")
+data class PlanetLookEntity(
+    @PrimaryKey val conversationId: String,
+    val sizeMode: String,
+    val manualSize: Float,
+    val hue: Float?,
+    val surface: String?,
+    val atmosphere: Float,
+    val glow: Float,
+    val rings: Boolean,
+    val style: String,
+    val name: String?,           // (enc)
+)
+
+/** Content volume of one conversation, straight from SQL (no decryption). */
+data class PlanetStatsRow(val conversationId: String, val messageCount: Int, val storedChars: Long)
+
+@Dao
+interface PlanetLookDao {
+    @Query("SELECT * FROM planet_looks")
+    fun observeAll(): Flow<List<PlanetLookEntity>>
+
+    @Query("SELECT * FROM planet_looks WHERE conversationId = :id")
+    fun observe(id: String): Flow<PlanetLookEntity?>
+
+    @Query("SELECT * FROM planet_looks")
+    suspend fun all(): List<PlanetLookEntity>
+
+    @Query("SELECT * FROM planet_looks WHERE conversationId = :id")
+    suspend fun get(id: String): PlanetLookEntity?
+
+    @Upsert
+    suspend fun upsert(l: PlanetLookEntity)
+
+    @Query("DELETE FROM planet_looks WHERE conversationId = :id")
+    suspend fun delete(id: String)
+
+    @Query("DELETE FROM planet_looks")
+    suspend fun deleteAll()
+
+    /**
+     * Messages and stored text per conversation. Only finished messages count, so a streaming
+     * answer does not make the planet re-evaluate on every chunk.
+     */
+    @Query(
+        "SELECT conversationId, COUNT(*) AS messageCount, COALESCE(SUM(LENGTH(content)), 0) AS storedChars " +
+            "FROM messages WHERE status IN ('COMPLETE', 'CANCELLED') GROUP BY conversationId",
+    )
+    fun observeStats(): Flow<List<PlanetStatsRow>>
+}
 
 @Dao
 interface ConversationDao {
@@ -174,8 +231,8 @@ interface MemoryDao {
 }
 
 @Database(
-    entities = [ConversationEntity::class, MessageEntity::class, LiveObjectEntity::class, MemoryNoteEntity::class],
-    version = 1,
+    entities = [ConversationEntity::class, MessageEntity::class, LiveObjectEntity::class, MemoryNoteEntity::class, PlanetLookEntity::class],
+    version = 2,
     exportSchema = true,
 )
 abstract class EfAiDatabase : RoomDatabase() {
@@ -183,4 +240,19 @@ abstract class EfAiDatabase : RoomDatabase() {
     abstract fun messages(): MessageDao
     abstract fun objects(): LiveObjectDao
     abstract fun memory(): MemoryDao
+    abstract fun planetLooks(): PlanetLookDao
+
+    companion object {
+        /** 1 -> 2: planet looks (0.3.0). Existing conversations keep everything; their planets start automatic. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `planet_looks` (`conversationId` TEXT NOT NULL, `sizeMode` TEXT NOT NULL, " +
+                        "`manualSize` REAL NOT NULL, `hue` REAL, `surface` TEXT, `atmosphere` REAL NOT NULL, `glow` REAL NOT NULL, " +
+                        "`rings` INTEGER NOT NULL, `style` TEXT NOT NULL, `name` TEXT, PRIMARY KEY(`conversationId`))",
+                )
+            }
+        }
+        val MIGRATIONS = arrayOf(MIGRATION_1_2)
+    }
 }

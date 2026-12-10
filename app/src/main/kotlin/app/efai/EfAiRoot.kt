@@ -9,6 +9,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +25,16 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import app.efai.core.data.repo.RequestEvent
+import app.efai.core.designsystem.EfAiColors
+import kotlinx.coroutines.flow.map
 import app.efai.core.designsystem.EfAiTheme
 import app.efai.core.designsystem.R
 import app.efai.core.scene.BlackHoleScene
@@ -61,6 +75,7 @@ import app.efai.feature.games.PuzzleGameScreen
 import app.efai.feature.games.GliderScreen
 import app.efai.feature.games.PlatformerScreen
 import app.efai.feature.games.RunnerScreen
+import app.efai.feature.games.SlingshotScreen
 import app.efai.feature.games.QuestGameScreen
 import app.efai.feature.games.ReflexGameScreen
 import app.efai.feature.home.HomeActions
@@ -72,6 +87,7 @@ import app.efai.feature.settings.SettingsScreen
 import app.efai.feature.universe.ObjectScreen
 import app.efai.feature.universe.UniverseActions
 import app.efai.feature.universe.UniverseScreen
+import app.efai.feature.universe.PlanetEditorScreen
 
 private val TRAVEL_PHASES = setOf(
     IntroPhase.DEEP_SPACE, IntroPhase.EMERGENCE, IntroPhase.LENSING, IntroPhase.VORTEX, IntroPhase.EVENT_HORIZON,
@@ -93,6 +109,8 @@ object Routes {
     const val CONNECTION = "connection"
     const val PRIVACY = "privacy"
     const val LICENSES = "licenses"
+    const val PLANET = "planet/{id}"
+    fun planet(id: String) = "planet/$id"
     fun chat(id: String) = "chat/$id"
     fun obj(id: String) = "object/$id"
     fun game(id: String) = "game/$id"
@@ -107,7 +125,10 @@ fun EfAiRoot(app: EfAiApplication) {
     val reduced = settings?.reducedMotionActive(sysReduced) ?: sysReduced
     val context = LocalContext.current
     var photoOpen by remember { mutableStateOf(false) }
-    val sceneStatus by scene.status.collectAsStateWithLifecycle()
+    // Only the two fields the root reads: the full status is re-published every second (fps window)
+    // and would recompose the whole root with it.
+    val sceneStatusState = scene.status.collectAsStateWithLifecycle()
+    val sceneGate by remember { derivedStateOf { sceneStatusState.value.let { it.introPhase to it.fallback } } }
 
     // Launch cinematic: the long one on every opening of the app (tap for the short one). A
     // recreated screen with no new opening plays nothing. The renderer starts the clock on its
@@ -140,9 +161,9 @@ fun EfAiRoot(app: EfAiApplication) {
         if (scene.status.value.introPhase == IntroPhase.PENDING) scene.skipIntro()
         pendingTimedOut = true
     }
-    val phase = sceneStatus.introPhase
-    val travelling = phase in TRAVEL_PHASES && !sceneStatus.fallback
-    val uiHidden = travelling || (phase == IntroPhase.PENDING && !pendingTimedOut && !sceneStatus.fallback)
+    val (phase, sceneFallback) = sceneGate
+    val travelling = phase in TRAVEL_PHASES && !sceneFallback
+    val uiHidden = travelling || (phase == IntroPhase.PENDING && !pendingTimedOut && !sceneFallback)
     val uiAlpha = remember { Animatable(if (uiHidden) 0f else 1f) }
     LaunchedEffect(uiHidden) {
         if (uiHidden) uiAlpha.snapTo(0f)
@@ -166,6 +187,7 @@ fun EfAiRoot(app: EfAiApplication) {
                 ) {
                     AppNavHost(app, nav, startOnboarding = !s.onboardingDone, onPhoto = { photoOpen = true })
                 }
+                AnswerReadyBanner(services, nav, Modifier.align(Alignment.TopCenter))
                 LaunchedEffect(Unit) { scene.releaseIntro() }
             }
             if (travelling) {
@@ -273,6 +295,46 @@ private fun IntroGestureLayer(app: EfAiApplication, soundEnabled: Boolean, modif
 
 private const val TAP_MAX_MS = 400L
 
+/**
+ * While the user plays during a request, a finished answer shows a small banner over the game
+ * (announced politely to TalkBack). It never pauses or covers the game controls, and goes away
+ * by itself; tapping it opens the conversation.
+ */
+@Composable
+private fun AnswerReadyBanner(services: app.efai.core.data.EfAiServices, nav: NavHostController, modifier: Modifier) {
+    val entry by nav.currentBackStackEntryAsState()
+    val route = entry?.destination?.route
+    val inGames = route == Routes.GAMES || route == Routes.GAME
+    val currentInGames by rememberUpdatedState(inGames)
+    var ready by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        services.chat.events.collect { e -> if (e is RequestEvent.Completed && currentInGames) ready = e.conversationId }
+    }
+    LaunchedEffect(ready) { if (ready != null) { delay(10_000); ready = null } }
+    LaunchedEffect(inGames) { if (!inGames) ready = null }
+    val id = ready ?: return
+    androidx.compose.material3.Surface(
+        onClick = {
+            ready = null
+            // Came from that chat ("play while you wait"): go back to it instead of stacking a copy.
+            val open = runCatching { nav.getBackStackEntry(Routes.CHAT) }.getOrNull()
+            if (open?.arguments?.getString("id") == id) nav.popBackStack(open.destination.id, inclusive = false)
+            else nav.navigate(Routes.chat(id))
+        },
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+        color = Color(0xE6101426),
+        modifier = modifier.statusBarsPadding().padding(top = 56.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Text(
+            stringResource(R.string.chat_answer_ready),
+            color = EfAiColors.gold,
+            style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+        )
+    }
+}
+
 @Composable
 private fun AppNavHost(app: EfAiApplication, nav: NavHostController, startOnboarding: Boolean, onPhoto: () -> Unit) {
     val services = app.services
@@ -307,6 +369,7 @@ private fun AppNavHost(app: EfAiApplication, nav: NavHostController, startOnboar
                     openSettings = { nav.navigate(Routes.SETTINGS) },
                     openConnectionInfo = { nav.navigate(Routes.CONNECTION) },
                     cosmicPhoto = onPhoto,
+                    editPlanet = { nav.navigate(Routes.planet(it)) },
                 ),
             )
         }
@@ -319,14 +382,21 @@ private fun AppNavHost(app: EfAiApplication, nav: NavHostController, startOnboar
                 val c = services.chat.conversationOnce(id)
                 if (c != null && !services.chat.isBusy(id)) scene.enterOrbit(c.orbitSeed)
             }
+            val gamesOn by remember { services.settings.settings.map { it.gamesEnabled } }.collectAsStateWithLifecycle(initialValue = false)
             ChatScreen(
                 services, scene, id,
                 ChatActions(
                     back = back,
                     openConversation = { nav.navigate(Routes.chat(it)) },
                     openObject = { nav.navigate(Routes.obj(it)) },
+                    playWhileWaiting = if (gamesOn) ({ nav.navigate(Routes.GAMES) }) else null,
+                    editPlanet = { nav.navigate(Routes.planet(it)) },
                 ),
             )
+        }
+        composable(Routes.PLANET) { entry ->
+            val id = entry.arguments?.getString("id") ?: return@composable
+            PlanetEditorScreen(services, scene, id, back)
         }
         composable(Routes.EXPLORE) {
             ModeLaunchScreen(services, scene, ConversationMode.EXPLORE, back) { nav.navigate(Routes.chat(it)) }
@@ -335,7 +405,7 @@ private fun AppNavHost(app: EfAiApplication, nav: NavHostController, startOnboar
             ModeLaunchScreen(services, scene, ConversationMode.CREATE, back) { nav.navigate(Routes.chat(it)) }
         }
         composable(Routes.UNIVERSE) {
-            UniverseScreen(services, scene, UniverseActions(back, { nav.navigate(Routes.chat(it)) }, { nav.navigate(Routes.obj(it)) }))
+            UniverseScreen(services, scene, UniverseActions(back, { nav.navigate(Routes.chat(it)) }, { nav.navigate(Routes.obj(it)) }, { nav.navigate(Routes.planet(it)) }))
         }
         composable(Routes.OBJECT) { entry ->
             val id = entry.arguments?.getString("id") ?: return@composable
@@ -351,6 +421,7 @@ private fun AppNavHost(app: EfAiApplication, nav: NavHostController, startOnboar
                 "glider" -> GliderScreen(services, scene, back)
                 "platformer" -> PlatformerScreen(services, scene, back)
                 "runner" -> RunnerScreen(services, scene, back)
+                "sling" -> SlingshotScreen(services, scene, back)
                 else -> QuestGameScreen(services, scene, id.removePrefix("quest").removePrefix(":").ifBlank { null }, back)
             }
         }

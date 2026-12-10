@@ -15,7 +15,10 @@ import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
-import java.io.File
+import androidx.datastore.core.okio.OkioStorage
+import androidx.datastore.preferences.core.PreferencesSerializer
+import okio.Path.Companion.toPath
+import okio.fakefilesystem.FakeFileSystem
 
 /**
  * Test application: in-memory Room, pass-through cipher (Robolectric has no AndroidKeyStore),
@@ -26,8 +29,13 @@ class TestEfAiApplication : EfAiApplication() {
 
     override fun createServices(): EfAiServices {
         val db = Room.inMemoryDatabaseBuilder(this, EfAiDatabase::class.java).build()
-        val prefsFile = File.createTempFile("efai-test", ".preferences_pb").also { it.delete() }
-        val settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = appScope) { prefsFile })
+        // Preferences live in an in-memory file system. On Windows a real temp file failed rarely
+        // (AccessDeniedException on DataStore's atomic rename while another process, such as an
+        // antivirus scan, held the file open); Android's rename never hits that.
+        val fs = FakeFileSystem()
+        val path = "/efai-test-${System.nanoTime()}.preferences_pb".toPath()
+        val storage = OkioStorage(fs, PreferencesSerializer) { path }
+        val settings = SettingsRepository(PreferenceDataStoreFactory.create(storage = storage, scope = appScope))
         val http = HttpClient(MockEngine { r -> handler(this, r) }) { expectSuccess = false }
         return EfAiServices(
             this, appScope, "http://test", "test",
