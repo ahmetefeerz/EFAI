@@ -658,3 +658,15 @@ protocol 11.
 - Keşif modu her profilde yörüngeden daha ucuz: gizlenen cisimler çizilmiyor, parçacıklar kapalı.
 - Emülatör yazılım/konak GPU'sudur; bu sayılar gerçek telefon performansı değildir, yalnızca göreli karşılaştırma.
   Gerçek cihazda ölçülmedi.
+
+### 0.3.0 imzalı yayın paketleri — 2026-12-11
+
+| Paket | Boyut | SHA-256 | Doğrulama |
+|---|---|---|---|
+| `release/EfAi-0.3.0-release.apk` | 3,355,218 B | `1ff3c75f…d5524` | `apksigner verify`: v2 imza geçerli; sertifika SHA-256 `3501c0af…47ed00` (upload key) |
+| `release/EfAi-0.3.0-release.aab` | 6,906,200 B | `bdff513e…6e2f` | `keytool -printcert -jarfile`: aynı upload key sertifikası |
+
+- `aapt2 dump badging`: `com.ahmetefe.efai`, versionCode 7, versionName 0.3.0, compileSdk 37.
+- Komut: `scripts/sign-release.ps1` (şifre kullanıcı tarafından terminale girildi; hiçbir dosyaya yazılmadı), `BUILD SUCCESSFUL in 1m 22s`, R8 + Baseline Profile.
+- Emülatör (efai36, API 36): `adb install -r` Success; `am start -W` TotalTime 3376 ms (emülatör, cihaz ölçümü değildir). İlk ekran gerçek 3D sahne ile açıldı (2D fallback değil).
+- Play Console yüklemesi bu kayıt anında yapılmadı; iz seçimi kullanıcı onayına bağlı.
