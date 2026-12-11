@@ -2,6 +2,7 @@
 const C = require('../lib/core');
 
 module.exports = async (req, res) => {
+  if (C.cors(req, res)) return;
   if (req.method !== 'POST') return C.sendError(res, 405, 'BAD_REQUEST', 'POST only');
   if (!C.configured()) return C.sendError(res, 503, 'NOT_CONFIGURED', 'The server has no AI provider configured');
   const hour = Math.floor(Date.now() / 3600000);

@@ -8,6 +8,7 @@ async function readBody(req) {
 }
 
 module.exports = async (req, res) => {
+  if (C.cors(req, res)) return;
   if (req.method !== 'POST') return C.sendError(res, 405, 'BAD_REQUEST', 'POST only');
   const auth = String(req.headers.authorization || '');
   const subject = C.verifyToken(auth.startsWith('Bearer ') ? auth.slice(7).trim() : '');

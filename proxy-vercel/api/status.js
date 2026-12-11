@@ -5,6 +5,7 @@ const R = require('../lib/report');
 const PV = require('../lib/providers');
 
 module.exports = async (req, res) => {
+  if (C.cors(req, res)) return;
   const roles = {};
   for (const r of ['fast', 'deep', 'structured', 'fallback']) roles[r] = C.roleAvailable(r);
   res.setHeader('Cache-Control', 'no-store');

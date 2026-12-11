@@ -83,3 +83,21 @@ test('report validation mirrors the Kotlin protocol', () => {
   assert.strictEqual(rec.answer, null);
   assert.strictEqual(rec.subject, 'subj');
 });
+
+test('cors: allowed origin is echoed, others are not, preflight is answered', () => {
+  const mk = (origin, method) => {
+    const h = {};
+    const res = { setHeader: (k, v) => { h[k] = v; }, status(c) { this.code = c; return this; }, end() { this.ended = true; } };
+    const handled = C.cors({ headers: origin ? { origin } : {}, method }, res);
+    return { h, res, handled };
+  };
+  const ok = mk('https://efeerzurum.com.tr', 'OPTIONS');
+  assert.equal(ok.handled, true);
+  assert.equal(ok.res.code, 204);
+  assert.equal(ok.h['Access-Control-Allow-Origin'], 'https://efeerzurum.com.tr');
+  assert.match(ok.h['Access-Control-Allow-Headers'], /authorization/);
+  const bad = mk('https://evil.example', 'POST');
+  assert.equal(bad.handled, false);
+  assert.equal(bad.h['Access-Control-Allow-Origin'], undefined);
+  assert.equal(mk(null, 'POST').h['Access-Control-Allow-Origin'], undefined);
+});

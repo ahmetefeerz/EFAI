@@ -36,6 +36,9 @@ const CONFIG = {
   kvUrl: env('UPSTASH_REDIS_REST_URL', env('KV_REST_API_URL', '')),
   kvToken: env('UPSTASH_REDIS_REST_TOKEN', env('KV_REST_API_TOKEN', '')),
 };
+// Web clients (efeerzurum.com.tr/efai/sohbet) run in a browser, so they need CORS. Only listed origins are
+// echoed back; the Android app sends no Origin header and is unaffected. Override with CORS_ORIGINS.
+CONFIG.corsOrigins = list('CORS_ORIGINS', 'https://efeerzurum.com.tr,https://www.efeerzurum.com.tr');
 const SERVER_VERSION = '1.4.0';
 const PROTOCOL_VERSION = 1;
 
@@ -57,6 +60,25 @@ const usable = (ref) => {
   return !CONFIG.paidModels.has(ref) && !CONFIG.paidModels.has(model) && PV.isFree(provider, model);
 };
 const roleAvailable = (role) => configured() && CONFIG.roles[role].some(usable);
+
+// ---------------------------------------------------------------- CORS
+
+/** Adds CORS headers for allowed origins. Returns true when the request was a preflight and is already answered. */
+function cors(req, res) {
+  const origin = String(req.headers.origin || '');
+  res.setHeader('Vary', 'Origin');
+  if (origin && CONFIG.corsOrigins.includes(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Expose-Headers', 'Retry-After');
+    if (req.method === 'OPTIONS') {
+      res.setHeader('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'authorization, content-type');
+      res.setHeader('Access-Control-Max-Age', '86400');
+    }
+  }
+  if (req.method === 'OPTIONS') { res.status(204).end(); return true; }
+  return false;
+}
 
 // ---------------------------------------------------------------- responses
 
@@ -228,6 +250,6 @@ const logCall = (kind, c, status, t0) => console.log(`${kind} role=${c.role} pro
 
 module.exports = {
   CONFIG, LIMITS, SERVER_VERSION, PROTOCOL_VERSION, STRUCTURED,
-  configured, roleAvailable, sendError, sendJson, incr, clientIp, issueToken, verifyToken, subjectOf,
+  cors, configured, roleAvailable, sendError, sendJson, incr, clientIp, issueToken, verifyToken, subjectOf,
   validate, systemPrompt, buildMessages, candidates, upstreamBody, callUpstream, retryAfterOf, mapUpstreamFailure, logCall, clean,
 };
