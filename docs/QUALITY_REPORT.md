@@ -669,4 +669,4 @@ protocol 11.
 - `aapt2 dump badging`: `com.ahmetefe.efai`, versionCode 7, versionName 0.3.0, compileSdk 37.
 - Komut: `scripts/sign-release.ps1` (şifre kullanıcı tarafından terminale girildi; hiçbir dosyaya yazılmadı), `BUILD SUCCESSFUL in 1m 22s`, R8 + Baseline Profile.
 - Emülatör (efai36, API 36): `adb install -r` Success; `am start -W` TotalTime 3376 ms (emülatör, cihaz ölçümü değildir). İlk ekran gerçek 3D sahne ile açıldı (2D fallback değil).
-- Play Console yüklemesi bu kayıt anında yapılmadı; iz seçimi kullanıcı onayına bağlı.
+- Play Console (AE Digital Labs, EfAi): Üretim kanalı kilitli — Google koşulu 12 test kullanıcısıyla 14 gün kapalı test; şu an 7 kayıtlı. Kullanıcı onayıyla AAB 7 (0.3.0) Kapalı test - Alpha kanalına yüklendi (önceki sürüm dahil edilmedi), 6 dilde sürüm notu eklendi, tam kullanıma sunma ile 2026-12-11 tarihinde Google incelemesine gönderildi. Tek uyarı: yerel hata ayıklama sembolleri yüklenmedi (engelleyici değil).
