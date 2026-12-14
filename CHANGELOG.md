@@ -4,6 +4,12 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/), sürümleme: SemVer.
 
 ## [Unreleased]
 
+### Değişti — sunucu istemi
+- **EfAi kendini, Pagae'yi ve geliştiricisini tanıyor:** sistem istemine doğrulanmış bir bilgi bölümü eklendi
+  (EfAi ve Pagae'nin ne olduğu, Ahmet Efe Erzurum'un eğitimi, deneyimi, projeleri ve bağlantıları). Model
+  listede olmayan ayrıntı uydurmaz, kullanıcıyı geliştirici sanmaz. Uygulama ve efeerzurum.com.tr sohbeti
+  aynı proxy'yi kullandığı için ikisi de etkilenir; APK değişmedi.
+
 ## [0.5.0] — 2026-12-14
 
 ### Eklendi — temalar
