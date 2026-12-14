@@ -766,3 +766,12 @@ işlevsel kanıttır.
 **Doğrulanamayan:** Gerçek cihazda tema geçişinin kare maliyeti (geçiş 360 ms boyunca renk okuyan
 bileşenleri yeniden çizer); TalkBack ile tema seçicinin sesli gezintisi (anlamsal yapı kodda: her kart
 `RadioButton` rolünde, önizleme ekran okuyucudan gizli, adı ve "Seçili" etiketi okunuyor).
+
+### 0.5.0 imzalı paketler
+
+| Dosya | Boyut | SHA-256 | Durum |
+|---|---|---|---|
+| `release/EfAi-0.5.0-release.apk` | 3 866 843 B | `bee26f2f…68c53fc` | v2 imza doğrulandı (upload sertifikası `3501c0af…47ed00`, 0.3.0/0.4.0 ile aynı); versionCode 9, 0.5.0; emülatöre kuruldu, soğuk açılış 1654 ms, FATAL/shader hatası yok |
+| `release/EfAi-0.5.0-release.aab` | 7 478 994 B | `5983075b…f6758309` | upload anahtarıyla imzalı; Play App Signing ile dağıtıma hazır |
+
+Release kurulumunda eski `ambient = GLACIER` ayarı otomatik olarak Okyanus derinliği temasına geçti.
