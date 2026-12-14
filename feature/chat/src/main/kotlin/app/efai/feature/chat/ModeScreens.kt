@@ -137,7 +137,7 @@ fun ModeLaunchScreen(
     )
     val listening = voice.listening
 
-    Column(Modifier.fillMaxSize().background(Color(0x99030510))) {
+    Column(Modifier.fillMaxSize().background(EfAiColors.veil)) {
         SceneTopBar(
             stringResource(when (mode) { ConversationMode.EXPLORE -> R.string.portal_explore; ConversationMode.CREATE -> R.string.portal_create; ConversationMode.TALK -> R.string.portal_talk }),
             onBack = back,
@@ -162,7 +162,7 @@ fun ModeLaunchScreen(
                                     onClick = { templateIndex = i },
                                     label = { Text(stringResource(t.label)) },
                                     leadingIcon = { Icon(t.icon, null) },
-                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF3B2A10)),
+                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = EfAiColors.accentContainer, selectedLabelColor = EfAiColors.onAccentContainer),
                                 )
                             }
                         }
@@ -215,7 +215,7 @@ fun ModeLaunchScreen(
                 Button(
                     onClick = { go() },
                     enabled = text.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = EfAiColors.gold, contentColor = Color(0xFF241600)),
+                    colors = ButtonDefaults.buttonColors(containerColor = EfAiColors.accent, contentColor = EfAiColors.onAccent),
                 ) { Text(stringResource(R.string.action_start)) }
             }
         }

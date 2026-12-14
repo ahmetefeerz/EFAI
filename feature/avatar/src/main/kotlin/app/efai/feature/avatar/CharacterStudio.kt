@@ -238,7 +238,7 @@ fun CharacterStudioScreen(services: EfAiServices, scene: BlackHoleSceneControlle
             }
             toast?.let {
                 Text(
-                    it, modifier = Modifier.align(Alignment.TopCenter).padding(8.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xE60B1022)).padding(horizontal = 12.dp, vertical = 6.dp),
+                    it, modifier = Modifier.align(Alignment.TopCenter).padding(8.dp).clip(RoundedCornerShape(12.dp)).background(EfAiColors.panel).padding(horizontal = 12.dp, vertical = 6.dp),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
@@ -327,7 +327,7 @@ private fun SavedCharacter(c: CharacterSpec, selected: Boolean, thumb: File, ver
             .semantics { this.selected = selected },
     ) {
         Box(
-            Modifier.size(48.dp).clip(CircleShape).background(Color(0xFF0B1022))
+            Modifier.size(48.dp).clip(CircleShape).background(EfAiColors.panelSolid)
                 .border(if (selected) 2.dp else 1.dp, if (selected) EfAiColors.gold else EfAiColors.outline, CircleShape),
         ) {
             bmp?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
@@ -353,7 +353,7 @@ private fun Swatches(colors: List<Long>, selected: Long, onPick: (Long) -> Unit)
             val label = stringResource(R.string.studio_color, i + 1)
             Box(
                 Modifier.size(34.dp).clip(CircleShape).background(Color(c))
-                    .border(if (sel) 3.dp else 1.dp, if (sel) Color.White else EfAiColors.outline, CircleShape)
+                    .border(if (sel) 3.dp else 1.dp, if (sel) EfAiColors.gold else EfAiColors.outline, CircleShape)
                     .clickable(role = Role.RadioButton) { onPick(c) }
                     .semantics { contentDescription = label; this.selected = sel },
             )

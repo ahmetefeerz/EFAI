@@ -58,7 +58,7 @@ import app.efai.core.designsystem.GlassPanel
 import app.efai.core.designsystem.R
 import app.efai.core.designsystem.SceneTopBar
 import app.efai.core.designsystem.SectionTitle
-import app.efai.domain.model.AmbientTheme
+import app.efai.domain.model.AppTheme
 import app.efai.domain.model.AppSettings
 import app.efai.domain.model.AvatarAccessory
 import app.efai.domain.model.AvatarConfig
@@ -152,9 +152,6 @@ fun paletteLabel(p: DiskPalette) = when (p) {
     DiskPalette.GOLDEN_HORIZON -> R.string.pal_golden; DiskPalette.COLD_NEBULA -> R.string.pal_cold
     DiskPalette.RED_GIANT -> R.string.pal_red; DiskPalette.AURORA -> R.string.pal_aurora
 }
-fun ambientLabel(a: AmbientTheme) = when (a) {
-    AmbientTheme.DEEP_SPACE -> R.string.amb_deep; AmbientTheme.VIOLET_MIST -> R.string.amb_violet; AmbientTheme.GLACIER -> R.string.amb_glacier
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -227,8 +224,9 @@ private fun EditorControls(settings: AppSettings, vm: AvatarViewModel, showDesig
         }
         SectionTitle(stringResource(R.string.world_palette))
         ChipGroup(DiskPalette.entries, settings.diskPalette, { stringResource(paletteLabel(it)) }) { v -> vm.update { it.copy(diskPalette = v) } }
-        SectionTitle(stringResource(R.string.world_ambient))
-        ChipGroup(AmbientTheme.entries, settings.ambientTheme, { stringResource(ambientLabel(it)) }) { v -> vm.update { it.copy(ambientTheme = v) } }
+        // The app theme also sets the sky's mood; picking it here shows the scene change live.
+        SectionTitle(stringResource(R.string.theme_title))
+        ChipGroup(AppTheme.entries, settings.theme, { stringResource(app.efai.core.designsystem.themeName(it)) }) { v -> vm.update { it.copy(theme = v) } }
         SectionTitle(stringResource(R.string.world_particles))
         Slider(value = settings.particleDensity, onValueChange = { v -> vm.update { it.copy(particleDensity = v) } })
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -266,7 +264,7 @@ private fun DesignSection(vm: AvatarViewModel) {
             Button(
                 onClick = { vm.describe(prompt); prompt = "" },
                 enabled = prompt.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = EfAiColors.gold, contentColor = Color(0xFF15120C)),
+                colors = ButtonDefaults.buttonColors(containerColor = EfAiColors.accent, contentColor = EfAiColors.onAccent),
             ) { Text(stringResource(if (state.turns.isEmpty()) R.string.design_create else R.string.design_refine)) }
             if (state.previous != null) TextButton(onClick = vm::undoDesign) { Text(stringResource(R.string.design_undo)) }
         }
@@ -330,7 +328,7 @@ fun OnboardingScreen(services: EfAiServices, scene: BlackHoleSceneController, do
                 Text("${step + 1} / $ONBOARDING_STEPS", color = EfAiColors.textMuted, textAlign = TextAlign.Start)
                 Button(
                     onClick = { if (step < ONBOARDING_STEPS - 1) step++ else finish() },
-                    colors = ButtonDefaults.buttonColors(containerColor = EfAiColors.gold, contentColor = Color(0xFF15120C)),
+                    colors = ButtonDefaults.buttonColors(containerColor = EfAiColors.accent, contentColor = EfAiColors.onAccent),
                 ) { Text(stringResource(if (step < ONBOARDING_STEPS - 1) R.string.action_next else R.string.onb_start)) }
             }
         }

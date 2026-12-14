@@ -267,10 +267,6 @@
     <string name="pal_cold">السديم البارد</string>
     <string name="pal_red">العملاق الأحمر</string>
     <string name="pal_aurora">الشفق</string>
-    <string name="world_ambient">سمة الأجواء</string>
-    <string name="amb_deep">الفضاء العميق</string>
-    <string name="amb_violet">الضباب البنفسجي</string>
-    <string name="amb_glacier">الجليد</string>
     <string name="world_particles">كثافة الجسيمات / الضوء</string>
     <string name="world_reactions">تفاعلات الحالة</string>
 
@@ -658,4 +654,27 @@
     <string name="planet_preview">معاينة الكوكب</string>
     <string name="planet_saved_hint">تُحفظ التغييرات وتظهر فورًا في المشهد الرئيسي.</string>
     <string name="planet_not_found">هذه المحادثة لم تعد موجودة.</string>
+
+    <string name="theme_event_horizon">أفق الحدث</string>
+    <string name="theme_midnight">منتصف الليل</string>
+    <string name="theme_golden_hour">الساعة الذهبية</string>
+    <string name="theme_cherry_red">أحمر الكرز</string>
+    <string name="theme_snowfall">تساقط الثلج</string>
+    <string name="theme_espresso">إسبريسو</string>
+    <string name="theme_ocean_depth">أعماق المحيط</string>
+    <string name="theme_lavender_haze">ضباب الخزامى</string>
+    <string name="theme_forest">الغابة</string>
+    <string name="theme_title">السمة</string>
+    <string name="theme_desc">تتغيّر ألوان الواجهة وأجواء السماء معًا.</string>
+    <string name="theme_appearance">المظهر</string>
+    <string name="theme_night">النسخة الليلية</string>
+    <string name="theme_night_desc">تنتقل السمات الفاتحة إلى نسختها الداكنة عندما يكون النظام في الوضع الداكن.</string>
+    <string name="theme_restore">استعادة الافتراضي</string>
+    <string name="theme_q">ما خطتي لهذا الأسبوع؟</string>
+    <string name="theme_a">ثلاثة أشياء: إنهاء العرض، الجري مرتين، وإعادة الكتاب يوم الجمعة.</string>
+    <string name="theme_sel">محدد</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن</string>
+    <string name="theme_scene">تتبع أجواء الكون السمة أيضًا.</string>
+    <string name="theme_composer">اكتب إلى EfAi</string>
 </resources>

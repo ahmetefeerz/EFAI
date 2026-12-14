@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.efai.core.data.EfAiServices
+import app.efai.core.designsystem.ArtColors
 import app.efai.core.designsystem.EfAiColors
 import app.efai.core.designsystem.LocalEfAiExtras
 import app.efai.core.designsystem.R
@@ -308,11 +309,11 @@ private fun DrawScope.drawSling(
     val tr = (SlingshotGame.TARGET_R * s).toFloat()
     val pulse = if (reduced) 1f else 0.85f + 0.15f * sin(t * 3).toFloat()
     drawCircle(Color(0x338FC7C9), tr * 1.6f * pulse, tc)
-    drawCircle(EfAiColors.teal, tr, tc, style = Stroke(3f))
-    drawCircle(EfAiColors.teal.copy(alpha = 0.8f), tr * 0.25f, tc)
+    drawCircle(ArtColors.teal, tr, tc, style = Stroke(3f))
+    drawCircle(ArtColors.teal.copy(alpha = 0.8f), tr * 0.25f, tc)
 
     // Shards.
-    for (i in g.shardTaken.indices) if (!g.shardTaken[i]) drawStar(p(l.shards[i * 2], l.shards[i * 2 + 1]), s * 0.022f, EfAiColors.gold, (t * 1.5).toFloat())
+    for (i in g.shardTaken.indices) if (!g.shardTaken[i]) drawStar(p(l.shards[i * 2], l.shards[i * 2 + 1]), s * 0.022f, ArtColors.gold, (t * 1.5).toFloat())
 
     // Launch pad and aim.
     val pad = p(l.padX, l.padY)
@@ -320,7 +321,7 @@ private fun DrawScope.drawSling(
     if (g.phase == Phase.AIMING) {
         val len = s * (0.05f + 0.14f * g.aimPower.toFloat())
         val tip = Offset(pad.x + cos(g.aimAngle).toFloat() * len, pad.y + sin(g.aimAngle).toFloat() * len)
-        drawLine(if (dragging) EfAiColors.gold else Color(0xAAE7D5B1), pad, tip, strokeWidth = 4f, cap = StrokeCap.Round)
+        drawLine(if (dragging) ArtColors.gold else Color(0xAAE7D5B1), pad, tip, strokeWidth = 4f, cap = StrokeCap.Round)
         for (i in 0 until n) {
             val a = 1f - i / n.toFloat()
             drawCircle(Color.White.copy(alpha = 0.55f * a), 2.6f, p(Offset(preview[i * 2], preview[i * 2 + 1])))

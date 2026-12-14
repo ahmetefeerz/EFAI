@@ -741,3 +741,28 @@ protocol 11.
   - Aynı kompozisyon: gölge, üst yay, gölgenin altındaki merceklenmiş görüntü.
   - Uygulama aynı fiziği daha az görüntüyle ve kendi sanat yönüyle (filamentler, solan yüksek dereceli
     görüntüler) çiziyor; bire bir kopya değil.
+
+## 0.5.0 — Tema sistemi ve arayüz sadeleştirmesi — 2026-12-14
+
+Ortam: aynı makine, emülatör AVD `efai36` (1080×2400, 60 Hz), debug APK. Emülatör değerleri yalnızca
+işlevsel kanıttır.
+
+| Kontrol | Komut / yöntem | Sonuç |
+|---|---|---|
+| Birim testleri (tüm modüller) | `./gradlew --continue test :app:lintRelease` | **218 test, 0 hata** (app 10, backend 41, core:data 22, core:designsystem 3, core:domain 129, core:scene 2, shared 11) |
+| Lint (release) | aynı komut | **0 hata**, 2 eski uyarı (OldTargetApi, ObsoleteSdkInt) |
+| Kontrast | `PaletteContrastTest` | 13 palet (9 tema + 4 gece sürümü) tüm eşikleri geçiyor; en düşük gövde metni 14,4:1, en düşük meta metni yükseltilmiş yüzeyde 4,6:1 |
+| Shader kaynağı | `ShaderSourceTest` | Yinelenen fonksiyon/uniform yok |
+| Eski ayardan geçiş | `AppThemeTest` | DEEP_SPACE/VIOLET_MIST/GLACIER doğru temaya eşleniyor |
+| 9 temada ana ekran, ayarlar, sohbet | emülatör, uiautomator + ekran görüntüsü (`build/visual/themes2/sheet_*.jpg`) | Her temada sahne 3D çiziliyor (yedeğe düşmüyor), gökyüzü havası temaya göre değişiyor, Kar yağışı'nda kar görünüyor, metinler okunaklı |
+| Açık temada menü, evren haritası, karakter ekranı, tema seçici | emülatör (`build/visual/themes3/sheet.jpg`) | Sahne üstü öğeler açık, içerik ekranları açık zemin + koyu durum çubuğu ikonları |
+| Tablet düzeni | `wm size 1600x2560`, `wm density 320` | Tema seçici 4 sütun, sohbet geniş ekranda bozulmuyor |
+| Gece sürümü | `cmd uimode night yes` + ayar açık | Açık temalar koyu sürümlerine geçiyor |
+| Gerçek sohbet (Vercel proxy) | Altın saat temasında Kotlin planı sorusu | Yanıt akışla geldi; başlık, kod bloğu, ayraçlı liste okunaklı |
+
+**Bulunan ve düzeltilen hata:** `vnoise3` iki kez tanımlıydı; shader derlenmedi ve sahne 2D yedeğe düştü
+(logcat: `function already has a body`). Kaldırıldı, `ShaderSourceTest` eklendi.
+
+**Doğrulanamayan:** Gerçek cihazda tema geçişinin kare maliyeti (geçiş 360 ms boyunca renk okuyan
+bileşenleri yeniden çizer); TalkBack ile tema seçicinin sesli gezintisi (anlamsal yapı kodda: her kart
+`RadioButton` rolünde, önizleme ekran okuyucudan gizli, adı ve "Seçili" etiketi okunuyor).

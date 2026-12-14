@@ -224,7 +224,7 @@ fun ChatScreen(services: EfAiServices, scene: BlackHoleSceneController, conversa
         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0x99030510))) {
+    Column(Modifier.fillMaxSize().background(EfAiColors.veil)) {
         SceneTopBar(
             title = conversation?.title?.ifBlank { null } ?: stringResource(R.string.chat_new),
             onBack = actions.back,
@@ -407,7 +407,7 @@ fun ChatScreen(services: EfAiServices, scene: BlackHoleSceneController, conversa
                     onClick = { vm.send() },
                     enabled = input.isNotBlank(),
                     modifier = round,
-                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = EfAiColors.gold, contentColor = Color(0xFF15120C)),
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = EfAiColors.accent, contentColor = EfAiColors.onAccent),
                 ) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.action_send)) }
             }
         }
@@ -501,7 +501,7 @@ private fun DaySeparator(ms: Long) {
             label,
             style = MaterialTheme.typography.labelMedium,
             color = EfAiColors.textMuted,
-            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xCC0B1020)).padding(horizontal = 12.dp, vertical = 4.dp),
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(EfAiColors.panel).padding(horizontal = 12.dp, vertical = 4.dp),
         )
     }
 }
@@ -519,7 +519,7 @@ private fun UserBubble(m: Message, answered: Boolean, onLongPress: () -> Unit) {
         Column(
             Modifier
                 .widthIn(max = bubbleMax())
-                .clip(RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp))
+                .clip(RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp))
                 .background(EfAiColors.userBubble)
                 .combinedClickable(onClick = {}, onLongClick = onLongPress, onLongClickLabel = stringResource(R.string.action_copy))
                 .padding(start = 14.dp, end = 10.dp, top = 9.dp, bottom = 6.dp),
@@ -527,7 +527,7 @@ private fun UserBubble(m: Message, answered: Boolean, onLongPress: () -> Unit) {
         ) {
             Text(m.content, style = MaterialTheme.typography.bodyLarge, color = EfAiColors.text, modifier = Modifier.align(Alignment.Start))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(timeOf(m.createdAt), style = MaterialTheme.typography.labelSmall, color = EfAiColors.textMuted)
+                Text(timeOf(m.createdAt), style = MaterialTheme.typography.labelSmall, color = EfAiColors.textFaint)
                 Spacer(Modifier.width(4.dp))
                 // Delivered ✓, answered ✓✓ (gold), like read receipts.
                 Icon(
@@ -550,7 +550,7 @@ private fun EfAiDot() {
             .size(28.dp)
             .clip(CircleShape)
             .background(Color(0xFF020306))
-            .border(2.dp, Brush.sweepGradient(listOf(EfAiColors.gold, Color(0xFFE07A4F), Color(0xFF7FB5FF), EfAiColors.gold)), CircleShape),
+            .border(1.5.dp, EfAiColors.gold, CircleShape),
     )
 }
 
@@ -596,9 +596,9 @@ private fun AssistantBubble(
             Column(
                 Modifier
                     .widthIn(max = bubbleMax())
-                    .clip(RoundedCornerShape(if (showAvatar) 4.dp else 18.dp, 18.dp, 18.dp, 18.dp))
+                    .clip(RoundedCornerShape(if (showAvatar) 4.dp else 16.dp, 16.dp, 16.dp, 16.dp))
                     .background(EfAiColors.assistantBubble)
-                    .border(1.dp, EfAiColors.outline.copy(alpha = 0.5f), RoundedCornerShape(if (showAvatar) 4.dp else 18.dp, 18.dp, 18.dp, 18.dp))
+                    .border(1.dp, EfAiColors.outline.copy(alpha = 0.5f), RoundedCornerShape(if (showAvatar) 4.dp else 16.dp, 16.dp, 16.dp, 16.dp))
                     .combinedClickable(onClick = {}, onLongClick = onLongPress, onLongClickLabel = stringResource(R.string.quick_title))
                     .padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 6.dp),
             ) {

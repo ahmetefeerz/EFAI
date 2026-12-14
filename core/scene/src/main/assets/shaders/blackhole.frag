@@ -50,6 +50,8 @@ uniform vec3 uPal1;
 uniform vec3 uPal2;
 uniform vec3 uPal3;          // coolest (outer)
 uniform vec3 uNebula;
+uniform vec3 uGrade;         // ambient theme colour grade (multiplier, ~1)
+uniform float uSnow;         // ambient theme: drifting snow amount
 uniform float uShape;        // 0 plain, 1 crystal, 2 nebula, 3 constellation
 uniform float uShapeAmt;
 uniform float uLdr;          // 1 when rendering straight to an 8-bit target
@@ -148,6 +150,8 @@ vec4 diskSample(vec3 h, vec3 v, float w, float k, float Ly) {
     return vec4(col * I * alpha, alpha);
 }
 
+// vnoise3 (trilinear value noise) comes from common.glsl.
+
 vec3 starField(vec3 d) {
     vec3 col = vec3(0.0);
     for (int l = 0; l < STAR_LAYERS; l++) {
@@ -173,11 +177,42 @@ vec3 starField(vec3 d) {
     vec3 sb = textureLod(uSkyBand, suv, slod).rgb;
     sb *= sb;                                     // stored with gamma 1/2 -> linear
     float sl = dot(sb, vec3(0.2126, 0.7152, 0.0722));
-    col += (sb * 0.55 + uNebula * sl * 1.8) * 0.085;
+    // Ambient theme: a soft, very large-scale mist in the theme's colour, densest around the band
+    // (its blurred mips) and broken up by two octaves of low-frequency noise, so the whole sky takes
+    // the theme's mood without lifting the black levels behind the UI.
+    vec3 sbb = textureLod(uSkyBand, suv, min(slod + 3.0, uSkyBandLevels - 1.0)).rgb;
+    float glow = dot(sbb * sbb, vec3(0.2126, 0.7152, 0.0722));
+    float m = vnoise3(d * 2.3 + uStarSeed * 0.37) * 0.65 + vnoise3(d * 5.1 - uStarSeed * 0.21) * 0.35;
+    float mist = smoothstep(0.42, 0.95, m);
+    col += sb * 0.045 + uNebula * (sl * 0.09 + glow * 0.22 + mist * mist * 0.034);
 #else
     float band = exp(-pow(dot(d, normalize(vec3(0.25, 1.0, 0.35))), 2.0) * 9.0);
     col += vec3(0.45, 0.55, 0.85) * band * 0.012;
 #endif
+    return col;
+}
+
+// Ambient theme "Snowfall": three parallax layers of soft flakes drifting down and sideways in
+// screen space. Sparse (about one cell in three holds a flake) and dim, so text stays readable.
+vec3 snow(vec2 uv) {
+    vec3 col = vec3(0.0);
+    vec2 q = vec2(uv.x * uAspect, uv.y);
+    for (int i = 0; i < 3; i++) {
+        float fi = float(i);
+        float n = 7.0 + fi * 6.0;                      // far layers: smaller cells, smaller flakes
+        float speed = 0.07 - fi * 0.017;
+        vec2 p = q * n + vec2(sin(uTime * 0.21 + fi * 1.7) * 0.6, uTime * speed * n);
+        vec2 c = floor(p);
+        float h1 = hash12(c + fi * 19.3);
+        float h2 = hash12(c + fi * 7.7 + 3.1);
+        if (h1 < 0.66) continue;
+        vec2 at = vec2(0.2 + 0.6 * h2, 0.2 + 0.6 * fract(h1 * 7.13));
+        at.x += 0.12 * sin(uTime * (0.6 + h2) + h1 * 30.0);
+        float d = length(fract(p) - at);
+        float size = 0.05 + 0.05 * h2 - fi * 0.012;
+        float flake = smoothstep(size, size * 0.2, d);
+        col += vec3(0.86, 0.91, 1.0) * flake * (0.22 - fi * 0.055);
+    }
     return col;
 }
 
@@ -450,6 +485,8 @@ void main() {
 #endif
     }
 
+    col *= uGrade;
+    if (uSnow > 0.0) col += snow(uv) * uSnow * (1.0 - uTunnel);
     if (uTunnel > 0.0) col = mix(col, tunnel(pc), uTunnel);
     col = thoughtShape(pc - uHolePc, col);
     col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))), uDesat);

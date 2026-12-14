@@ -104,6 +104,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.efai.core.data.EfAiServices
+import app.efai.core.designsystem.ArtColors
 import app.efai.core.designsystem.EfAiColors
 import app.efai.core.designsystem.EmptyState
 import app.efai.core.designsystem.GlassPanel
@@ -165,7 +166,7 @@ fun UniverseScreen(services: EfAiServices, scene: BlackHoleSceneController, acti
     val snackbar = remember { SnackbarHostState() }
 
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().background(Color(0xB3030510))) {
+    Column(Modifier.fillMaxSize().background(EfAiColors.veil)) {
         SceneTopBar(stringResource(R.string.portal_universe), onBack = actions.back)
         PrimaryTabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
             listOf(R.string.uni_tab_planets, R.string.uni_tab_objects, R.string.uni_tab_saved, R.string.uni_tab_memory).forEachIndexed { i, t ->
@@ -359,7 +360,8 @@ private fun GalaxyMap(planets: List<PlanetItem>, hideTitles: Boolean, open: (Str
         }
     }
     val hiddenLabel = stringResource(R.string.uni_hidden_planet)
-    Box(modifier) {
+    // The map is a window onto space in every theme: a light theme's veil would wash it out.
+    Box(modifier.padding(horizontal = 12.dp, vertical = 8.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xF205060C))) {
         Canvas(
             Modifier.fillMaxSize()
                 .pointerInput(planets) {
@@ -385,7 +387,7 @@ private fun GalaxyMap(planets: List<PlanetItem>, hideTitles: Boolean, open: (Str
                 val r = (if (p.conversation.savedAsPlanet) 15f else 10f) * scale.coerceIn(0.7f, 1.6f)
                 drawCircle(Color.White.copy(alpha = 0.05f), hypot(pos.x, pos.y) * unit, c, style = Stroke(1f))
                 drawCircle(Brush.radialGradient(listOf(planetColor(p.look.hue), planetColor(p.look.hue).copy(alpha = 0.2f)), center, r * 1.4f), r, center)
-                if (p.conversation.pinned) drawCircle(EfAiColors.gold, r + 4f, center, style = Stroke(2f))
+                if (p.conversation.pinned) drawCircle(ArtColors.gold, r + 4f, center, style = Stroke(2f))
             }
         }
         // Accessible overlay labels / targets (screen readers can't use the Canvas).
@@ -400,7 +402,7 @@ private fun GalaxyMap(planets: List<PlanetItem>, hideTitles: Boolean, open: (Str
                     )
                 }
             } else {
-                Text(stringResource(R.string.uni_titles_hidden), style = MaterialTheme.typography.labelMedium, color = EfAiColors.textMuted)
+                Text(stringResource(R.string.uni_titles_hidden), style = MaterialTheme.typography.labelMedium, color = EfAiColors.onSceneMuted)
             }
         }
         Box(Modifier.fillMaxSize().semantics { contentDescription = hiddenLabel.format(planets.size) })

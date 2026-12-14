@@ -10,7 +10,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import app.efai.domain.model.AmbientTheme
+import app.efai.domain.model.AppTheme
 import app.efai.domain.model.AppSettings
 import app.efai.domain.model.AvatarAccessory
 import app.efai.domain.model.AvatarConfig
@@ -63,11 +63,13 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val memory = booleanPreferencesKey("world_memory")
         val hideTitles = booleanPreferencesKey("hide_titles")
         val seasonal = booleanPreferencesKey("seasonal")
+        val themeNight = booleanPreferencesKey("theme_night")
         val backendUrl = stringPreferencesKey("backend_url")
         val onboarding = booleanPreferencesKey("onboarding_done")
         val palette = stringPreferencesKey("disk_palette")
         val particles = floatPreferencesKey("particle_density")
-        val ambient = stringPreferencesKey("ambient")
+        val ambient = stringPreferencesKey("ambient")   // legacy (before 0.5.0), read once for migration
+        val theme = stringPreferencesKey("theme")
         val avVisible = booleanPreferencesKey("avatar_visible")
         val avFamily = stringPreferencesKey("avatar_family")
         val avHue = floatPreferencesKey("avatar_hue")
@@ -175,11 +177,12 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             worldMemoryEnabled = this[K.memory] ?: d.worldMemoryEnabled,
             hideTitlesInMap = this[K.hideTitles] ?: d.hideTitlesInMap,
             seasonalTheme = this[K.seasonal] ?: d.seasonalTheme,
+            themeFollowsSystemDark = this[K.themeNight] ?: d.themeFollowsSystemDark,
             backendUrl = this[K.backendUrl] ?: d.backendUrl,
             onboardingDone = this[K.onboarding] ?: d.onboardingDone,
             diskPalette = enumOr(this[K.palette], d.diskPalette),
             particleDensity = (this[K.particles] ?: d.particleDensity).coerceIn(0f, 1f),
-            ambientTheme = enumOr(this[K.ambient], d.ambientTheme),
+            theme = this[K.theme]?.let { enumOr(it, d.theme) } ?: AppTheme.fromLegacyAmbient(this[K.ambient]) ?: d.theme,
             avatar = AvatarConfig(
                 visible = this[K.avVisible] ?: da.visible,
                 family = enumOr(this[K.avFamily], da.family),
@@ -213,11 +216,12 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         this[K.memory] = s.worldMemoryEnabled
         this[K.hideTitles] = s.hideTitlesInMap
         this[K.seasonal] = s.seasonalTheme
+        this[K.themeNight] = s.themeFollowsSystemDark
         this[K.backendUrl] = s.backendUrl.trim()
         this[K.onboarding] = s.onboardingDone
         this[K.palette] = s.diskPalette.name
         this[K.particles] = s.particleDensity.coerceIn(0f, 1f)
-        this[K.ambient] = s.ambientTheme.name
+        this[K.theme] = s.theme.name
         this[K.avVisible] = s.avatar.visible
         this[K.avFamily] = s.avatar.family.name
         this[K.avHue] = s.avatar.hue

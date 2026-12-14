@@ -32,6 +32,8 @@ fun connectionLabel(state: ConnectionState): String = stringResource(
     },
 )
 
+@Composable
+@androidx.compose.runtime.ReadOnlyComposable
 fun connectionColor(state: ConnectionState): Color = when (state) {
     ConnectionState.CONNECTED -> EfAiColors.success
     ConnectionState.LIMITED, ConnectionState.UNKNOWN -> EfAiColors.gold

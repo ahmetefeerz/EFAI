@@ -267,10 +267,6 @@
     <string name="pal_cold">Nébuleuse froide</string>
     <string name="pal_red">Géante rouge</string>
     <string name="pal_aurora">Aurore</string>
-    <string name="world_ambient">Thème d\'ambiance</string>
-    <string name="amb_deep">Espace profond</string>
-    <string name="amb_violet">Brume violette</string>
-    <string name="amb_glacier">Glacier</string>
     <string name="world_particles">Densité de particules / lumière</string>
     <string name="world_reactions">Réactions d\'état</string>
 
@@ -658,4 +654,27 @@
     <string name="planet_preview">Aperçu de la planète</string>
     <string name="planet_saved_hint">Les modifications sont enregistrées et visibles aussitôt dans la scène d’accueil.</string>
     <string name="planet_not_found">Cette conversation n’existe plus.</string>
+
+    <string name="theme_event_horizon">Horizon des événements</string>
+    <string name="theme_midnight">Minuit</string>
+    <string name="theme_golden_hour">Heure dorée</string>
+    <string name="theme_cherry_red">Rouge cerise</string>
+    <string name="theme_snowfall">Chute de neige</string>
+    <string name="theme_espresso">Espresso</string>
+    <string name="theme_ocean_depth">Profondeur océane</string>
+    <string name="theme_lavender_haze">Brume lavande</string>
+    <string name="theme_forest">Forêt</string>
+    <string name="theme_title">Thème</string>
+    <string name="theme_desc">Change ensemble les couleurs de l\'interface et l\'ambiance du ciel.</string>
+    <string name="theme_appearance">Apparence</string>
+    <string name="theme_night">Version de nuit</string>
+    <string name="theme_night_desc">Les thèmes clairs passent à leur version sombre quand le système est en mode sombre.</string>
+    <string name="theme_restore">Rétablir par défaut</string>
+    <string name="theme_q">Qu\'y a-t-il dans mon plan cette semaine ?</string>
+    <string name="theme_a">Trois choses : finir la présentation, courir deux fois, rendre le livre vendredi.</string>
+    <string name="theme_sel">Sélectionné</string>
+    <string name="theme_light">Clair</string>
+    <string name="theme_dark">Sombre</string>
+    <string name="theme_scene">L\'ambiance de l\'univers suit aussi le thème.</string>
+    <string name="theme_composer">Écrire à EfAi</string>
 </resources>

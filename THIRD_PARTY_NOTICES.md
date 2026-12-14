@@ -34,6 +34,11 @@ Material Symbols/Icons (via `material-icons-extended`) are Apache-2.0.
 
 ## Build and test only (not shipped)
 
+- **unslop** design skill by Damir Sokolovsky — https://github.com/heydamir/unslop (commit 896748a),
+  CC BY 4.0. Copied unmodified to `.claude/skills/unslop/` (with its LICENSE) as a design guide for
+  contributors using Claude Code. Not part of the APK/AAB. EfAi's design rules in `docs/DESIGN_SYSTEM.md`
+  adapt its approach.
+
 Android Gradle Plugin 9.5.3, KSP 2.3.15, Ktor Gradle plugin (Apache-2.0); JUnit 4.13.2 (EPL-1.0);
 Robolectric 4.18.1 (MIT); AndroidX Test (Apache-2.0); Ktor client mock / server test host (Apache-2.0).
 

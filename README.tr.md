@@ -17,9 +17,9 @@ ortam değişkenindedir.
 
 Hazır paketler [Releases](https://github.com/ahmetefeerz/EFAI/releases) sayfasında:
 
-- **`EfAi-0.4.0-release.apk`**: Android telefona doğrudan kurulur (Android 8.0+). Bilinmeyen
+- **`EfAi-0.5.0-release.apk`**: Android telefona doğrudan kurulur (Android 8.0+). Bilinmeyen
   kaynaklardan kuruluma izin vermen gerekebilir.
-- **`EfAi-0.4.0-release.aab`**: Google Play'e yüklenecek paket.
+- **`EfAi-0.5.0-release.aab`**: Google Play'e yüklenecek paket.
 - **Source code (zip)**: bu sürümün kaynak kodu.
 
 Uygulama hazır sunucuya (`efai-proxy.vercel.app`) bağlı gelir; hesap gerekmez.
@@ -64,7 +64,7 @@ ayrıntılar [docs/QUALITY_REPORT.md](docs/QUALITY_REPORT.md).
   Kadın / Erkek sekmelerinde; ilk açılışta dinleyip seçilir. Anahtar yalnızca sunucuda; doğal ses
   kullanılamazsa telefonun sesi devreye girer.
 - **Avatar:** 4 özgün aile (Puf, Prizma, Çark, Filiz); renk, materyal, ifade, aksesuar ve hareket
-  tarzı; gizlenebilir. Kara delik paleti, ortam teması, parçacık yoğunluğu ve tepkiler ayarlanır.
+  tarzı; gizlenebilir. Kara delik paleti, gökyüzünü de değiştiren 9 uygulama teması (docs/DESIGN_SYSTEM.md), parçacık yoğunluğu ve tepkiler ayarlanır.
 - **3D Karakter Stüdyosu:** cihazda prosedürel üretilen gerçek 3D astronot/robot (kask, vizör,
   eldiven, bot, sırt çantası, aksesuarlar); 360° döndürme, yakınlaştırma, PBR ışık ön ayarları,
   birden fazla karakter, glTF 2.0 (GLB) dışa aktarım. Görsel üretim değil, gerçek mesh.

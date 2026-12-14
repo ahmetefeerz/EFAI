@@ -538,7 +538,9 @@ internal class BlackHoleRenderer(
             v3("uCamPos", camPos); v3("uCamRight", camRight); v3("uCamUp", camUp); v3("uCamFwd", camFwd)
             f("uTime", time); f("uDiskTime", diskTime); f("uLens", cur.lensStrength * lensMul); f("uTunnel", cur.tunnelMix)
             f("uDiskEnergy", cur.diskEnergy * energyMood); f("uHueShift", hueShift); f("uStarSeed", cur.starSeed)
-            f("uDesat", desat)
+            // Theme saturation combines with the state desaturation (error/offline greys further).
+            val themeSat = ScenePalettes.ambient(app.theme, app.season).saturation
+            f("uDesat", 1f - (1f - desat) * themeSat)
             f("uRingBoost", max(ringBoost(nowMs), horizonEmphasis)); f("uShadowR", shadowR)
             if (freezeClock && ++freezeLogFrame % 120 == 0) {
                 Log.d("EfAiFreeze", "cam ${camPos.joinToString()} | R ${camRight.joinToString()} | U ${camUp.joinToString()} | F ${camFwd.joinToString()} | " +
@@ -557,7 +559,9 @@ internal class BlackHoleRenderer(
                 } else v2("uHolePc", 1e3f, 1e3f)
             }
             v3("uPal0", pal.hot); v3("uPal1", pal.warm); v3("uPal2", pal.mid); v3("uPal3", pal.cold)
-            v3("uNebula", ScenePalettes.nebula(app.ambient, app.season))
+            val amb = ScenePalettes.ambient(app.theme, app.season)
+            v3("uNebula", amb.mist); v3("uGrade", amb.grade)
+            f("uSnow", if (reduced) amb.snow * 0.6f else amb.snow)
             val shapeAge = (nowMs - engine.shapeAtMs) / 1000f
             f("uShape", engine.shape.ordinal.toFloat())
             f("uShapeAmt", if (engine.shape == ThoughtShape.PLAIN || reduced) 0f else (1f - shapeAge / 5f).coerceIn(0f, 1f) * 0.8f * (1f - exploreMix))

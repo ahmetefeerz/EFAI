@@ -68,7 +68,7 @@ class SceneCoordinator(
                         avatar = s.avatar,
                         palette = s.diskPalette,
                         particleDensity = s.particleDensity,
-                        ambient = s.ambientTheme,
+                        theme = s.theme,
                         season = if (s.seasonalTheme) Seasons.forMonth(month) else -1,
                         character = builtModel,
                     ),

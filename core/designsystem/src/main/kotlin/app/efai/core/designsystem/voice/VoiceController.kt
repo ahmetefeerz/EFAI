@@ -131,7 +131,7 @@ fun VoiceMicButton(voice: VoiceController, modifier: Modifier = Modifier.size(52
     FilledIconButton(
         onClick = voice::toggle,
         modifier = modifier.graphicsLayer { scaleX = pulse; scaleY = pulse },
-        colors = IconButtonDefaults.filledIconButtonColors(containerColor = EfAiColors.gold, contentColor = Color(0xFF15120C)),
+        colors = IconButtonDefaults.filledIconButtonColors(containerColor = EfAiColors.accent, contentColor = EfAiColors.onAccent),
     ) {
         if (listening != null) Icon(Icons.Filled.Stop, stringResource(R.string.voice_stop_listening))
         else Icon(Icons.Filled.Mic, stringResource(R.string.voice_mic))

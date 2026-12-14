@@ -86,6 +86,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.efai.core.data.EfAiServices
+import app.efai.core.designsystem.ArtColors
 import app.efai.core.designsystem.EfAiColors
 import app.efai.core.designsystem.EmptyState
 import app.efai.core.designsystem.GlassPanel
@@ -377,7 +378,7 @@ fun ReflexGameScreen(services: EfAiServices, scene: BlackHoleSceneController, ba
                 drawCircle(Color(0x33FFD9A0), r, c, style = Stroke(r * 0.12f))
                 val startDeg = Math.toDegrees((game.targetCenter - game.targetHalfWidth).toDouble()).toFloat()
                 val sweep = Math.toDegrees((2 * game.targetHalfWidth).toDouble()).toFloat()
-                drawArc(EfAiColors.gold, startDeg, sweep, false, Offset(c.x - r, c.y - r), Size(2 * r, 2 * r), style = Stroke(r * 0.14f, cap = StrokeCap.Round))
+                drawArc(ArtColors.gold, startDeg, sweep, false, Offset(c.x - r, c.y - r), Size(2 * r, 2 * r), style = Stroke(r * 0.14f, cap = StrokeCap.Round))
                 val a = game.angleAt(now)
                 val p = Offset(c.x + cos(a) * r, c.y + sin(a) * r)
                 drawCircle(Color.White, r * 0.07f, p)

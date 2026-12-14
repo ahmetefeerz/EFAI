@@ -1,5 +1,10 @@
 package app.efai.feature.settings
 
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -86,6 +91,7 @@ data class SettingsActions(
     val openPrivacy: () -> Unit,
     val openLicenses: () -> Unit,
     val openAvatar: () -> Unit,
+    val openTheme: () -> Unit = {},
     val shareExport: (String) -> Unit,
     val replayOnboarding: () -> Unit,
     val versionName: String = "",
@@ -136,9 +142,32 @@ fun SettingsScreen(services: EfAiServices, scene: BlackHoleSceneController, acti
     LaunchedEffect(Unit) { scene.setFocus(SceneFocus.CONTENT) }
     val settings = s ?: return
 
-    Column(Modifier.fillMaxSize().background(Color(0xCC030510))) {
+    Column(Modifier.fillMaxSize().background(EfAiColors.veilStrong)) {
         SceneTopBar(stringResource(R.string.home_settings), onBack = actions.back)
         LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                GlassPanel(Modifier.fillMaxWidth()) {
+                    SectionTitle(stringResource(R.string.theme_appearance))
+                    Row(
+                        Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                            .clickable(onClick = actions.openTheme).padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        app.efai.core.designsystem.ThemePreview(
+                            app.efai.core.designsystem.EfAiPalettes.of(settings.theme),
+                            Modifier.size(width = 56.dp, height = 72.dp),
+                        )
+                        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                            Text(stringResource(R.string.theme_title), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                stringResource(app.efai.core.designsystem.themeName(settings.theme)),
+                                style = MaterialTheme.typography.bodyMedium, color = EfAiColors.gold,
+                            )
+                        }
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = EfAiColors.textFaint)
+                    }
+                }
+            }
             item {
                 GlassPanel(Modifier.fillMaxWidth()) {
                     SectionTitle(stringResource(R.string.set_graphics))
@@ -287,7 +316,7 @@ fun ConnectionScreen(services: EfAiServices, back: () -> Unit) {
     val connection by vm.connection.collectAsStateWithLifecycle()
     var url by remember(s?.backendUrl) { mutableStateOf(s?.backendUrl.orEmpty()) }
     LaunchedEffect(Unit) { vm.refresh() }
-    Column(Modifier.fillMaxSize().background(Color(0xCC030510))) {
+    Column(Modifier.fillMaxSize().background(EfAiColors.veilStrong)) {
         SceneTopBar(stringResource(R.string.set_connection), onBack = back)
         LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
@@ -325,7 +354,7 @@ fun ConnectionScreen(services: EfAiServices, back: () -> Unit) {
 
 @Composable
 fun InfoScreen(title: Int, body: Int, back: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Color(0xE6030510))) {
+    Column(Modifier.fillMaxSize().background(EfAiColors.veilStrong)) {
         SceneTopBar(stringResource(title), onBack = back)
         LazyColumn(contentPadding = PaddingValues(16.dp)) {
             item { Text(stringResource(body), style = MaterialTheme.typography.bodyMedium) }

@@ -267,10 +267,6 @@
     <string name="pal_cold">Cold Nebula</string>
     <string name="pal_red">Red Giant</string>
     <string name="pal_aurora">Aurora</string>
-    <string name="world_ambient">Ambient theme</string>
-    <string name="amb_deep">Deep space</string>
-    <string name="amb_violet">Violet haze</string>
-    <string name="amb_glacier">Glacier</string>
     <string name="world_particles">Particle / light density</string>
     <string name="world_reactions">State reactions</string>
 
@@ -658,4 +654,27 @@
     <string name="planet_preview">Planet preview</string>
     <string name="planet_saved_hint">Changes are saved and show on the home scene right away.</string>
     <string name="planet_not_found">This conversation no longer exists.</string>
+
+    <string name="theme_event_horizon">Event horizon</string>
+    <string name="theme_midnight">Midnight</string>
+    <string name="theme_golden_hour">Golden hour</string>
+    <string name="theme_cherry_red">Cherry red</string>
+    <string name="theme_snowfall">Snowfall</string>
+    <string name="theme_espresso">Espresso</string>
+    <string name="theme_ocean_depth">Ocean depth</string>
+    <string name="theme_lavender_haze">Lavender haze</string>
+    <string name="theme_forest">Forest</string>
+    <string name="theme_title">Theme</string>
+    <string name="theme_desc">Changes the interface colours and the mood of the sky together.</string>
+    <string name="theme_appearance">Appearance</string>
+    <string name="theme_night">Night version</string>
+    <string name="theme_night_desc">Light themes switch to their dark version while the system is in dark mode.</string>
+    <string name="theme_restore">Restore default</string>
+    <string name="theme_q">What is on my plan this week?</string>
+    <string name="theme_a">Three things: finish the deck, two runs, return the book on Friday.</string>
+    <string name="theme_sel">Selected</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_scene">The mood of the universe follows the theme too.</string>
+    <string name="theme_composer">Write to EfAi</string>
 </resources>

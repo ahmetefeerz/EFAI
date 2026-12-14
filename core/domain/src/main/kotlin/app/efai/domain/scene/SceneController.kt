@@ -1,6 +1,6 @@
 package app.efai.domain.scene
 
-import app.efai.domain.model.AmbientTheme
+import app.efai.domain.model.AppTheme
 import app.efai.domain.model.AvatarConfig
 import app.efai.domain.model.AvatarMood
 import app.efai.domain.model.CinematicMode
@@ -27,7 +27,7 @@ data class SceneAppearance(
     val avatar: AvatarConfig = AvatarConfig(),
     val palette: DiskPalette = DiskPalette.GOLDEN_HORIZON,
     val particleDensity: Float = 0.7f,
-    val ambient: AmbientTheme = AmbientTheme.DEEP_SPACE,
+    val theme: AppTheme = AppTheme.DEFAULT,
     /** Seasonal tint 0..3 (winter, spring, summer, autumn) or -1 for none. */
     val season: Int = -1,
     /** Mesh of the studio character chosen as EfAi's avatar (built off the GL thread), or null. */

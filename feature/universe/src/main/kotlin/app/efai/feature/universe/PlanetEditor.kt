@@ -131,7 +131,7 @@ fun PlanetEditorScreen(services: EfAiServices, scene: BlackHoleSceneController, 
     val draft by vm.draft.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { scene.setFocus(SceneFocus.CONTENT) }
 
-    Column(Modifier.fillMaxSize().background(Color(0xB3030510))) {
+    Column(Modifier.fillMaxSize().background(EfAiColors.veil)) {
         SceneTopBar(stringResource(R.string.planet_editor_title), onBack = back)
         when (val st = state) {
             PlanetEditorState.Loading -> Unit

@@ -280,10 +280,6 @@
     <string name="pal_cold">Soğuk Nebula</string>
     <string name="pal_red">Kızıl Dev</string>
     <string name="pal_aurora">Aurora</string>
-    <string name="world_ambient">Ortam teması</string>
-    <string name="amb_deep">Derin uzay</string>
-    <string name="amb_violet">Mor sis</string>
-    <string name="amb_glacier">Buzul</string>
     <string name="world_particles">Parçacık / ışık yoğunluğu</string>
     <string name="world_reactions">Durum tepkileri</string>
 
@@ -682,4 +678,27 @@
     <string name="planet_preview">Gezegen önizlemesi</string>
     <string name="planet_saved_hint">Değişiklikler kaydedilir ve ana sahnede hemen görünür.</string>
     <string name="planet_not_found">Bu konuşma artık yok.</string>
+
+    <string name="theme_event_horizon">Olay ufku</string>
+    <string name="theme_midnight">Gece yarısı</string>
+    <string name="theme_golden_hour">Altın saat</string>
+    <string name="theme_cherry_red">Kiraz kırmızısı</string>
+    <string name="theme_snowfall">Kar yağışı</string>
+    <string name="theme_espresso">Espresso</string>
+    <string name="theme_ocean_depth">Okyanus derinliği</string>
+    <string name="theme_lavender_haze">Lavanta sisi</string>
+    <string name="theme_forest">Orman</string>
+    <string name="theme_title">Tema</string>
+    <string name="theme_desc">Arayüzün renkleri ve gökyüzünün havası birlikte değişir.</string>
+    <string name="theme_appearance">Görünüm</string>
+    <string name="theme_night">Gece sürümü</string>
+    <string name="theme_night_desc">Açık temalar, sistem koyu moddayken koyu sürümlerine geçer.</string>
+    <string name="theme_restore">Varsayılana dön</string>
+    <string name="theme_q">Bu haftaki planım ne?</string>
+    <string name="theme_a">Üç iş var: sunumu bitir, iki kez koş, cuma kitabı iade et.</string>
+    <string name="theme_sel">Seçili</string>
+    <string name="theme_light">Açık</string>
+    <string name="theme_dark">Koyu</string>
+    <string name="theme_scene">Evrenin havası da temayla değişir.</string>
+    <string name="theme_composer">EfAi\'ye yaz</string>
 </resources>

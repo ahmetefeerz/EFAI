@@ -4,6 +4,26 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/), sürümleme: SemVer.
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-14
+
+### Eklendi — temalar
+- **9 tema:** Olay ufku (varsayılan), Gece yarısı, Altın saat, Kiraz kırmızısı, Kar yağışı, Espresso,
+  Okyanus derinliği, Lavanta sisi, Orman. Tema tüm arayüzü ve gökyüzünün havasını birlikte değiştiriyor;
+  Kar yağışı'nda sahnede kar yağıyor, Gece yarısı neredeyse tek renkli.
+- **Tema seçici** (Ayarlar › Görünüm): her kart o temada çizilmiş küçük, gerçek bir sohbet ekranı. Seçim
+  anında uygulanır, renkler yumuşakça geçer (azaltılmış harekette anında). "Varsayılana dön" var.
+- **Gece sürümü:** Açık temalar, sistem koyu moddayken koyu sürümlerine geçebilir (isteğe bağlı).
+
+### Değişti — arayüz
+- Tüm ekranlar ortak renk rolleriyle çiziliyor; ekranlarda sabit renk kalmadı. Kontrast her tema için
+  testle güvencede (gövde metni ≥ 7:1).
+- Daha sakin tipografi (ağırlık ≤ 500), cümle düzeninde bölüm başlıkları, cevaplarda iç içe kartlar yerine
+  ayraçlı düz listeler, düz vurgu halkalı EfAi simgesi, "Üret" için kalem ikonu.
+- Açık temada içerik ekranlarında koyu durum çubuğu ikonları; galaksi haritası her temada koyu pencerede.
+
+### Düzeltildi
+- Ortam teması sahnede neredeyse görünmüyordu; artık sis, renk ve doygunluk belirgin.
+
 ## [0.4.0] — 2026-12-14
 
 ### Değişti — kara delik motoru (Blender laboratuvarı)

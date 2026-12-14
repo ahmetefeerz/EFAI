@@ -1,5 +1,9 @@
 package app.efai.core.designsystem
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -78,9 +82,9 @@ fun RichText(markdown: String, modifier: Modifier = Modifier, color: Color = EfA
             for (b in blocks) when (b) {
                 is MdBlock.Code -> CodeBlock(b)
                 is MdBlock.Heading -> Text(
-                    inline(b.text),
+                    inlineThemed(b.text),
                     style = if (b.level <= 2) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
-                    color = EfAiColors.gold,
+                    color = color,
                     modifier = Modifier.padding(top = 10.dp, bottom = 2.dp).semantics { heading() },
                 )
                 is MdBlock.Bullet -> Row(Modifier.padding(start = (4 + b.indent * 14).dp, top = 2.dp, bottom = 2.dp)) {
@@ -90,24 +94,24 @@ fun RichText(markdown: String, modifier: Modifier = Modifier, color: Color = EfA
                         color = EfAiColors.textMuted,
                         modifier = Modifier.widthIn(min = 18.dp).padding(end = 6.dp),
                     )
-                    Text(inline(b.text), style = MaterialTheme.typography.bodyLarge, color = color)
+                    Text(inlineThemed(b.text), style = MaterialTheme.typography.bodyLarge, color = color)
                 }
                 is MdBlock.Para -> Text(
-                    inline(b.text),
+                    inlineThemed(b.text),
                     style = MaterialTheme.typography.bodyLarge,
                     color = color,
                     modifier = Modifier.padding(vertical = 3.dp),
                 )
-                is MdBlock.Quote -> Text(
-                    inline(b.text),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = EfAiColors.textMuted,
-                    modifier = Modifier
-                        .padding(vertical = 4.dp)
-                        .fillMaxWidth()
-                        .background(Color(0x14FFFFFF), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                )
+                is MdBlock.Quote -> Row(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(IntrinsicSize.Min)) {
+                    // A quiet rule at the start instead of a tinted box: one surface per message.
+                    Box(Modifier.width(2.dp).fillMaxHeight().background(EfAiColors.outline))
+                    Text(
+                        inlineThemed(b.text),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = EfAiColors.textMuted,
+                        modifier = Modifier.padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
+                    )
+                }
                 MdBlock.Rule -> HorizontalDivider(Modifier.padding(vertical = 8.dp), color = EfAiColors.outline)
                 is MdBlock.Table -> MdTable(b, color)
             }
@@ -121,38 +125,33 @@ private fun MdTable(t: MdBlock.Table, color: Color) {
     val shape = RoundedCornerShape(12.dp)
     if (t.header.size <= 2) {
         Column(Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(shape).border(1.dp, EfAiColors.outline, shape)) {
-            Row(Modifier.fillMaxWidth().background(Color(0x22FFFFFF)).padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Row(Modifier.fillMaxWidth().background(EfAiColors.text.copy(alpha = 0.09f)).padding(horizontal = 12.dp, vertical = 8.dp)) {
                 t.header.forEach { h ->
-                    Text(inline(h), Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.labelLarge, color = EfAiColors.gold)
+                    Text(inlineThemed(h), Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.labelLarge, color = EfAiColors.textMuted)
                 }
             }
             t.rows.forEachIndexed { idx, r ->
                 if (idx > 0) HorizontalDivider(color = EfAiColors.outline.copy(alpha = 0.5f))
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    r.forEach { c -> Text(inline(c), Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium, color = color) }
+                    r.forEach { c -> Text(inlineThemed(c), Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium, color = color) }
                 }
             }
         }
         return
     }
-    Column(Modifier.padding(vertical = 6.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        t.rows.forEach { r ->
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(shape)
-                    .background(Color(0x14FFFFFF))
-                    .border(1.dp, EfAiColors.outline, shape)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-            ) {
-                Text(inline(r.firstOrNull().orEmpty()), style = MaterialTheme.typography.titleSmall, color = EfAiColors.gold)
+    // Wide tables become a flat list of records split by hairlines, not a stack of nested cards.
+    Column(Modifier.padding(vertical = 6.dp).fillMaxWidth()) {
+        t.rows.forEachIndexed { idx, r ->
+            if (idx > 0) HorizontalDivider(color = EfAiColors.outline)
+            Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                Text(inlineThemed(r.firstOrNull().orEmpty()), style = MaterialTheme.typography.titleSmall, color = color)
                 for (c in 1 until t.header.size) {
                     val v = r.getOrElse(c) { "" }
                     if (v.isBlank()) continue
                     // The label is bolded here, so drop the model's own emphasis markers from it.
                     val h = t.header[c].replace("**", "").replace("__", "").trim('*', '_', ' ', ':')
                     Text(
-                        inline(if (h.isEmpty()) v else "**$h:** $v"),
+                        inlineThemed(if (h.isEmpty()) v else "**$h:** $v"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = color,
                         modifier = Modifier.padding(top = 4.dp),
@@ -184,10 +183,10 @@ private fun CodeBlock(b: MdBlock.Code) {
     }
     val clipLabel = stringResource(R.string.code_block_label)
     val shape = RoundedCornerShape(10.dp)
-    Column(Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(shape).background(Color(0xFF060914)).border(1.dp, EfAiColors.outline.copy(alpha = 0.6f), shape)) {
+    Column(Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(shape).background(EfAiColors.panelSunken).border(1.dp, EfAiColors.outline.copy(alpha = 0.6f), shape)) {
         DisableSelection {
             Row(
-                Modifier.fillMaxWidth().background(Color(0xFF0D1222)).padding(start = 12.dp),
+                Modifier.fillMaxWidth().background(EfAiColors.panelRaised).padding(start = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -245,37 +244,47 @@ private fun CodeBlock(b: MdBlock.Code) {
     }
 }
 
-private val linkStyles = TextLinkStyles(SpanStyle(color = Color(0xFF8EC5FF), textDecoration = TextDecoration.Underline))
+/** Theme colours for inline markup; the defaults suit the dark default theme. */
+data class InlineStyle(val link: Color = Color(0xFFE7D5B1), val codeBackground: Color = Color(0xFF1A2140)) {
+    val links = TextLinkStyles(SpanStyle(color = link, textDecoration = TextDecoration.Underline))
+}
+
+/** [inline] in the current theme's colours. */
+@Composable
+fun inlineThemed(text: String): AnnotatedString {
+    val style = InlineStyle(EfAiColors.gold, EfAiColors.panelRaised)
+    return inline(text, style)
+}
 
 /**
  * Inline **bold**, *italic*, `code` and http(s) links (`[label](url)` or a bare URL). Links open
  * only when the user taps them. Unmatched markers are shown literally.
  */
-fun inline(text: String): AnnotatedString = buildAnnotatedString {
+fun inline(text: String, style: InlineStyle = InlineStyle()): AnnotatedString = buildAnnotatedString {
     var i = 0
     while (i < text.length) {
         val link = if (text[i] == '[' || text[i] == 'h' || text[i] == 'H') Markdown.linkAt(text, i) else null
         if (link != null) {
-            withLink(LinkAnnotation.Url(link.url, linkStyles)) { append(link.label) }
+            withLink(LinkAnnotation.Url(link.url, style.links)) { append(link.label) }
             i += link.length
             continue
         }
         when {
             text.startsWith("**", i) -> {
                 val end = text.indexOf("**", i + 2)
-                if (end > i + 2) { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(inline(text.substring(i + 2, end))) }; i = end + 2 }
+                if (end > i + 2) { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(inline(text.substring(i + 2, end), style)) }; i = end + 2 }
                 else { append("**"); i += 2 }
             }
             text[i] == '`' -> {
                 val end = text.indexOf('`', i + 1)
                 if (end > i + 1) {
-                    withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = Color(0xFF1A2140))) { append(text.substring(i + 1, end)) }
+                    withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = style.codeBackground)) { append(text.substring(i + 1, end)) }
                     i = end + 1
                 } else { append('`'); i++ }
             }
             text[i] == '*' && i + 1 < text.length && text[i + 1] != ' ' -> {
                 val end = text.indexOf('*', i + 1)
-                if (end > i + 1) { withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(inline(text.substring(i + 1, end))) }; i = end + 1 }
+                if (end > i + 1) { withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(inline(text.substring(i + 1, end), style)) }; i = end + 1 }
                 else { append('*'); i++ }
             }
             else -> { append(text[i]); i++ }

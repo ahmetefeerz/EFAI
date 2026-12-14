@@ -573,3 +573,44 @@ dokunma hedeflerini ve etiketleri bu sayılardan *layout/draw* aşamasında yerl
   0,62/900, Low 0,48/680.
 - **Sınır:** Sınıflandırma sezgisel; çalışan kademeyi asıl belirleyen ölçülen kare süresi, ısı ve pil.
   Gerçek cihazda doğrulanmadı (yalnız emülatör).
+
+## D48 — Tek tema seçimi: arayüz + gökyüzü
+
+- **Karar:** Eski sahneye özel "ortam teması" kaldırıldı; yerine `AppTheme` geldi. Tek seçim hem Compose
+  arayüzünün tüm renklerini hem sahnenin sisini, renk düzeltmesini, doygunluğunu ve (Kar yağışı'nda) karı
+  değiştiriyor. 9 tema: Olay ufku (varsayılan, eski görünüm), Gece yarısı, Altın saat, Kiraz kırmızısı,
+  Kar yağışı, Espresso, Okyanus derinliği, Lavanta sisi, Orman.
+- **Gerekçe:** İki ayrı tema seçeneği kullanıcıyı uyumsuz eşleşmelere (ör. açık arayüz + kızıl sis) itiyordu.
+  Eski ortam teması da galaktik banda çok sönük bir renk veriyordu; neredeyse görünmüyordu (kullanıcı
+  geri bildirimi). Artık sis gökyüzü dokusunun parlaklığına ve gürültüye bağlı, renk düzeltmesi tüm kareye
+  uygulanıyor.
+- **Alternatifler:** Arayüz ve sahne temasını ayrı tutmak (reddedildi: karmaşık, uyumsuz); her temanın açık
+  ve koyu sürümü (yalnızca açık temalara "gece sürümü" eklendi; koyu temalar doğası gereği koyu).
+
+## D49 — Token mimarisi: CompositionLocal palet + illüstrasyon renkleri ayrı
+
+- **Karar:** `EfAiPalette` (rollerle adlandırılmış renkler) `LocalEfAiPalette` ile sağlanıyor; `EfAiColors`
+  alanları artık bu paletten okuyan `@Composable` getter. MaterialTheme renk şeması aynı paletten
+  üretiliyor. Oyun çizimleri ve gezegen renkleri `ArtColors`'a taşındı (temayla değişmez).
+- **Gerekçe:** Önizlemeler farklı bir temayı alt ağaçta gerçek bileşenlerle çizebiliyor; tema geçişi tek
+  yerden animasyonlu. Global değişken yaklaşımı önizlemeleri imkânsız kılardı.
+- **Sonuç:** Ekran kodunda sabit arayüz rengi kalmadı (grep ile denetlendi). Sahne üstündeki rotalar
+  `OnScene` ile açık içerik rengi kullanıyor; paneller kendi metin rengini veriyor.
+
+## D50 — Unslop uygulaması
+
+- **Karar:** heydamir/unslop (commit 896748a, CC BY 4.0) değiştirilmeden `.claude/skills/unslop/` altına
+  kopyalandı; `claude plugin install` CLI'si bu makinede yoktu (README'nin desteklediği kopyalama yolu).
+  Geçişler elle uygulandı: tek nötr rampa + tek vurgu, üç metin rolü, büyük harfli bölüm başlıkları yerine
+  cümle düzeni, ağırlık 600 üstü yok, iç içe yuvarlak kartlar yerine ayraçlı düz listeler (cevaptaki geniş
+  tablolar, alıntılar), gökkuşağı gradyanlı avatar halkası yerine düz vurgu halkası, yapay zekâ için ✨
+  ikonu yerine kalem ikonu, tek hareket eğrisi.
+- **Korunan:** Kara delik sahnesi, logo ve ürünün ses tonu; yalnızca arayüz katmanı sadeleştirildi.
+
+## D51 — Shader kaynak testi
+
+- **Karar:** `ShaderSourceTest` (core:scene, JVM) `common.glsl` ile her fragment shader'da aynı imzalı
+  fonksiyonun ve her shader'da aynı uniform'un iki kez tanımlanmasını yakalıyor.
+- **Gerekçe:** Tema işinde `vnoise3` hem `common.glsl`'de hem `blackhole.frag`'da tanımlanmıştı; cihazda
+  derleme hatası uygulamayı 2D yedek sahneye düşürdü. Emülatörde fark edildi, düzeltildi ve test eklendi.
+

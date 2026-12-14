@@ -45,14 +45,27 @@ fun GlassPanel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(corner)
-    Column(
-        modifier
-            .clip(shape)
-            .background(color)
-            .border(1.dp, EfAiColors.outline, shape)
-            .padding(padding),
-        content = content,
-    )
+    // Panels carry their own text colour: they may sit on the scene, where the ambient content
+    // colour is the light on-scene one even in a light theme.
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides EfAiColors.text) {
+        Column(
+            modifier
+                .clip(shape)
+                .background(color)
+                .border(1.dp, EfAiColors.outline, shape)
+                .padding(padding),
+            content = content,
+        )
+    }
+}
+
+/**
+ * For screens drawn straight on the 3D scene (home, onboarding, the avatar editor, games): the
+ * scene is space in every theme, so loose text and icons use the light on-scene colour.
+ */
+@Composable
+fun OnScene(content: @Composable () -> Unit) {
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides EfAiColors.onScene, content = content)
 }
 
 /** Simple top bar that sits on the scene: back button, title, trailing actions. */
@@ -104,10 +117,10 @@ fun ActionChip(label: String, icon: ImageVector?, onClick: () -> Unit, modifier:
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    // Small-caps style section label: quiet hierarchy instead of a bright accent colour.
+    // Sentence case at normal tracking; hierarchy from size and colour, not capitals.
     Text(
-        text.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
+        text,
+        style = MaterialTheme.typography.titleSmall,
         color = EfAiColors.textMuted,
         modifier = modifier.padding(top = 16.dp, bottom = 8.dp).semantics { heading() },
     )

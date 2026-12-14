@@ -18,7 +18,7 @@ Screenshots are from the real app running on an Android emulator (API 36, Pixel 
 - **Chat:** streaming responses (SSE), stop, retry, copy, share, rename, pin, archive, delete and Markdown export. A Fast/Deep preference and follow-up actions (*Explain*, *Shorter*, *Example*, *Make it a task*, *Make a mini game*, *Save as planet*).
 - **Structured answers:** model output is schema-validated and rendered with native components. The app never executes model-generated code or shaders.
 - **Voice:** speech input; optional Azure neural voices through the backend, falling back to on-device TTS.
-- **Customisation:** four original avatar families, black-hole palettes, ambient themes, particle density.
+- **Customisation:** four original avatar families, black-hole palettes, nine app themes that also set the mood of the sky (docs/DESIGN_SYSTEM.md), particle density.
 - **Offline games:** flight, platformer, three-lane runner, reflex and pattern puzzles, and a quiz generated from chat or built-in content. No ads, energy systems or streak pressure.
 - **Privacy:** chat content is encrypted per field with AES-256-GCM (Android Keystore) and excluded from backups. No analytics or ad SDKs. One action deletes all data.
 

@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.efai.core.data.EfAiServices
+import app.efai.core.designsystem.ArtColors
 import app.efai.core.designsystem.EfAiColors
 import app.efai.core.designsystem.GlassPanel
 import app.efai.core.designsystem.LocalEfAiExtras
@@ -290,7 +291,7 @@ private fun DrawScope.drawWorld(g: Platformer, tile: Float, cx: Float, viewW: Fl
             }
             '*' -> if (!g.isCollected(c, r)) {
                 val bob = if (reduced) 0f else sin(t * 3f + c) * tile * 0.06f
-                drawStar(Offset(x + tile / 2, y + tile / 2 + bob), tile * 0.28f, EfAiColors.gold, t * 1.5f)
+                drawStar(Offset(x + tile / 2, y + tile / 2 + bob), tile * 0.28f, ArtColors.gold, t * 1.5f)
             }
             'C' -> {
                 val active = g.checkpointCol == c

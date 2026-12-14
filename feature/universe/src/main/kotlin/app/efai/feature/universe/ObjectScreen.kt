@@ -62,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.efai.core.data.EfAiServices
+import app.efai.core.designsystem.ArtColors
 import app.efai.core.designsystem.EfAiColors
 import app.efai.core.designsystem.GlassPanel
 import app.efai.core.designsystem.LocalEfAiExtras
@@ -97,7 +98,7 @@ fun ObjectScreen(services: EfAiServices, scene: BlackHoleSceneController, object
     val vm: ObjectViewModel = viewModel(key = objectId) { ObjectViewModel(services, objectId) }
     val o by vm.obj.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { scene.setFocus(SceneFocus.CONTENT) }
-    Column(Modifier.fillMaxSize().background(Color(0xB3030510))) {
+    Column(Modifier.fillMaxSize().background(EfAiColors.veil)) {
         SceneTopBar(o?.title ?: "", onBack = back)
         val obj = o ?: return@Column
         when (obj.kind) {
@@ -169,8 +170,8 @@ fun QuizView(quiz: QuizObject, onPlayAsGame: (() -> Unit)? = null, onFinished: (
             val sel = selected
             val color = when {
                 sel == null -> EfAiColors.panel
-                i == q.answerIndex -> Color(0xCC1E4D36)
-                i == sel -> Color(0xCC5A1E24)
+                i == q.answerIndex -> EfAiColors.success.copy(alpha = 0.24f)
+                i == sel -> EfAiColors.danger.copy(alpha = 0.24f)
                 else -> EfAiColors.panel
             }
             GlassPanel(Modifier.fillMaxWidth().clickable(enabled = sel == null) { session.answer(i); sync() }, color = color, padding = 14.dp) {
@@ -229,7 +230,7 @@ private fun IdeasView(o: LiveObject, board: IdeaBoard, save: (IdeaBoard) -> Unit
     val ideas = remember(o.id) { mutableStateListOf<Idea>().apply { addAll(board.ideas) } }
     var newIdea by rememberSaveable { mutableStateOf("") }
     fun commit() = save(board.copy(ideas = ideas.toList()))
-    val palette = listOf(EfAiColors.gold, EfAiColors.teal, EfAiColors.violet, EfAiColors.coral, EfAiColors.amber)
+    val palette = listOf(ArtColors.gold, ArtColors.teal, ArtColors.violet, ArtColors.coral, ArtColors.amber)
     Column(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(8.dp)) {
             val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat()

@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.efai.core.data.EfAiServices
+import app.efai.core.designsystem.ArtColors
 import app.efai.core.designsystem.EfAiColors
 import app.efai.core.designsystem.LocalEfAiExtras
 import app.efai.core.designsystem.R
@@ -380,7 +381,7 @@ private fun DrawScope.drawRunner(g: RunnerGame, suit: Color, trail: Color, reduc
         when (it.kind) {
             RunnerGame.Pickup.CELL -> {
                 drawCircle(Color(0x55E7D5B1), rr * 1.6f, cc)
-                drawCircle(EfAiColors.gold, rr * 0.8f, cc)
+                drawCircle(ArtColors.gold, rr * 0.8f, cc)
                 drawCircle(Color.White, rr * 0.35f, cc)
             }
             RunnerGame.Pickup.SHIELD -> { drawCircle(Color(0x668FC7C9), rr * 1.8f, cc); drawCircle(Color(0xFF8FC7C9), rr * 1.5f, cc, style = Stroke(rr * 0.3f)) }
@@ -407,7 +408,7 @@ private fun DrawScope.drawRunner(g: RunnerGame, suit: Color, trail: Color, reduc
         drawRoundRect(suit, Offset(x + 0.06f * s, footY - (0.75f + 0.12f * ph + legLift) * s), Size(0.2f * s, (0.75f + 0.12f * ph) * s), CornerRadius(0.08f * s))
         drawRoundRect(suit, Offset(x - 0.34f * s, footY - 1.45f * s), Size(0.68f * s, 0.75f * s), CornerRadius(0.2f * s))
         drawRoundRect(Color(0xFF8C93AE), Offset(x - 0.25f * s, footY - 1.38f * s), Size(0.5f * s, 0.5f * s), CornerRadius(0.1f * s))
-        drawRoundRect(EfAiColors.gold, Offset(x - 0.12f * s, footY - 1.12f * s), Size(0.24f * s, 0.07f * s), CornerRadius(0.03f * s))
+        drawRoundRect(ArtColors.gold, Offset(x - 0.12f * s, footY - 1.12f * s), Size(0.24f * s, 0.07f * s), CornerRadius(0.03f * s))
         drawCircle(Color(0xFFF3F1EC), 0.3f * s, Offset(x, footY - 1.68f * s))
     }
     if (g.shieldLeft > 0) drawCircle(Color(0x558FC7C9), 1.0f * s, Offset(x, footY - 0.8f * s), style = Stroke(0.05f * s))

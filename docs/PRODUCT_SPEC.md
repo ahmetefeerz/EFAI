@@ -70,7 +70,7 @@ başarısızsa yanıt düz metin kalır.
 ### 8. Avatar ve dünya
 4 aile (Puf, Prizma, Çark, Filiz) × renk × materyal (mat/parlak/metal/ışıltı) × ifade × aksesuar
 (yok/hale/aylar/vizör) × hareket (süzül/zıpla/yörünge). Avatar gizlenebilir. Disk paleti
-(Altın Ufuk, Soğuk Nebula, Kızıl Dev, Aurora), ortam teması, parçacık yoğunluğu, durum
+(Altın Ufuk, Soğuk Nebula, Kızıl Dev, Aurora), uygulama teması (9 tema; arayüz + gökyüzü), parçacık yoğunluğu, durum
 tepkilerini aç/kapa. Değişiklikler sahnede anında görünür.
 
 ### 9. Ayarlar

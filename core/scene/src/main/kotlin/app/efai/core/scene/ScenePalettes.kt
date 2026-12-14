@@ -1,6 +1,6 @@
 package app.efai.core.scene
 
-import app.efai.domain.model.AmbientTheme
+import app.efai.domain.model.AppTheme
 import app.efai.domain.model.DiskPalette
 import app.efai.domain.scene.Portal
 import kotlin.math.pow
@@ -19,11 +19,41 @@ object ScenePalettes {
         DiskPalette.AURORA -> Disk(f(0.9f, 1.0f, 0.9f), f(0.34f, 0.92f, 0.62f), f(0.2f, 0.44f, 0.84f), f(0.44f, 0.2f, 0.68f))
     }
 
-    fun nebula(a: AmbientTheme, season: Int): FloatArray {
-        val base = when (a) {
-            AmbientTheme.DEEP_SPACE -> f(0.24f, 0.32f, 0.62f)
-            AmbientTheme.VIOLET_MIST -> f(0.46f, 0.24f, 0.62f)
-            AmbientTheme.GLACIER -> f(0.22f, 0.56f, 0.66f)
+    /** What the app theme does to the scene (all linear RGB). */
+    data class Ambient(
+        /** Colour of the sky mist (scaled by its density in the shader). */
+        val mist: FloatArray,
+        /** Multiplier on the whole frame before tone mapping; kept close to 1 so the disk stays itself. */
+        val grade: FloatArray,
+        /** Amount of drifting snow (0 = none). */
+        val snow: Float = 0f,
+        /** Colour saturation of the frame (1 = as rendered; MIDNIGHT is nearly monochrome). */
+        val saturation: Float = 1f,
+    )
+
+    fun ambient(t: AppTheme, season: Int): Ambient = when (t) {
+        AppTheme.EVENT_HORIZON -> Ambient(nebula(t, season), f(1f, 1f, 1f))
+        AppTheme.MIDNIGHT -> Ambient(nebula(t, season), f(0.96f, 0.96f, 0.98f), saturation = 0.18f)
+        AppTheme.GOLDEN_HOUR -> Ambient(nebula(t, season), f(1.12f, 1.0f, 0.8f))
+        AppTheme.CHERRY_RED -> Ambient(nebula(t, season), f(1.1f, 0.88f, 0.9f))
+        AppTheme.SNOWFALL -> Ambient(nebula(t, season), f(0.95f, 1.0f, 1.08f), snow = 1f, saturation = 0.8f)
+        AppTheme.ESPRESSO -> Ambient(nebula(t, season), f(1.08f, 0.97f, 0.84f), saturation = 0.78f)
+        AppTheme.OCEAN_DEPTH -> Ambient(nebula(t, season), f(0.9f, 1.02f, 1.1f))
+        AppTheme.LAVENDER_HAZE -> Ambient(nebula(t, season), f(1.03f, 0.95f, 1.08f), saturation = 0.9f)
+        AppTheme.FOREST -> Ambient(nebula(t, season), f(0.95f, 1.05f, 0.92f), saturation = 0.88f)
+    }
+
+    fun nebula(t: AppTheme, season: Int): FloatArray {
+        val base = when (t) {
+            AppTheme.EVENT_HORIZON -> f(0.24f, 0.32f, 0.62f)
+            AppTheme.MIDNIGHT -> f(0.36f, 0.36f, 0.4f)
+            AppTheme.GOLDEN_HOUR -> f(0.95f, 0.55f, 0.18f)
+            AppTheme.CHERRY_RED -> f(0.66f, 0.09f, 0.16f)
+            AppTheme.SNOWFALL -> f(0.5f, 0.62f, 0.85f)
+            AppTheme.ESPRESSO -> f(0.62f, 0.38f, 0.2f)
+            AppTheme.OCEAN_DEPTH -> f(0.12f, 0.5f, 0.62f)
+            AppTheme.LAVENDER_HAZE -> f(0.42f, 0.26f, 0.56f)
+            AppTheme.FOREST -> f(0.2f, 0.56f, 0.3f)
         }
         val tint = when (season) {
             0 -> f(0.9f, 0.95f, 1.15f)

@@ -84,6 +84,7 @@ import app.efai.feature.settings.ConnectionScreen
 import app.efai.feature.settings.InfoScreen
 import app.efai.feature.settings.SettingsActions
 import app.efai.feature.settings.SettingsScreen
+import app.efai.feature.settings.ThemeScreen
 import app.efai.feature.universe.ObjectScreen
 import app.efai.feature.universe.UniverseActions
 import app.efai.feature.universe.UniverseScreen
@@ -109,6 +110,7 @@ object Routes {
     const val CONNECTION = "connection"
     const val PRIVACY = "privacy"
     const val LICENSES = "licenses"
+    const val THEME = "theme"
     const val PLANET = "planet/{id}"
     fun planet(id: String) = "planet/$id"
     fun chat(id: String) = "chat/$id"
@@ -170,13 +172,20 @@ fun EfAiRoot(app: EfAiApplication) {
         else uiAlpha.animateTo(1f, tween(if (reduced) 200 else 380, easing = FastOutSlowInEasing))
     }
 
-    EfAiTheme(reducedMotion = reduced, ambientMotion = app.ambientMotion) {
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    EfAiTheme(
+        theme = settings?.theme,
+        night = settings?.themeFollowsSystemDark == true && systemDark,
+        reducedMotion = reduced,
+        ambientMotion = app.ambientMotion,
+    ) {
         Box(Modifier.fillMaxSize()) {
             // The scene is always behind the UI; it pauses itself with the lifecycle.
             BlackHoleScene(scene, Modifier.fillMaxSize())
             val s = settings
             if (s != null) {
                 val nav = rememberNavController()
+                SystemBarsForRoute(nav)
                 Box(
                     Modifier.fillMaxSize().graphicsLayer {
                         // The home UI emerges out of the hole's darkness with a little depth.
@@ -322,7 +331,7 @@ private fun AnswerReadyBanner(services: app.efai.core.data.EfAiServices, nav: Na
             else nav.navigate(Routes.chat(id))
         },
         shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-        color = Color(0xE6101426),
+        color = EfAiColors.panelRaised,
         modifier = modifier.statusBarsPadding().padding(top = 56.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
     ) {
@@ -343,12 +352,12 @@ private fun AppNavHost(app: EfAiApplication, nav: NavHostController, startOnboar
     val back: () -> Unit = { if (!nav.popBackStack()) nav.navigate(Routes.HOME) }
 
     NavHost(nav, startDestination = if (startOnboarding) Routes.ONBOARDING else Routes.HOME) {
-        composable(Routes.ONBOARDING) {
+        sceneComposable(Routes.ONBOARDING) {
             OnboardingScreen(services, scene) {
                 nav.navigate(Routes.HOME) { popUpTo(Routes.ONBOARDING) { inclusive = true } }
             }
         }
-        composable(Routes.HOME) {
+        sceneComposable(Routes.HOME) {
             LaunchedEffect(Unit) { scene.returnHome() }
             HomeScreen(
                 services, scene,
@@ -414,7 +423,7 @@ private fun AppNavHost(app: EfAiApplication, nav: NavHostController, startOnboar
         composable(Routes.GAMES) {
             GamesHubScreen(services, scene, GamesActions(back, { nav.navigate(Routes.game(it)) }, { nav.navigate(Routes.SETTINGS) }))
         }
-        composable(Routes.GAME) { entry ->
+        sceneComposable(Routes.GAME) { entry ->
             when (val id = entry.arguments?.getString("id").orEmpty()) {
                 "reflex" -> ReflexGameScreen(services, scene, back)
                 "puzzle" -> PuzzleGameScreen(services, scene, back)
@@ -425,8 +434,8 @@ private fun AppNavHost(app: EfAiApplication, nav: NavHostController, startOnboar
                 else -> QuestGameScreen(services, scene, id.removePrefix("quest").removePrefix(":").ifBlank { null }, back)
             }
         }
-        composable(Routes.AVATAR) { AvatarEditorScreen(services, scene, back, openStudio = { nav.navigate(Routes.STUDIO) }) }
-        composable(Routes.STUDIO) {
+        sceneComposable(Routes.AVATAR) { AvatarEditorScreen(services, scene, back, openStudio = { nav.navigate(Routes.STUDIO) }) }
+        sceneComposable(Routes.STUDIO) {
             val ctx = androidx.compose.ui.platform.LocalContext.current
             CharacterStudioScreen(services, scene, back) { file, mime -> CosmicPhoto.shareFile(ctx, file, mime) }
         }
@@ -439,15 +448,42 @@ private fun AppNavHost(app: EfAiApplication, nav: NavHostController, startOnboar
                     openPrivacy = { nav.navigate(Routes.PRIVACY) },
                     openLicenses = { nav.navigate(Routes.LICENSES) },
                     openAvatar = { nav.navigate(Routes.AVATAR) },
+                    openTheme = { nav.navigate(Routes.THEME) },
                     shareExport = { CosmicPhoto.shareText(context, it, "efai-export.md") },
                     replayOnboarding = { nav.navigate(Routes.ONBOARDING) },
                     versionName = app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty(),
                 ),
             )
         }
+        composable(Routes.THEME) { ThemeScreen(services, scene, back) }
         composable(Routes.CONNECTION) { ConnectionScreen(services, back) }
         composable(Routes.PRIVACY) { InfoScreen(R.string.set_privacy_map, R.string.privacy_body, back) }
         composable(Routes.LICENSES) { InfoScreen(R.string.set_licenses, R.string.licenses_body, back) }
     }
 }
 
+
+/** Routes drawn straight on the scene (or on game art): always dark, whatever the theme. */
+private val SCENE_ROUTES = setOf(Routes.HOME, Routes.ONBOARDING, Routes.AVATAR, Routes.STUDIO, Routes.GAME)
+
+/** Dark status/navigation bar icons on light content screens, light icons on the scene. */
+@Composable
+private fun SystemBarsForRoute(nav: androidx.navigation.NavHostController) {
+    val entry by nav.currentBackStackEntryAsState()
+    val light = app.efai.core.designsystem.EfAiColors.palette.light && entry?.destination?.route !in SCENE_ROUTES
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (view.isInEditMode) return
+    androidx.compose.runtime.SideEffect {
+        val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
+        androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
+    }
+}
+
+/** A route drawn on the scene: loose text and icons use the on-scene colour in every theme. */
+private fun androidx.navigation.NavGraphBuilder.sceneComposable(
+    route: String,
+    content: @Composable (androidx.navigation.NavBackStackEntry) -> Unit,
+) = composable(route) { entry -> app.efai.core.designsystem.OnScene { content(entry) } }

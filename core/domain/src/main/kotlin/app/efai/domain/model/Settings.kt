@@ -27,7 +27,27 @@ enum class ResponseLanguage(val tag: String?) { AUTO(null), TURKISH("tr"), ENGLI
 
 enum class DiskPalette { GOLDEN_HORIZON, COLD_NEBULA, RED_GIANT, AURORA }
 
-enum class AmbientTheme { DEEP_SPACE, VIOLET_MIST, GLACIER }
+/**
+ * The app's theme. One choice drives the whole interface (surfaces, text, accent, type) and the
+ * scene's mood (sky mist, colour grade, snow for SNOWFALL). Settings store the name.
+ */
+enum class AppTheme(val light: Boolean) {
+    EVENT_HORIZON(false), MIDNIGHT(false), GOLDEN_HOUR(true), CHERRY_RED(false), SNOWFALL(true),
+    ESPRESSO(false), OCEAN_DEPTH(false), LAVENDER_HAZE(true), FOREST(true),
+    ;
+
+    companion object {
+        val DEFAULT = EVENT_HORIZON
+
+        /** Settings from before 0.5.0 stored a scene-only "ambient" theme. */
+        fun fromLegacyAmbient(name: String?): AppTheme? = when (name) {
+            "DEEP_SPACE" -> EVENT_HORIZON
+            "VIOLET_MIST" -> LAVENDER_HAZE
+            "GLACIER" -> OCEAN_DEPTH
+            else -> null
+        }
+    }
+}
 
 data class AppSettings(
     val graphicsProfile: GraphicsProfile = GraphicsProfile.AUTO,
@@ -56,7 +76,9 @@ data class AppSettings(
     val onboardingDone: Boolean = false,
     val diskPalette: DiskPalette = DiskPalette.GOLDEN_HORIZON,
     val particleDensity: Float = 0.7f,
-    val ambientTheme: AmbientTheme = AmbientTheme.DEEP_SPACE,
+    val theme: AppTheme = AppTheme.DEFAULT,
+    /** Light themes switch to their night variant while the system is in dark mode. */
+    val themeFollowsSystemDark: Boolean = false,
     val avatar: AvatarConfig = AvatarConfig(),
 )
 

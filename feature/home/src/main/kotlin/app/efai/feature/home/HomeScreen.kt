@@ -45,7 +45,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Explore
@@ -148,7 +148,7 @@ fun portalLabel(p: Portal): String = stringResource(
 fun portalIcon(p: Portal): ImageVector = when (p) {
     Portal.TALK -> Icons.Filled.ChatBubbleOutline
     Portal.EXPLORE -> Icons.Filled.Explore
-    Portal.CREATE -> Icons.Filled.AutoAwesome
+    Portal.CREATE -> Icons.Outlined.EditNote
     Portal.PLAY -> Icons.Filled.SportsEsports
     Portal.MY_UNIVERSE -> Icons.Filled.Public
 }
@@ -305,7 +305,7 @@ fun HomeScreen(services: EfAiServices, scene: BlackHoleSceneController, actions:
             Text(
                 label,
                 style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.6.sp),
-                color = Color.White,
+                color = EfAiColors.onScene,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 modifier = Modifier
@@ -354,7 +354,7 @@ fun HomeScreen(services: EfAiServices, scene: BlackHoleSceneController, actions:
                 Text(
                     label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.85f),
+                    color = EfAiColors.onScene.copy(alpha = 0.85f),
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -462,7 +462,7 @@ fun HomeScreen(services: EfAiServices, scene: BlackHoleSceneController, actions:
                         onClick = { vm.ask(text) { id -> text = ""; actions.openConversation(id) } },
                         enabled = text.isNotBlank() && !sending,
                         modifier = Modifier.size(52.dp),
-                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = EfAiColors.gold, contentColor = Color(0xFF15120C)),
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = EfAiColors.accent, contentColor = EfAiColors.onAccent),
                     ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.action_send)) }
                 }
             }
@@ -499,7 +499,7 @@ fun HomeScreen(services: EfAiServices, scene: BlackHoleSceneController, actions:
             ListItem(
                 headlineContent = { Text(stringResource(R.string.photo_title)) },
                 supportingContent = { Text(stringResource(R.string.photo_desc), color = EfAiColors.textMuted) },
-                leadingContent = { Icon(Icons.Filled.CameraAlt, null, tint = EfAiColors.violet) },
+                leadingContent = { Icon(Icons.Filled.CameraAlt, null, tint = EfAiColors.textMuted) },
                 colors = itemColors,
                 modifier = Modifier.clickable { menuOpen = false; actions.cosmicPhoto() },
             )

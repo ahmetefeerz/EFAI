@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.efai.core.data.EfAiServices
+import app.efai.core.designsystem.ArtColors
 import app.efai.core.designsystem.EfAiColors
 import app.efai.core.designsystem.LocalEfAiExtras
 import app.efai.core.designsystem.R
@@ -189,7 +190,7 @@ private fun DrawScope.drawGlider(g: GliderGame, trail: ArrayDeque<Float>, trailC
         }
         if (gate.star) {
             val sc = Offset(cx, ((top + bottom) / 2))
-            drawStar(sc, h * 0.022f, EfAiColors.gold, (g.renderTime * 2).toFloat())
+            drawStar(sc, h * 0.022f, ArtColors.gold, (g.renderTime * 2).toFloat())
         }
     }
     // Trail.
