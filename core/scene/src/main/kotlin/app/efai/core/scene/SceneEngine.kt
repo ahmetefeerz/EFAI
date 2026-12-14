@@ -10,6 +10,8 @@ import app.efai.domain.model.PowerMode
 import app.efai.domain.scene.BlackHoleSceneController
 import app.efai.domain.scene.CinematicEvent
 import app.efai.domain.scene.DeviceClass
+import app.efai.domain.scene.DeviceProfile
+import app.efai.domain.scene.DeviceTiering
 import app.efai.domain.scene.ExplorationMode
 import app.efai.domain.scene.ExplorationPolicy
 import app.efai.domain.scene.PlanetOrbits
@@ -31,7 +33,17 @@ import java.util.concurrent.ConcurrentLinkedQueue
  * Threading: public methods are called from the main thread and only enqueue events or swap
  * volatile values. The render thread drains the queue once per frame. Nothing here touches GL.
  */
-class SceneEngine(val deviceClass: DeviceClass) : BlackHoleSceneController {
+class SceneEngine(val deviceProfile: DeviceProfile) : BlackHoleSceneController {
+
+    constructor(deviceClass: DeviceClass) : this(
+        DeviceProfile(ramGb = when (deviceClass) { DeviceClass.HIGH -> 8.0; DeviceClass.MID -> 4.0; DeviceClass.LOW -> 2.0 }),
+    )
+
+    /** AUTO's starting guess before a GL context reports the GPU (see DeviceTiering). */
+    val deviceClass: DeviceClass = DeviceTiering.classify(deviceProfile)
+
+    /** Called (GL thread) with GL_RENDERER once a context exists, so the app can remember it. */
+    @Volatile var onGpuDetected: ((String) -> Unit)? = null
 
     internal val events = ConcurrentLinkedQueue<CinematicEvent>()
 

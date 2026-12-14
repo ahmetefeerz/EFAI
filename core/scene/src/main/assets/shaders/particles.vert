@@ -16,6 +16,7 @@ uniform vec3 uPal1;
 uniform vec3 uPal2;
 uniform float uHueShift;
 uniform float uVortex;       // 0..1 launch intro: motes spiral down into the hole
+uniform float uInflow;       // 0..1 share of motes continuously spiralling in (the hole's pull)
 out vec3 vCol;
 out float vAlpha;
 
@@ -26,8 +27,24 @@ void main() {
     float r = mix(3.3, 15.5, pow(h(id * 1.7), 0.85));
     float a0 = h(id * 3.1) * 6.2831853;
     float y = (h(id * 5.3) - 0.5) * 0.28 * (r / 7.0);
-    float a = a0 + 0.9 * pow(r, -1.5) * uDiskTime;
+    float a = a0 + 2.0 * pow(r, -1.5) * uDiskTime;     // same visual Keplerian rate as the disk
     vec3 p = vec3(cos(a) * r, y, sin(a) * r);
+    float fade = 1.0;
+
+    // The pull: some motes lose angular momentum and spiral in. They drift slowly at first and
+    // accelerate as they fall (r ~ r0 (1 - s^3)), winding faster and faster (the angle follows the
+    // Keplerian rate at the current radius), flattening onto the disk plane, then vanish at the
+    // plunge inside the inner edge. Deterministic from the clock: no CPU simulation.
+    if (uInflow > 0.0 && h(id * 6.7) < uInflow) {
+        float s = fract(h(id * 8.9) + uTime * (0.035 + 0.035 * h(id * 3.7)));
+        float r0 = r;
+        float rr = mix(r0, 2.4, s * s * s);
+        float extra = 3.0 * (pow(rr, -0.5) - pow(r0, -0.5)) * 6.0;
+        float ai = a0 + 2.0 * pow(rr, -1.5) * uDiskTime + extra;
+        p = vec3(cos(ai) * rr, y * (rr / r0), sin(ai) * rr);
+        r = rr;
+        fade = smoothstep(0.0, 0.08, s) * (1.0 - smoothstep(2.9, 2.4, rr) * 0.0) * smoothstep(2.4, 3.1, rr);
+    }
 
     // During the approach some motes peel off and stream past the camera.
     float streamer = step(0.45, h(id * 2.3)) * uFlow;
@@ -66,5 +83,5 @@ void main() {
     gl_PointSize = clamp(uPointScale * (0.5 + 1.8 * h(id * 7.7)) / max(clip.w, 0.4), 1.0, 14.0);
     float t = smoothstep(3.3, 14.0, r);
     vCol = mix(mix(uPal0, uPal1, smoothstep(0.0, 0.5, t)), uPal2, smoothstep(0.5, 1.0, t));
-    vAlpha = (0.2 + 0.8 * h(id * 4.4)) * uEnergy * inShadow * smoothstep(0.25, 1.5, clip.w) * (0.35 + 0.65 * (1.0 - t));
+    vAlpha = fade * (0.2 + 0.8 * h(id * 4.4)) * uEnergy * inShadow * smoothstep(0.25, 1.5, clip.w) * (0.35 + 0.65 * (1.0 - t));
 }

@@ -43,6 +43,11 @@ sealed interface CinematicEvent {
     data object ReturnHome : CinematicEvent
     /** Re-enter a conversation's orbit without any cinematic (opening an existing conversation). */
     data class EnterOrbit(val orbitSeed: Long) : CinematicEvent
+    /**
+     * The user zoomed through the event horizon: the same passage a question plays (wormhole,
+     * then emergence), arriving back on the home orbit. Carries no request.
+     */
+    data object HorizonEntry : CinematicEvent
     data object Pause : CinematicEvent
     data object Resume : CinematicEvent
     data class ReducedMotionChanged(val enabled: Boolean) : CinematicEvent
@@ -142,7 +147,10 @@ object CinematicMachine {
             if (event.requestId != s.activeRequestId) s else backHome(s, nowMs)
 
         CinematicEvent.Skip ->
-            if (s.state.isActiveCinematic) s.copy(state = CinematicState.NEW_ORBIT, enteredAtMs = nowMs) else s
+            if (s.state.isActiveCinematic) s.copy(
+                state = if (s.orbitSeed == s.homeSeed) CinematicState.IDLE_ORBIT else CinematicState.NEW_ORBIT,
+                enteredAtMs = nowMs,
+            ) else s
 
         CinematicEvent.ReturnHome -> backHome(s, nowMs).copy(activeRequestId = null)
 
@@ -153,6 +161,21 @@ object CinematicMachine {
                 enteredAtMs = nowMs,
                 previousSeed = s.orbitSeed,
                 orbitSeed = event.orbitSeed,
+                activeRequestId = null,
+                firstTokenArrived = false,
+                answerCompleted = false,
+            )
+
+        CinematicEvent.HorizonEntry ->
+            if (s.state.isActiveCinematic) s
+            // The zoom's pull toward the horizon was the approach; the wormhole takes over from it.
+            else if (s.reducedMotion || s.recovering) backHome(s, nowMs).copy(activeRequestId = null)
+            else s.copy(
+                state = CinematicState.WORMHOLE_TRANSIT,
+                enteredAtMs = nowMs,
+                mode = CinematicMode.FULL,
+                previousSeed = s.orbitSeed,
+                orbitSeed = s.homeSeed,
                 activeRequestId = null,
                 firstTokenArrived = false,
                 answerCompleted = false,
@@ -184,7 +207,10 @@ object CinematicMachine {
         repeat(4) {
             val d = CinematicSnapshot.durationOf(cur.state, cur.mode)
             if (!cur.state.isTimed || nowMs - cur.enteredAtMs < d) return cur
-            cur = cur.copy(state = next(cur.state, cur.mode), enteredAtMs = cur.enteredAtMs + d)
+            val n = next(cur.state, cur.mode)
+            // A passage that leads home (horizon entry) settles into the home orbit itself.
+            val settled = if (n == CinematicState.NEW_ORBIT && cur.orbitSeed == cur.homeSeed) CinematicState.IDLE_ORBIT else n
+            cur = cur.copy(state = settled, enteredAtMs = cur.enteredAtMs + d)
         }
         return cur
     }

@@ -135,4 +135,35 @@ class CinematicMachineTest {
         SceneDirector.sample(s, boundary, b)
         assertTrue(kotlin.math.abs(a.distance - b.distance) < 0.05f, "jump ${a.distance} -> ${b.distance}")
     }
+
+    @Test
+    fun horizonEntryPlaysThePassageAndLandsOnTheHomeOrbit() {
+        val start = submit().let { m.tick(it, 60_000) }   // currently in a conversation's orbit
+        var s = m.reduce(start, CinematicEvent.HorizonEntry, 70_000)
+        assertEquals(CinematicState.WORMHOLE_TRANSIT, s.state)
+        assertEquals(CinematicMode.FULL, s.mode)
+        assertEquals(s.homeSeed, s.orbitSeed)
+        assertEquals(null, s.activeRequestId)
+        var t = 70_000 + CinematicTimings.TRANSIT_MS
+        s = m.tick(s, t); assertEquals(CinematicState.ANSWER_EMERGENCE, s.state)
+        t += CinematicTimings.EMERGENCE_MS
+        s = m.tick(s, t); assertEquals(CinematicState.IDLE_ORBIT, s.state)
+    }
+
+    @Test
+    fun horizonEntryIsIgnoredDuringAQuestionAndCutsHomeWithReducedMotion() {
+        val busy = submit()
+        assertEquals(busy, m.reduce(busy, CinematicEvent.HorizonEntry, 10))
+        val calm = m.reduce(CinematicSnapshot(), CinematicEvent.ReducedMotionChanged(true), 0)
+        val s = m.reduce(calm, CinematicEvent.HorizonEntry, 5)
+        assertEquals(CinematicState.IDLE_ORBIT, s.state)
+        assertFalse(s.state.isActiveCinematic)
+    }
+
+    @Test
+    fun skippingTheHorizonPassageReturnsHome() {
+        val s = m.reduce(CinematicSnapshot(), CinematicEvent.HorizonEntry, 0)
+        assertEquals(CinematicState.IDLE_ORBIT, m.reduce(s, CinematicEvent.Skip, 100).state)
+        assertTrue(m.reduce(submit(), CinematicEvent.Skip, 100).state == CinematicState.NEW_ORBIT)
+    }
 }

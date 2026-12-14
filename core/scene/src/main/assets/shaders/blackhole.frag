@@ -7,7 +7,19 @@
 // profile, Keplerian differential rotation, relativistic Doppler beaming and gravitational
 // redshift. Because rays curve, disk light naturally appears over and under the shadow.
 //
-// Compile-time knobs (injected per quality tier): RAY_STEPS, OCTAVES, STAR_LAYERS, NEBULA, ANALYTIC_GLOW.
+// The camera is a static observer at finite r: a pixel's local direction is converted to the orbit's
+// (dr/dl, r dphi/dl) by dividing its tangential part by sqrt(1 - Rs/r), so the shadow has its exact
+// size at every distance (checked against the Blender geodesic reference: -0.02 % at 26 Rs).
+// Redshift is exact for a circular Keplerian emitter: g = sqrt(1 - 1.5 Rs/r) / (1 - Omega L_z).
+//
+// Two ways to find the rays (same physics):
+//   LUT_GEODESICS 1: exact Schwarzschild orbits precomputed in the Blender lab (geodesic_v2.bin):
+//                    every disk crossing is found analytically, no marching (all tiers; they differ
+//                    in LUT_CROSSINGS, i.e. how many lensed images are drawn).
+//   LUT_GEODESICS 0: velocity-Verlet march with RAY_STEPS steps, only if the table failed to load.
+//
+// Compile-time knobs (injected per quality tier): RAY_STEPS, OCTAVES, STAR_LAYERS, NEBULA, ANALYTIC_GLOW,
+// LUT_GEODESICS, LUT_CROSSINGS.
 
 precision highp float;
 
@@ -48,11 +60,34 @@ const float RS = 1.0;
 const float R_IN = 3.0;
 const float R_OUT = 13.5;
 const float TAU = 6.2831853;
+const float PI = 3.1415926;
+// Visual Keplerian rate (rad per unit uDiskTime at r = 1): the inner disk laps in ~20 s, the outer
+// edge in ~2 min, so the differential shear of the orbiting plasma is clearly visible.
+const float DISK_OMEGA = 2.0;
 
 // Disk turbulence, baked once into a tiling mipmapped RG texture (disk_bake.frag): R = filaments,
 // G = finer second layer, both over q = (7.5 log r, 22 turns), q.x in [7, 20], q.y tiling every 22.
 uniform sampler2D uDiskNoise;
 uniform vec2 uDiskNoiseSize;   // texels
+
+// Galactic band baked in the Blender lab (equirect, y-up: lon = atan(z, x), lat = asin(y)).
+uniform sampler2D uSkyBand;
+uniform float uSkyBandLevels;  // mip count, for the footprint-based LOD
+
+#if LUT_GEODESICS
+// Geodesic lookup table (see Pagae_Blender_Lab/Scripts/make_geodesic_lut.py, geodesic_v2.bin).
+uniform highp sampler2D uLutU;    // R16F, NC x NB: u(psi)/u_end on psi = psi_end * i/(NC-1)
+uniform highp sampler2D uLutPsi;  // R16F, NC x NB: psi(q)/psi_end on u = u_end (1 - q^2)
+uniform highp sampler2D uLutRow;  // RG32F, NB x 1: (u_end, psi_end)
+uniform vec4 uLutMeta;            // (b_c, b_max, x_c, d0) in Rs units
+uniform vec2 uLutN;               // (rows NB, columns NC)
+#endif
+
+float redshift(float r, float Ly) {
+    float rs = RS * uLens;
+    float om = sqrt(0.5 * rs / (r * r * r));
+    return sqrt(max(1.0 - 1.5 * rs / r, 0.02)) / max(1.0 - om * Ly, 0.05);
+}
 
 vec3 palette(float t) {
     vec3 c = mix(uPal3, uPal2, smoothstep(0.0, 0.28, t));
@@ -66,12 +101,12 @@ vec3 palette(float t) {
 // [k] counts earlier disk crossings: light that already wrapped around the hole (the lensed arc
 // over and under the shadow) arrives through a diverging beam, so its footprint is larger than
 // the straight-path estimate and it gets a coarser mip.
-vec4 diskSample(vec3 h, vec3 v, float w, float k) {
+vec4 diskSample(vec3 h, vec3 v, float w, float k, float Ly) {
     float r = length(h.xz);
     if (r < R_IN * 0.9 || r > R_OUT) return vec4(0.0);
 
     float th = atan(h.z, h.x);
-    float omega = 0.9 * pow(r, -1.5);                   // Keplerian: inner rings lap the outer ones
+    float omega = DISK_OMEGA * pow(r, -1.5);            // Keplerian: inner rings lap the outer ones
     float turns = (th - omega * uDiskTime) / TAU;
 
     // Orbit-aligned turbulence: high radial frequency, low azimuthal -> sheared plasma filaments.
@@ -98,13 +133,12 @@ vec4 diskSample(vec3 h, vec3 v, float w, float k) {
     float temp = 2.05 * pow(x, 0.75) * pow(max(1.0 - sqrt(x * 0.985), 0.0), 0.25);
     float edge = smoothstep(R_IN * 0.9, R_IN * 1.12, r) * (1.0 - smoothstep(R_OUT * 0.62, R_OUT, r));
 
-    // Relativistic Doppler beaming + gravitational redshift.
-    vec3 tang = normalize(vec3(-h.z, 0.0, h.x));
-    float beta = 0.9 * sqrt(0.5 / r);
-    float gamma = inversesqrt(1.0 - beta * beta);
-    float D = 1.0 / (gamma * (1.0 - beta * dot(tang, -v)));
-    float g = D * sqrt(max(1.0 - RS / r, 0.0));
-    float beam = mix(1.0, g * g * g, 0.72);
+    // Doppler + gravitational redshift, exact for a circular Keplerian emitter seen from far away:
+    // g = sqrt(1 - 1.5 Rs/r) / (1 - Omega L_z), Omega = sqrt(0.5 Rs / r^3), L_z the photon's
+    // angular momentum about the disk's spin axis (the disk turns about -y, so L_z = L.y of the
+    // traced ray). Bolometric intensity scales as g^4: the approaching side is much brighter.
+    float g = redshift(r, Ly);
+    float beam = g * g * g * g;
 
     // Cooler colours reach further in so the outer disk reads amber -> violet -> blue, not muddy brown.
     float t = clamp(pow(temp, 1.6) * mix(0.85, 1.2, fil) * (0.7 + 0.4 * g), 0.0, 1.15);
@@ -131,11 +165,18 @@ vec3 starField(vec3 d) {
         vec3 tint = mix(vec3(0.72, 0.8, 1.0), vec3(1.0, 0.8, 0.6), h.z);
         col += star * twinkle * tint * (1.0 - fl * 0.22);
     }
+#if NEBULA
+    // Galactic band and faint emission nebulae, baked once in the Blender lab (make_starmap.py):
+    // one texture lookup instead of two 3D noise evaluations. The theme's nebula colour tints it.
+    vec2 suv = vec2(atan(d.z, d.x) * (1.0 / TAU) + 0.5, 0.5 - asin(clamp(d.y, -1.0, 1.0)) * (1.0 / 3.1415926));
+    float slod = clamp(log2(max(uPixelAngle * 512.0 / 3.1415926, 1e-4)), 0.0, uSkyBandLevels - 1.0);
+    vec3 sb = textureLod(uSkyBand, suv, slod).rgb;
+    sb *= sb;                                     // stored with gamma 1/2 -> linear
+    float sl = dot(sb, vec3(0.2126, 0.7152, 0.0722));
+    col += (sb * 0.55 + uNebula * sl * 1.8) * 0.085;
+#else
     float band = exp(-pow(dot(d, normalize(vec3(0.25, 1.0, 0.35))), 2.0) * 9.0);
     col += vec3(0.45, 0.55, 0.85) * band * 0.012;
-#if NEBULA
-    float neb = vnoise3(d * 2.2 + uStarSeed) * 0.6 + vnoise3(d * 4.7 + 3.1) * 0.4;
-    col += uNebula * (0.012 + 0.05 * band) * smoothstep(0.38, 0.92, neb);
 #endif
     return col;
 }
@@ -195,23 +236,17 @@ vec3 thoughtShape(vec2 pc, vec3 col) {
 // No step budget resolves that band, so it is shaded analytically, but only from what is physically
 // there: the inner disk's own emission, Doppler-beamed by the disk's motion where the grazing
 // photons last skimmed it. No disk light, no ring; never a uniform painted circle.
-vec3 photonRing(float b, float bc, float bw, float alpha, vec3 rd) {
+vec3 photonRing(float b, float bc, float bw, float alpha, vec3 rd, float Ly) {
     // Point on the photon sphere seen at this pixel's position angle, and the photon's direction
     // when it leaves toward the camera.
     vec3 side = rd - uCamFwd * dot(rd, uCamFwd);
     float sl = length(side);
     if (sl < 1e-5) return vec3(0.0);
-    vec3 ps = side / sl * (1.5 * RS * uLens);
-    vec3 nPhoton = -uCamFwd;
-    // Disk matter at that azimuth: inner disk (near the temperature peak), Keplerian speed.
+    // Disk matter feeding the ring: inner disk (near the temperature peak), Keplerian speed; the
+    // grazing photon keeps this pixel's angular momentum, so the redshift is exact for it.
     float rr = R_IN * 1.35;
-    vec2 az = normalize(ps.xz + vec2(1e-5, 0.0));
-    vec3 tang = vec3(-az.y, 0.0, az.x);
-    float beta = 0.9 * sqrt(0.5 / rr);
-    float gamma = inversesqrt(1.0 - beta * beta);
-    float D = 1.0 / (gamma * (1.0 - beta * dot(tang, nPhoton)));
-    float g = D * sqrt(1.0 - RS / rr);
-    float beam = mix(1.0, g * g * g, 0.72);
+    float g = redshift(rr, Ly);
+    float beam = g * g * g * g;
     float x = R_IN / rr;
     float temp = 2.05 * pow(x, 0.75) * pow(max(1.0 - sqrt(x * 0.985), 0.0), 0.25);
     float I = (0.2 + 1.9 * temp * temp) * beam * uDiskEnergy;
@@ -240,30 +275,114 @@ void main() {
 
     if (uTunnel < 0.995) {
         vec3 rd = normalize(uCamFwd + (uCamRight * pc.x + uCamUp * pc.y) * 2.0 * uFov);
-        vec3 p = uCamPos;
-        vec3 v = rd;
-        vec3 L = cross(p, v);
+        float k = RS * uLens;                      // the lens strength scales Rs
+        float r0 = length(uCamPos);
+        vec3 e1 = uCamPos / r0;
+        // Static observer: the tangential part of the local direction is divided by sqrt(1 - Rs/r)
+        // so that the impact parameter is b = r sin(alpha) / sqrt(1 - Rs/r), with unit speed at infinity.
+        float fobs = sqrt(max(1.0 - k / r0, 0.05));
+        float vr = dot(rd, e1);
+        vec3 v = vr * e1 + (rd - vr * e1) / fobs;
+        vec3 L = cross(uCamPos, v);
         float h2 = dot(L, L);
         vec3 acc = vec3(0.0);
         float alpha = 0.0;
         bool captured = false;
+        // Exact shadow edge: a ray is captured iff its impact parameter b = |x * v| is below the
+        // critical b_c = 3*sqrt(3)/2 Rs. Softening it over one pixel's footprint anti-aliases the
+        // horizon independently of step budget and camera framing.
+        float b = sqrt(h2);
+        float bc = 2.5980762 * k;
+        float bw = uPixelAngle * r0 / fobs * 1.2;
+        float bgVis = smoothstep(bc - bw, bc + bw, b);
+        vec3 escDir = normalize(v);
+
+#if LUT_GEODESICS
+        // Exact Schwarzschild orbit from the lookup table (units of Rs = k). The orbit is planar:
+        // position at in-plane angle phi from the camera is r(phi) (cos phi e1 + sin phi e2).
+        float bt = b / k;
+        float u0 = k / r0;
+        bool inward = vr < 0.0;
+        if (bt < 1e-4) {
+            captured = inward;                     // radial ray: straight in or straight out
+        } else if (bt > uLutMeta.y) {
+            // Beyond the table: periapsis > 100 Rs, no disk in reach; first-order deflection
+            // (Rs/b)(1 + cos chi) still bends the sky.
+            vec3 vn = normalize(v);
+            float dl = (1.0 / bt) * (1.0 + dot(vn, -e1));
+            escDir = cos(dl) * vn + sin(dl) * cross(L / b, vn);
+        } else {
+            vec3 e2 = cross(L / b, e1);
+            bool capRow = bt < uLutMeta.x;
+            float nb = uLutN.x;
+            // Rows are spaced logarithmically in |b - b_c| (scale d0), where the winding diverges.
+            float d0 = uLutMeta.w;
+            float rowX = bt < uLutMeta.x
+                ? uLutMeta.z * (1.0 - log(1.0 + (uLutMeta.x - bt) / d0) / log(1.0 + uLutMeta.x / d0))
+                : uLutMeta.z + (1.0 - uLutMeta.z) * min(log(1.0 + (bt - uLutMeta.x) / d0) / log(1.0 + (uLutMeta.y - uLutMeta.x) / d0), 1.0);
+            rowX *= nb - 1.0;
+            // Never blend a captured row with an escaping one (their orbits differ in kind).
+            float lastCap = floor(uLutMeta.z * (nb - 1.0));
+            rowX = capRow ? min(rowX, lastCap) : max(rowX, lastCap + 1.0);
+            float rowT = (rowX + 0.5) / nb;
+            int ri = int(rowX);
+            vec2 re = mix(texelFetch(uLutRow, ivec2(ri, 0), 0).rg,
+                          texelFetch(uLutRow, ivec2(min(ri + 1, int(nb) - 1), 0), 0).rg, rowX - float(ri));
+            float uEnd = re.x, psiE = re.y;
+            float cs = (uLutN.y - 1.0) / uLutN.y, co = 0.5 / uLutN.y;
+            if (!capRow && u0 > uEnd * 1.002) {
+                captured = true;                   // inside the photon sphere's inner branch: falls in
+            } else {
+                float qc = sqrt(clamp(1.0 - u0 / uEnd, 0.0, 1.0));
+                float psi0 = psiE * texture(uLutPsi, vec2(qc * cs + co, rowT)).r;
+                // sigma: angle along the orbit from its incoming asymptote; folded at periapsis.
+                float sig0 = inward ? psi0 : 2.0 * psiE - psi0;
+                float sigEnd = (inward && capRow) ? psiE : 2.0 * psiE;
+                captured = inward && capRow;
+                float A = e1.y, B = e2.y;
+                float imageFade = smoothstep(bc * 1.03, bc * 1.45, b);
+                if (A * A + B * B > 1e-8) {
+                    float phi1 = mod(atan(B, A) + 0.5 * PI, PI);
+                    for (int i = 0; i < LUT_CROSSINGS; i++) {
+                        float ph = phi1 + float(i) * PI;
+                        float sig = sig0 + ph;
+                        if (sig >= sigEnd) break;
+                        float sf = sig <= psiE ? sig : 2.0 * psiE - sig;
+                        float u = uEnd * texture(uLutU, vec2(clamp(sf / psiE, 0.0, 1.0) * cs + co, rowT)).r;
+                        float rr = k / max(u, 1e-4);
+                        vec3 rh = cos(ph) * e1 + sin(ph) * e2;
+                        vec3 hit = rr * rh;
+                        float up = sqrt(max(1.0 / (bt * bt) - u * u + u * u * u, 0.0)) * (sig <= psiE ? 1.0 : -1.0);
+                        vec3 dir = normalize(-up * rh + u * (cos(ph) * e2 - sin(ph) * e1));
+                        // Path length: straight distance, plus the arc once the ray wraps the hole.
+                        float path = length(hit - uCamPos) + rr * max(ph - 0.5 * PI, 0.0);
+                        vec4 dc = diskSample(hit, dir, uPixelAngle * path, float(i), L.y);
+                        // Art direction (same rule as the star-free band below): the thin wrapped
+                        // images that hug the shadow would break its round silhouette, so images
+                        // after the first crossing fade out inside b < 1.45 b_c. Geometry stays exact.
+                        if (i > 0) dc *= imageFade;
+                        acc += (1.0 - alpha) * dc.rgb;
+                        alpha += (1.0 - alpha) * dc.a;
+                        if (alpha > 0.97) break;
+                    }
+                }
+                float phiEnd = sigEnd - sig0;      // the asymptotic direction is radial at infinity
+                escDir = cos(phiEnd) * e1 + sin(phiEnd) * e2;
+            }
+        }
+#else
+        vec3 p = uCamPos;
         bool march = true;
         float crossings = 0.0;
         // Far camera (launch intro): bending is negligible out there, so fly straight to r = 40
         // first; the march budget is then spent where the lensing actually happens.
         float c0 = dot(p, p) - 1600.0;
         if (c0 > 0.0) {
+            float va = dot(v, v);
             float b0 = dot(p, v);
-            float disc = b0 * b0 - c0;
-            if (disc < 0.0 || b0 > 0.0) march = false; else p += v * (-b0 - sqrt(disc));
+            float disc = b0 * b0 - va * c0;
+            if (disc < 0.0 || b0 > 0.0) march = false; else p += v * ((-b0 - sqrt(disc)) / va);
         }
-        // Exact shadow edge: a ray is captured iff its impact parameter b = |x * v| is below the
-        // critical b_c = 3*sqrt(3)/2 Rs (uLens scales Rs). Softening it over one pixel's footprint
-        // anti-aliases the horizon independently of step budget and camera framing.
-        float b = sqrt(h2);
-        float bc = 2.598 * RS * uLens;
-        float bw = uPixelAngle * length(uCamPos) * 1.2;
-        float bgVis = smoothstep(bc - bw, bc + bw, b);
         float path = length(p - uCamPos);
         const float STEP_K = 5.6 / float(RAY_STEPS);
         if (uDebug == 1) march = false;
@@ -274,7 +393,7 @@ void main() {
             if (!march || i >= steps) break;
             float r2 = dot(p, p);
             float r = sqrt(r2);
-            if (r < RS) { captured = true; break; }
+            if (r < k) { captured = true; break; }
             // Below the critical impact parameter an ingoing ray has no turning point: inside the
             // disk's inner edge it can never cross the disk again, so it is done.
             if (r < R_IN * 0.9 && b < bc && dot(p, v) < 0.0) { captured = true; break; }
@@ -292,7 +411,8 @@ void main() {
             vec3 vn = vh + agn * (0.5 * dt);
             if (p.y * pn.y < 0.0) {
                 float t = p.y / (p.y - pn.y);
-                vec4 dc = diskSample(mix(p, pn, t), normalize(mix(v, vn, t)), uPixelAngle * (path + dt * t), crossings);
+                vec4 dc = diskSample(mix(p, pn, t), normalize(mix(v, vn, t)), uPixelAngle * (path + dt * t), crossings, L.y);
+                if (crossings > 0.0) dc *= smoothstep(bc * 1.03, bc * 1.45, b);
                 crossings += 1.0;
                 acc += (1.0 - alpha) * dc.rgb;
                 alpha += (1.0 - alpha) * dc.a;
@@ -305,18 +425,20 @@ void main() {
             // Outgoing and beyond the disk: nothing left to hit and the remaining bend is < 1 degree.
             if (r > R_OUT + 2.0 && dot(p, v) > 0.0) break;
         }
+        escDir = normalize(v);
+#endif
         // Background (stars) is weighted by the analytic shadow mask; rays well inside it skip the
         // star field entirely.
         // Readability over strict physics: the thin band of lensed sky between the shadow edge and the
         // disk's inner image reads as "inside the hole", so stars fade out across it and the centre
         // stays fully dark.
         float starVis = bgVis * smoothstep(bc * 1.03, bc * 1.45, b);
-        vec3 bg = (starVis > 0.0 && alpha < 0.97 && uDebug != 2) ? starField(normalize(v)) * starVis : vec3(0.0);
+        vec3 bg = (starVis > 0.0 && alpha < 0.97 && uDebug != 2) ? starField(escDir) * starVis : vec3(0.0);
         if (bgVis < 1.0) captured = true;
         col = acc + bg * (1.0 - alpha);
         occl = max(alpha, 1.0 - bgVis);
         vec2 hp = pc - uHolePc;
-        col += photonRing(b, bc, bw, alpha, rd);
+        col += photonRing(b, bc, bw, alpha, rd, L.y);
 #if ANALYTIC_GLOW
         // No bloom pass on this tier: fold a cheap halo into the main pass.
         // Never inside the shadow: captured rays stay black (the event horizon must read as dark).

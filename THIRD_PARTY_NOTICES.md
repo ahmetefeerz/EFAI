@@ -41,6 +41,9 @@ Robolectric 4.18.1 (MIT); AndroidX Test (Apache-2.0); Ktor client mock / server 
 
 No third-party images, fonts, sounds or 3D models are included. Shaders, avatar shapes,
 the launcher icon and color palettes were written for EfAi. Game sounds are synthesized at
-runtime. The app uses the platform default font (Roboto / system font) from the device.
+runtime. The black-hole data in `core/scene/src/main/assets/lab/` (photon-orbit table
+`geodesic_v2.bin`, sky band `sky_band.png`) was generated for EfAi by the project's own Blender lab
+scripts (`Pagae_Blender_Lab/Scripts/`) from public physics; no third-party code or imagery was used
+(reference projects such as the GPL-licensed Black Hole Studio were studied for ideas only). The app uses the platform default font (Roboto / system font) from the device.
 
 To regenerate a full transitive list: `./gradlew :app:dependencies --configuration releaseRuntimeClasspath`.

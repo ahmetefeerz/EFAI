@@ -670,3 +670,74 @@ protocol 11.
 - Komut: `scripts/sign-release.ps1` (şifre kullanıcı tarafından terminale girildi; hiçbir dosyaya yazılmadı), `BUILD SUCCESSFUL in 1m 22s`, R8 + Baseline Profile.
 - Emülatör (efai36, API 36): `adb install -r` Success; `am start -W` TotalTime 3376 ms (emülatör, cihaz ölçümü değildir). İlk ekran gerçek 3D sahne ile açıldı (2D fallback değil).
 - Play Console (AE Digital Labs, EfAi): Üretim kanalı kilitli — Google koşulu 12 test kullanıcısıyla 14 gün kapalı test; şu an 7 kayıtlı. Kullanıcı onayıyla AAB 7 (0.3.0) Kapalı test - Alpha kanalına yüklendi (önceki sürüm dahil edilmedi), 6 dilde sürüm notu eklendi, tam kullanıma sunma ile 2026-12-11 tarihinde Google incelemesine gönderildi. Tek uyarı: yerel hata ayıklama sembolleri yüklenmedi (engelleyici değil).
+
+## 0.4.0 — Kara delik motoru (Blender laboratuvarı) — 2026-12-14
+
+**Testler ve lint** — `./gradlew --continue test :app:lintRelease`
+
+- **210 test, 0 hata:** domain 126, data 22, backend 41, shared 11, app 10.
+  - Yeni testler: `DeviceTieringTest` 8, `CinematicMachineTest` +3 (olay ufku geçişi).
+- İlk koşuda `app` akış testlerinin 10'u da düştü. Neden: `PackageManager.getSystemAvailableFeatures()`
+  Robolectric'te null döndü ve `DeviceSignals.profile` çöktü. Null güvenli yapıldı, sonra 10/10 geçti.
+- **Lint:** 0 hata, 2 uyarı. İkisi de eskiden beri var: targetSdk 36 < 37 ve `mipmap-anydpi-v26`.
+
+**Fizik doğrulaması** (`Pagae_Blender_Lab/PerformanceReports/`)
+
+- **Geodezik tablo ile doğrudan RK4 karşılaştırması** (`verify_lut.py`; 6 kamera uzaklığı, 2,9–95 Rs):
+  - kesişim yarıçapı hatası medyan %0,011–0,012, p99 ≤ %0,20, en kötü %0,31;
+  - kaçış yönü en kötü 0,03°;
+  - kesişim sayısı uyuşmazlığı 0.
+  - Logaritmik satır aralığından önce en kötü hata %17'ydi.
+- **Gölge yarıçapı** (Blender Cycles OSL referansı, `validate_shadow.py`):
+  - 26 Rs'de 315,0 px ölçüldü, kuram 315,1 px (−%0,02);
+  - 9 Rs'de 905,2 px ölçüldü, kuram 905,1 px (+%0,02).
+
+**Dört profil, emülatör** (efai36, API 36, konak GPU RTX 4060 Laptop)
+
+- Yöntem: `scripts/visual/tier_bench.sh`, `EfAiTier*` ile sabit profil, sahne dondurulmuş, Gradle kapalı,
+  `EfAiPerf` 2 sn pencereler.
+- "Önce": aynı oturumda `c78d302` derlemesi.
+
+| Profil | Önce: çözünürlük, work p50 | 0.4.0: çözünürlük, work p50 / p95 | fps |
+|---|---|---|---|
+| Ultra | 918×2040, 3,4–3,8 ms (ışın yürüyüşü 110 adım) | 972×2160, 2,6–2,9 / 3,6–4,2 ms (tablo, 5 görüntü) | 60 |
+| High | 777×1726, ~2,9 ms (80 adım) | 820×1822, 1,9–2,4 / 2,7–3,6 ms (tablo, 4) | 60 |
+| Medium | 625×1391, ~2,4 ms (56 adım) | 669×1486, 1,7–2,0 / 4,8–6,8 ms (tablo, 3) | 30 (45 tavan, emülatörde 30'a oturuyor) |
+| Low | 475×1055, ~1,9 ms (34 adım) | 518×1151, 1,6–1,9 / 2,8–6,9 ms (tablo, 2) | 30 |
+
+- Daha yüksek çözünürlüğe rağmen Ultra ve High'da p50 yaklaşık %20–30 düştü.
+- Her profilin son penceresinde fps 36/40'a iniyor; bu, betiğin ekran görüntüsü aldığı ana denk geliyor.
+- Medium/Low'daki p95 sıçramaları emülatördeki zamanlama gürültüsü; p50 kararlı.
+- **Sınır:** Bunlar gerçek telefon performansı değil, yalnızca göreli karşılaştırma. Gerçek cihazda
+  ölçülmedi: ısı, 90/120 Hz Ultra artısı ve Auto kademe adımları bunlara dahil.
+
+**Görsel ve işlevsel kontroller** (emülatör; kareler `build/visual/`, depoya eklenmedi)
+
+- **Olay ufku girişi:** `+` ile kritik yakınlığa → çekim → solucan deliği tüneli (gezegen ve karakter gizli)
+  → çıkış → ana yörünge. 30 karelik ağır çekim dizisinde sıçrama yok.
+- **Karakter:** sahne sürüklenince kara delikle birlikte kayıyor.
+- **Dört profil:** aynı kompozisyon, yuvarlak gölge, ince foton halkası, gölgenin altındaki merceklenmiş disk.
+- **GPU adı:** ilk GL bağlamında `shared_prefs/efai_device.xml` içine yazıldı. Emülatör adı ("Android
+  Emulator OpenGL ES Translator …") bilinmeyen GPU sayıldı ve RAM'e göre sınıflandı.
+- **Doğrulanamayanlar:**
+  - jiroskop paralaksı (emülatörde gerçek sensör yok; açma/kapama ayarı değişmedi);
+  - `Surface.setFrameRate` oyu (emülatör 60 Hz).
+
+### 0.4.0 imzalı yayın paketleri — 2026-12-14
+
+| Paket | Boyut | SHA-256 | Doğrulama |
+|---|---|---|---|
+| `release/EfAi-0.4.0-release.apk` | 3,821,735 B | `b0189ff8…76f7f` | `apksigner verify`: v2 imza geçerli; sertifika SHA-256 `3501c0af…47ed00` (upload key, 0.3.0 ile aynı) |
+| `release/EfAi-0.4.0-release.aab` | 7,361,843 B | `5186a7a1…92da4` | `keytool -printcert -jarfile`: aynı upload key sertifikası |
+
+- **Paket bilgisi** (`aapt2 dump badging`): `com.ahmetefe.efai`, versionCode 8, versionName 0.4.0, compileSdk 37.
+- **Derleme:** `scripts/sign-release.ps1`, R8 + Baseline Profile, `BUILD SUCCESSFUL in 1m 27s`. Şifreyi
+  kullanıcı terminale girdi; hiçbir dosyaya yazılmadı.
+- **Emülatör** (efai36): `adb install -r` başarılı. `am start -W` TotalTime 1367 ms; bu emülatör ölçümü,
+  cihaz ölçümü değil. Açılış gerçek 3D sahne ile oldu; `FATAL` kaydı yok.
+- **Boyut farkı 0.3.0'a göre:** APK +466 KB, AAB +455 KB. Neredeyse tamamı `assets/lab/`: tablo 330 KB,
+  gökyüzü 300 KB.
+- **Blender karşılaştırması:** `Pagae_Blender_Lab/Renders/Compare/`.
+  - Aynı kompozisyon: gölge, üst yay, gölgenin altındaki merceklenmiş görüntü.
+  - Uygulama aynı fiziği daha az görüntüyle ve kendi sanat yönüyle (filamentler, solan yüksek dereceli
+    görüntüler) çiziyor; bire bir kopya değil.

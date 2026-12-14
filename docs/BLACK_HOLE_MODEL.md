@@ -9,20 +9,26 @@ seçim yapıldığını ve bunların nasıl doğrulandığını açıklıyor.
 
 | Öğe | Model | Not |
 |---|---|---|
-| Işık yolu | Schwarzschild boşluğunda foton yörüngesi, `d²x/dt² = −1,5·h²·x/|x|⁵` (Rs = 1) | Bu biçim, Schwarzschild'deki ışık yolunun uzaysal şeklini (Binet denklemi `u'' + u = 3Mu²`) tam olarak veriyor. Parametre fiziksel zaman değil; yalnızca yolun şekli kullanılıyor. |
+| Işık yolu | Schwarzschild boşluğunda foton yörüngesi, `u'' + u = 1,5u²` (Rs = 1) | 0.4.0'dan beri tüm kademelerde Blender laboratuvarında önceden hesaplanmış tam yörünge tablosundan (`assets/lab/geodesic_v2.bin`, 320 b satırı × 256 örnek, kritik b_c çevresinde logaritmik aralık) okunuyor; disk kesişimleri analitik bulunuyor, adım atılmıyor. Doğrudan RK4 integrasyonuna göre kesişim yarıçapı hatası medyan %0,011, en kötü %0,31; kaçış yönü en kötü 0,03°. Eski velocity-Verlet yürüyüşü yalnızca tablo yüklenemezse yedek. |
+| Gözlemci | Sonlu uzaklıkta durağan gözlemci | Pikselin yerel yönü yörünge düzlemindeki `(dr/dl, r·dφ/dl)` bileşenlerine çevriliyor (teğet bileşen `√(1 − Rs/r)` ile bölünüyor). Böylece gölge her uzaklıkta doğru boyutta: `sin α = b_c·√(1 − Rs/r)/r`. Blender referansıyla ölçüldü: 26 Rs'de 315,0 px'e karşı kuram 315,1 px (−%0,02); 9 Rs'de +%0,02. Düzeltmesiz model 9 Rs'de gölgeyi %6,6 büyük çiziyordu. |
 | Olay ufku gölgesi | Kritik çarpma parametresi `b_c = 3√3/2 Rs ≈ 2,598 Rs` | Bunun altındaki ışınlar yakalanıyor. Kenar, bir piksel ayak izi boyunca yumuşatılıyor (adım bütçesinden bağımsız kenar yumuşatma). |
 | Foton halkası | b_c'nin hemen dışında, foton küresini (r = 1,5 Rs) sıyırıp kaçan yüksek dereceli disk görüntüleri | Hiçbir adım bütçesi bu bandı çözemediği için analitik hesaplanıyor. Rengi ve parlaklığı iç diskin kendi ışığı, Doppler ile modüle ediliyor. Genişlik b_c'nin ~%0,6'sı; ekranda en az bir piksel, toplam enerji korunarak. Disk yoksa halka da yok. |
 | Merceklenmiş disk | Işınlar diski birden çok kez kesebiliyor. Disk ışığı gölgenin üstünde ve altında kendiliğinden görünüyor. | Ayrıca çizilmiş bir "üst yay" yok. Yaylar ışın izlemenin sonucu. |
 | Disk sıcaklığı | Shakura–Sunyaev biçimi `T ∝ r^-3/4 (1 − √(r_in/r))^1/4` | İç kenar r_in = 3 Rs (Schwarzschild ISCO). |
 | Dönme | Kepler diferansiyel dönmesi `ω ∝ r^-3/2` | İç halkalar dış halkaları geçiyor. |
-| Doppler ışınımı | `D = 1/(γ(1 − β·cos θ))`; yaklaşan taraf parlak ve sıcak | Halka ve disk aynı yönde asimetrik. |
-| Kütleçekimsel kırmızıya kayma | `√(1 − Rs/r)` çarpanı | Durağan gözlemci yaklaşımı. |
+| Kırmızıya kayma + Doppler | Dairesel Kepler yörüngesindeki yayıcı için tam ifade: `g = √(1 − 1,5 Rs/r) / (1 − Ω·L_z)`, `Ω = √(0,5/r³)` | Kütleçekimsel kayma, zaman genişlemesi ve Doppler tek çarpanda. Parlaklık `g⁴` (yumuşatma yok). Yaklaşan taraf parlak ve maviye kayık; halka da aynı `g` ile. |
 
 ## Bilinçli sanatsal ve okunabilirlik seçimleri
 
-- **Işınım üssü yumuşatılmış:** Parlaklık `mix(1, g³, 0.72)`. Tam g³–g⁴ asimetrisi diskin bir yarısını
-  neredeyse görünmez kılıyordu. Ürün, okunabilir ve dengeli bir siluet istiyor.
-- **Hız 0,9 ile ölçeklenmiş:** β = 0,9·√(0,5/r). Gerçek Kepler hızının %90'ı; renk kaymasını yumuşatıyor.
+- **Zaman sıkıştırılmış:** Diskin ve tozun dönüşü, gerçek Kepler oranında (`ω ∝ r^-3/2`) ama çok
+  hızlandırılmış bir saatle oynuyor (`DISK_OMEGA = 2`). Gerçek ölçekte yıldız kütleli bir kara delik diskini
+  insan gözüyle bulanık görürdük; galaktik bir kara deliğinkini ise hareketsiz.
+- **Düşen toz:** Parçacıkların %30'u yavaşça içe sarmal çiziyor (yalnızca görsel; açısal momentum kaybı
+  modellenmiyor). Çekim hissi için.
+- **Yuvarlak siluet:** Tabloda birinci ve daha yüksek dereceli disk görüntüleri tam hesaplanıyor; ancak bunlar
+  b_c'nin %3–45 dışındaki bantta gölgeyi kalınlaştırıp siluetin yuvarlaklığını bozuyordu. Bu bantta (yalnız
+  ikinci ve sonraki görüntüler) yumuşakça soluyor; foton halkası ve diskin altındaki ana merceklenmiş görüntü
+  korunuyor.
 - **Disk yapısı:** Filamentler önceden pişirilmiş bir gürültü dokusu (`disk_bake.frag`). Gerçek türbülans
   simülasyonu yok. Doku yörünge yönünde uzatılmış, Kepler hızıyla dönüyor.
 - **Renk paleti:** Sıcaklık, ışık değil palet üzerinden renge eşleniyor (beyaz-altın → amber → mor → mavi).
@@ -36,8 +42,8 @@ seçim yapıldığını ve bunların nasıl doğrulandığını açıklıyor.
   taşımıyor. Kamera olay ufkunun içine girmiyor.
 - **Avatar ve gezegenler (kapılar)** fiziksel ölçekte değil; navigasyon öğesi.
 
-- **Olay ufku girişi (keşif modu) kurgusal:** Yakınlaştırmanın sonundaki çekim ve dalış, açılış sinemasının
-  yeniden kullanımıdır. Ufkun içinden geçiş ya da geri dönüş fiziksel bir model değildir; merceklenmenin
+- **Olay ufku girişi (keşif modu) kurgusal:** Yakınlaştırmanın sonundaki çekim, ardından soru sorarkenki
+  solucan deliği geçişi ve ana yörüngeye çıkış (0.4.0). Ufkun içinden geçiş ya da geri dönüş fiziksel bir model değildir; merceklenmenin
   güçlenmesi yalnızca vurgu içindir.
 - **Sohbet gezegenleri sanatsal:** Yörüngeleri sabittir ve kara deliğin kütleçekimiyle hesaplanmaz.
 
@@ -49,10 +55,18 @@ seçim yapıldığını ve bunların nasıl doğrulandığını açıklıyor.
 
 ## Doğrulama
 
-- `python scripts/visual/geodesic_check.py`: shader integratörünü, aynı kamerada ince adımlı RK4 referansıyla
+- `Pagae_Blender_Lab/Scripts/verify_lut.py`: uygulamanın tablo dalının Python kopyasını (aynı yarım-kesirli
+  tablo, aynı çift doğrusal örnekleme) doğrudan RK4 ile 6 kamera uzaklığında karşılaştırıyor
+  (`PerformanceReports/lut_verification.md`).
+- `Pagae_Blender_Lab/Scripts/validate_shadow.py`: Blender Cycles'taki OSL geodezik referans renderında gölge
+  yarıçapını kuramla karşılaştırıyor (`PerformanceReports/shadow_validation.txt`).
+- Eski: `python scripts/visual/geodesic_check.py`: shader integratörünü, aynı kamerada ince adımlı RK4 referansıyla
   karşılaştırıyor. Velocity Verlet ile merceklenmiş görüntünün medyan yarıçap hatası Ultra 0,008, High
   0,015, Medium 0,032, Low 0,105 Rs. Önceki Euler integratöründe 0,20 / 0,27 / 0,40 / 0,84 Rs idi.
 - `scripts/visual/capture.sh` + `compare.py`: deterministik karelerle görsel regresyon ve kademe tutarlılığı.
   Taban çizgisi `docs/visual-baseline/`.
-- Kalite profilleri (Ultra/High/Medium/Low) aynı fizik modelini ve aynı geometriyi kullanıyor. Farklar adım
-  sayısı, render çözünürlüğü, yıldız katmanı, bloom ve parçacık sayısında.
+- Kalite profilleri (Ultra/High/Medium/Low) aynı fizik modelini, aynı tabloyu ve aynı geometriyi kullanıyor.
+  Farklar çizilen merceklenmiş görüntü sayısında (5/4/3/2), render çözünürlüğünde, yıldız katmanında, bloom ve
+  parçacık sayısında.
+- **Neden kara deliğin GLB/mesh'i yok:** Her piksel geodezikten hesaplanıyor; merceklenmiş görüntünün bir
+  mesh'i ancak tek bir bakış açısı için doğru olurdu, yani sahte olurdu.

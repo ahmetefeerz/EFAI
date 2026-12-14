@@ -34,10 +34,12 @@ data class QualitySettings(
     val avatarSteps: Int,
 ) {
     companion object {
-        val ULTRA = QualitySettings(QualityTier.ULTRA, 0.85f, 1280, 110, 5, 6000, 60, 4, true, 3, 64)
-        val HIGH = QualitySettings(QualityTier.HIGH, 0.72f, 1080, 80, 4, 3500, 60, 3, false, 3, 48)
-        val MEDIUM = QualitySettings(QualityTier.MEDIUM, 0.58f, 860, 56, 3, 1600, 45, 2, false, 2, 36)
-        val LOW = QualitySettings(QualityTier.LOW, 0.44f, 620, 34, 0, 500, 30, 1, false, 1, 24)
+        // Render scales were raised in 0.4.0: the geodesic lookup table (all tiers) costs less per
+        // pixel than the old ray march, so the same budget buys more resolution.
+        val ULTRA = QualitySettings(QualityTier.ULTRA, 0.9f, 1440, 110, 5, 6000, 60, 4, true, 3, 64)
+        val HIGH = QualitySettings(QualityTier.HIGH, 0.76f, 1152, 80, 4, 3500, 60, 3, false, 3, 48)
+        val MEDIUM = QualitySettings(QualityTier.MEDIUM, 0.62f, 900, 56, 3, 1600, 45, 2, false, 2, 36)
+        val LOW = QualitySettings(QualityTier.LOW, 0.48f, 680, 34, 0, 500, 30, 1, false, 1, 24)
 
         fun of(tier: QualityTier): QualitySettings = when (tier) {
             QualityTier.ULTRA -> ULTRA
@@ -82,11 +84,12 @@ class QualityGovernor(
     var powerMode: PowerMode = PowerMode.BALANCED
         private set
 
-    private var autoTier: QualityTier = when (deviceClass) {
-        DeviceClass.HIGH -> QualityTier.HIGH
-        DeviceClass.MID -> QualityTier.MEDIUM
-        DeviceClass.LOW -> QualityTier.LOW
-    }
+    private var autoTier: QualityTier = DeviceTiering.startTier(deviceClass)
+    /** True once AUTO has moved on measurements; the starting guess is then never overridden. */
+    private var measuredStep = false
+    /** Highest frame rate the panel allows (90/120 Hz displays), used only by ULTRA while cool. */
+    private var refreshCap = 60
+    private var boostRevokedUntilMs = Long.MIN_VALUE
     private var thermal = ThermalStatus.NONE
     private var batterySaver = false
 
@@ -110,6 +113,25 @@ class QualityGovernor(
         autoTier = minOf(autoTier, ceiling()) { a, b -> b.ordinal - a.ordinal }
     }
 
+    /**
+     * A better device guess arrived (the GPU name is known only once a GL context exists). Moves
+     * AUTO's starting tier unless measurements have already moved it.
+     */
+    fun refineStart(deviceClass: DeviceClass) {
+        if (measuredStep) return
+        val t = DeviceTiering.startTier(deviceClass)
+        val c = ceiling()
+        val clamped = if (t.ordinal < c.ordinal) c else t
+        if (clamped != autoTier) { autoTier = clamped; resetWindow() }
+    }
+
+    fun onDisplayRefresh(maxRefreshHz: Float) { refreshCap = DeviceTiering.highRefreshCap(maxRefreshHz) }
+
+    /** ULTRA may run above 60 FPS on 90/120 Hz panels while cool, plugged-in-like conditions hold. */
+    private fun boostAllowed(tier: QualityTier): Boolean =
+        tier == QualityTier.ULTRA && refreshCap > 60 && thermal <= ThermalStatus.LIGHT &&
+            !batterySaver && powerMode != PowerMode.BATTERY_SAVER && clock() >= boostRevokedUntilMs
+
     fun onThermalStatus(status: Int) { thermal = status }
     fun onBatterySaver(enabled: Boolean) { batterySaver = enabled }
 
@@ -125,12 +147,13 @@ class QualityGovernor(
 
     fun settings(): QualitySettings {
         val base = QualitySettings.of(currentTier())
+        val tierFps = if (boostAllowed(base.tier)) refreshCap else base.maxFps
         val fpsCap = when {
             powerMode == PowerMode.BATTERY_SAVER || batterySaver -> 30
-            else -> base.maxFps
+            else -> tierFps
         }
         val scale = base.renderScale * (if (base.tier == QualityTier.MEDIUM || base.tier == QualityTier.LOW) dynamicScale else 1f)
-        return base.copy(maxFps = minOf(base.maxFps, fpsCap), renderScale = scale)
+        return base.copy(maxFps = minOf(tierFps, fpsCap), renderScale = scale)
     }
 
     /**
@@ -172,6 +195,13 @@ class QualityGovernor(
             }
         }
 
+        // Above 60 FPS is a bonus: missing its budget gives it up (for a while) before anything else.
+        if (overBudgetSinceMs >= 0 && now - overBudgetSinceMs >= BOOST_GIVE_UP_MS && boostAllowed(currentTier())) {
+            boostRevokedUntilMs = now + BOOST_RETRY_MS
+            resetWindow()
+            return
+        }
+
         // Dynamic resolution reacts faster and more gently than tier changes.
         if (load > budget * OVER_FACTOR) dynamicScale = (dynamicScale - 0.02f).coerceAtLeast(0.8f)
         else if (comfortP90 < budget * COMFORT_FACTOR) dynamicScale = (dynamicScale + 0.005f).coerceAtMost(1f)
@@ -196,6 +226,7 @@ class QualityGovernor(
         if (clamped != autoTier) {
             autoTier = clamped
             lastChangeMs = now
+            measuredStep = true
             resetWindow()
         }
     }
@@ -244,6 +275,8 @@ class QualityGovernor(
         const val COOLDOWN_MS = 8_000L
         const val WORK_WINDOW = 24
         const val MIN_WORK_SAMPLES = 6
+        const val BOOST_GIVE_UP_MS = 1_500L
+        const val BOOST_RETRY_MS = 300_000L
     }
 }
 

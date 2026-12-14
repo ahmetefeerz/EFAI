@@ -4,6 +4,30 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/), sürümleme: SemVer.
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-14
+
+### Değişti — kara delik motoru (Blender laboratuvarı)
+- **Tam geodezik tablo:** Işınlar artık tüm profillerde Blender laboratuvarında önceden hesaplanmış tam
+  Schwarzschild yörüngelerinden izleniyor. Gölgenin altındaki merceklenmiş disk görüntüsü ve Einstein halkası
+  her profilde var; doğrudan integrasyona göre en kötü hata %0,31.
+- **Doğru gölge boyutu ve renk kayması:** Sonlu uzaklıkta durağan gözlemci; tam kütleçekimsel + Doppler
+  kayması (`g⁴`). Yaklaşan taraf belirgin şekilde parlak.
+- **Gökyüzü:** Laboratuvarda üretilen galaktik bant ve nebula dokusu, merceklenmiş yönden okunuyor.
+- **Çekim hissi:** Daha hızlı yörünge ve disk dönüşü, içe sarmal çizen toz. Siluet yine tam yuvarlak.
+- **Karakter sahneye bağlı:** Kara delikle birlikte hareket ediyor, telefon eğilince hafif paralaks.
+- **Olay ufku girişi:** Yakınlaştırarak girince soru sorarkenki solucan deliği geçişi oynuyor ve ana
+  ekrana çıkılıyor.
+
+### Değişti — performans profilleri
+- **Akıllı ilk profil:** GPU modeli, RAM, Vulkan desteği ve medya performans sınıfına göre. Otomatik asla
+  Ultra'da başlamaz; ısınınca kademe düşer.
+- **90/120 Hz:** Ultra, uygun ekranlarda soğukken ekran hızında çiziyor.
+- Daha yüksek render çözünürlüğü (tüm profiller).
+
+### Eklendi (geliştirici)
+- `Pagae_Blender_Lab/` (ayrı klasör): tekrar üretilebilir sahne, render, tablo, doğrulama ve dışa aktarma
+  betikleri.
+
 ## [0.3.0] — 2026-12-10
 
 0.2.4 hiç yayınlanmadı; değişiklikleri bu sürümde.

@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.util.Log
 import app.efai.core.scene.character.CharacterDrawer
 import app.efai.core.scene.gl.GlProgram
+import app.efai.core.scene.gl.LabAssets
 import app.efai.core.scene.gl.RenderTarget
 import app.efai.core.scene.gl.ShaderException
 import app.efai.core.scene.gl.ShaderLibrary
@@ -28,6 +29,7 @@ import app.efai.domain.scene.IntroVariant
 import app.efai.domain.scene.IntroPhase
 import app.efai.domain.scene.IntroSequence
 import app.efai.domain.scene.PortalLayout
+import app.efai.domain.scene.DeviceTiering
 import app.efai.domain.scene.QualityGovernor
 import app.efai.domain.scene.QualitySettings
 import app.efai.domain.scene.SceneDirector
@@ -66,6 +68,7 @@ internal class BlackHoleRenderer(
 ) : GLSurfaceView.Renderer {
 
     private val shaders = ShaderLibrary(assets)
+    private val labSource = assets
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private class TierPrograms(val scene: GlProgram, val composite: GlProgram, val avatar: GlProgram)
@@ -77,6 +80,8 @@ internal class BlackHoleRenderer(
     private var emptyVao = 0
     /** Baked disk turbulence (see disk_bake.frag); 0 until baked for the current context. */
     private var diskNoiseTex = 0
+    /** Blender-lab data (geodesic table, sky band) as textures for the current context. */
+    private var labTex: LabAssets.Textures? = null
 
     private var surfaceW = 1
     private var surfaceH = 1
@@ -88,6 +93,7 @@ internal class BlackHoleRenderer(
     private var failed = false
 
     private val governor = QualityGovernor(engine.deviceClass) { SystemClock.uptimeMillis() }
+        .also { it.onDisplayRefresh(engine.deviceProfile.maxRefreshHz) }
     private var snapshot = CinematicSnapshot()
     private val target = SceneTargets()
     private val cur = SceneTargets()
@@ -107,6 +113,11 @@ internal class BlackHoleRenderer(
     private var avatarX = 0.5f
     private var avatarY = 0.57f
     private var avatarSize = 0.085f
+    /** Where the hole's projection has moved on screen (look-around, zoom), viewport units. */
+    private var holeDx = 0f
+    private var holeDy = 0f
+    /** 1 while the character rides with the hole (home view), 0 where it has a fixed place. */
+    private var avatarFollow = 1f
     private var avatarAlpha = 1f
 
     /** The user's studio character, drawn in place of the SDF avatar when one is chosen. */
@@ -171,6 +182,12 @@ internal class BlackHoleRenderer(
     private var horizonPullMs = -1f
     private var horizonPullFrom = 1f
     private var horizonDive = false
+    /** ms into the hand-off from the zoom's horizon pull to the wormhole passage; < 0 when idle. */
+    private var handoffMs = -1f
+    private var handoffZoom0 = 1f
+    /** The horizon passage is playing: planets and the character stay hidden until it lands home. */
+    private var horizonPassage = false
+    private var passageHide = 0f
     private var lensMul = 1f
     private var horizonEmphasis = 0f
     private var frameDt = 0f
@@ -209,6 +226,11 @@ internal class BlackHoleRenderer(
         sceneTarget = null; bloomTargets.clear(); targetsKey = ""
         failed = false
         try {
+            // The GPU name sharpens AUTO's first guess (only until measurements have moved it).
+            GLES30.glGetString(GLES30.GL_RENDERER)?.takeIf { it.isNotBlank() }?.let { gpu ->
+                governor.refineStart(DeviceTiering.classify(engine.deviceProfile.copy(gpuRenderer = gpu)))
+                runCatching { engine.onGpuDetected?.invoke(gpu) }
+            }
             val vao = IntArray(1)
             GLES30.glGenVertexArrays(1, vao, 0)
             emptyVao = vao[0]
@@ -218,6 +240,10 @@ internal class BlackHoleRenderer(
             portalProg = shaders.build("portal.vert", "portal.frag")
             character.onContextCreated()
             diskNoiseTex = bakeDiskNoise()
+            // Parsed once per process, on this (GL) thread so the UI thread never waits for it.
+            labTex = runCatching { LabAssets.get(labSource).upload() }
+                .onFailure { Log.w("EfAiScene", "Lab assets unavailable, using the procedural fallbacks", it) }
+                .getOrNull()
             programsFor(governor.currentTier())
         } catch (e: ShaderException) {
             fail(e.message ?: "shader error")
@@ -276,7 +302,12 @@ internal class BlackHoleRenderer(
             "RAY_STEPS" to q.raySteps,
             "OCTAVES" to q.diskOctaves,
             "STAR_LAYERS" to q.starLayers,
-            "NEBULA" to if (tier == QualityTier.LOW) 0 else 1,
+            // The baked sky band costs one texture read, so every tier gets it.
+            "NEBULA" to if ((labTex?.sky ?: 0) != 0) 1 else 0,
+            // Every tier traces rays with the exact geodesic table (the RAY_STEPS march is only the
+            // fallback if the table is missing); tiers differ in how many disk images they shade.
+            "LUT_GEODESICS" to if (usesLut()) 1 else 0,
+            "LUT_CROSSINGS" to when (tier) { QualityTier.ULTRA -> 5; QualityTier.HIGH -> 4; QualityTier.MEDIUM -> 3; QualityTier.LOW -> 2 },
             "ANALYTIC_GLOW" to if (q.bloomLevels == 0) 1 else 0,
             "STREAK_SAMPLES" to when (tier) { QualityTier.ULTRA -> 12; QualityTier.HIGH -> 10; QualityTier.MEDIUM -> 7; QualityTier.LOW -> 5 },
             "AVATAR_STEPS" to q.avatarSteps,
@@ -298,6 +329,8 @@ internal class BlackHoleRenderer(
             programsFor(QualityTier.entries[tier.ordinal + 1]).also { tierPrograms[tier] = it }
         }
     }
+
+    private fun usesLut() = labTex?.hasLut == true
 
     private fun ensureTargets(q: QualitySettings) {
         val shortSide = min(surfaceW, surfaceH)
@@ -477,15 +510,19 @@ internal class BlackHoleRenderer(
             SceneFocus.COVERED -> Triple(0.5f, 0.5f, 0.05f)
         }
         avatarX += (tax - avatarX) * fk; avatarY += (tay - avatarY) * fk; avatarSize += (tas - avatarSize) * fk
+        avatarFollow += ((if (focus == SceneFocus.HOME) 1f else 0f) - avatarFollow) * fk
         // In content views (chat, lists) the 3D avatar would sit under the top bar's controls; the
         // answer row already shows the avatar's badge there, so the figure fades out.
-        avatarAlpha += ((if (app.avatar.visible && focus != SceneFocus.CONTENT) 1f - exploreMix else 0f) - avatarAlpha) * fk
+        avatarAlpha += ((if (app.avatar.visible && focus != SceneFocus.CONTENT) (1f - exploreMix) * (1f - passageHide) else 0f) - avatarAlpha) * fk
 
         updateLook(dt, nowMs, focus, introOn, reduced)
         computeCamera()
         val aspect = surfaceW.toFloat() / surfaceH
         val fov = FOV_TAN
-        val shadowAngle = asin(min(2.598f * cur.lensStrength * lensMul * camZoom / cur.distance, 0.999f))
+        // Static observer at r: sin(alpha) = b_c sqrt(1 - Rs/r) / r (the shader traces the same).
+        val lensK = cur.lensStrength * lensMul
+        val camR = sqrt(camPos[0] * camPos[0] + camPos[1] * camPos[1] + camPos[2] * camPos[2])
+        val shadowAngle = asin(min(2.5980762f * lensK * sqrt(max(1f - lensK / camR, 0.0025f)) / camR, 0.999f))
         val shadowR = tan(shadowAngle) / (2f * fov)
 
         // 3. Scene pass.
@@ -511,8 +548,12 @@ internal class BlackHoleRenderer(
                 val hz = -(camPos[0] * camFwd[0] + camPos[1] * camFwd[1] + camPos[2] * camFwd[2])
                 if (hz > 0.1f) {
                     val k = 1f / (hz * 2f * fov)
-                    v2("uHolePc", -(camPos[0] * camRight[0] + camPos[1] * camRight[1] + camPos[2] * camRight[2]) * k,
-                        -(camPos[0] * camUp[0] + camPos[1] * camUp[1] + camPos[2] * camUp[2]) * k)
+                    val hpx = -(camPos[0] * camRight[0] + camPos[1] * camRight[1] + camPos[2] * camRight[2]) * k
+                    val hpy = -(camPos[0] * camUp[0] + camPos[1] * camUp[1] + camPos[2] * camUp[2]) * k
+                    v2("uHolePc", hpx, hpy)
+                    // The character belongs to the hole's world: when the user drags the view it
+                    // moves with the hole instead of staying glued to the screen.
+                    holeDx = (hpx / aspect).coerceIn(-0.8f, 0.8f); holeDy = hpy.coerceIn(-0.8f, 0.8f)
                 } else v2("uHolePc", 1e3f, 1e3f)
             }
             v3("uPal0", pal.hot); v3("uPal1", pal.warm); v3("uPal2", pal.mid); v3("uPal3", pal.cold)
@@ -525,6 +566,21 @@ internal class BlackHoleRenderer(
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, diskNoiseTex)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             i("uDebug", shaderDebug); i("uDiskNoise", 1); v2("uDiskNoiseSize", DISK_NOISE_W.toFloat(), DISK_NOISE_H.toFloat())
+            labTex?.let { lt ->
+                if (lt.sky != 0) {
+                    GLES30.glActiveTexture(GLES30.GL_TEXTURE5); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lt.sky)
+                    i("uSkyBand", 5); f("uSkyBandLevels", lt.skyLevels.toFloat())
+                }
+                val t = LabAssets.get(labSource).lut
+                if (lt.hasLut && t != null) {
+                    GLES30.glActiveTexture(GLES30.GL_TEXTURE2); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lt.lutU)
+                    GLES30.glActiveTexture(GLES30.GL_TEXTURE3); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lt.lutPsi)
+                    GLES30.glActiveTexture(GLES30.GL_TEXTURE4); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lt.lutRow)
+                    i("uLutU", 2); i("uLutPsi", 3); i("uLutRow", 4)
+                    v4("uLutMeta", t.meta[0], t.meta[1], t.meta[2], t.meta[3]); v2("uLutN", t.rows.toFloat(), t.cols.toFloat())
+                }
+                GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            }
         }
         if (!skipScene) GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3) else { GLES30.glClearColor(0f, 0f, 0f, 1f); GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT) }
 
@@ -571,6 +627,8 @@ internal class BlackHoleRenderer(
                 v3("uPal0", pal.hot); v3("uPal1", pal.warm); v3("uPal2", pal.mid); f("uHueShift", hueShift)
                 f("uIntensity", if (hdr) 1.6f else 0.6f)
                 f("uVortex", if (introOn) intro.vortex else 0f)
+                // A steady fraction of the dust spirals in: the hole visibly pulls on its disk.
+                f("uInflow", if (reduced) 0f else 0.3f)
             }
             GLES30.glDrawArrays(GLES30.GL_POINTS, 0, particleCount)
         }
@@ -811,7 +869,7 @@ internal class BlackHoleRenderer(
         projectPlanets(aspect, shadowR, frameAz, t, reduced)
         var n = 0
         // Exploring: every planet fades out and is then not drawn at all (its state is kept).
-        val bodyAlpha = portalAlpha * uiAlpha * (1f - exploreMix)
+        val bodyAlpha = portalAlpha * uiAlpha * (1f - exploreMix) * (1f - passageHide)
         val holeDepth = -(camPos[0] * camFwd[0] + camPos[1] * camFwd[1] + camPos[2] * camFwd[2])
         farCount = 0
         if (bodyAlpha > 0.001f) for (pass in 0..1) {
@@ -874,6 +932,24 @@ internal class BlackHoleRenderer(
      * camera is computed; allocation free.
      */
     private fun updateExploration(dt: Float, introOn: Boolean, reduced: Boolean) {
+        if (horizonPassage && handoffMs < 0f && !snapshot.state.isActiveCinematic) horizonPassage = false
+        passageHide += ((if (horizonPassage) 1f else 0f) - passageHide) * (1f - exp(-dt * if (horizonPassage) 12f else 2.5f))
+        if (handoffMs >= 0f) {
+            // The wormhole is fading in over the pulled-in view: ease the zoom out underneath it so
+            // the camera reaches the passage's own framing without a visible jump.
+            handoffMs += dt * 1000f
+            val q = (handoffMs / HANDOFF_MS).coerceIn(0f, 1f)
+            val e = q * q * (3f - 2f * q)
+            camZoom = handoffZoom0 + (1f - handoffZoom0) * e
+            exploreMix = 1f - e; lensMul = 1f + 0.25f * (1f - e); horizonEmphasis = 1f - e
+            engine.homeZoom = 1f; engine.exploreYaw = 0f; engine.explorePitchDeg = 0f
+            if (q >= 1f) {
+                handoffMs = -1f
+                zoomSpring.snap(1f); camZoom = 1f; exploreMix = 0f; lensMul = 1f; horizonEmphasis = 0f
+                exploreYawS = 0f; explorePitchS = 0f
+            }
+            return
+        }
         if (horizonDive) {
             // Inside the darkness (or the dive was skipped / has finished): back to the home orbit,
             // hidden by the black core, so the reveal opens on the start scene with zoom reset.
@@ -894,7 +970,7 @@ internal class BlackHoleRenderer(
             horizonEmphasis = p * p * (3f - 2f * p)
             lensMul = 1f + 0.25f * e
             exploreMix = 1f
-            if (p >= 1f) startHorizonDive(reduced)
+            if (p >= 1f) { if (reduced) startHorizonDive(true) else startHorizonPassage() }
             return
         }
         val homeFree = engine.focus == SceneFocus.HOME && !introOn && !snapshot.state.isActiveCinematic
@@ -915,6 +991,23 @@ internal class BlackHoleRenderer(
      * Hands the camera to the existing short intro dive, entered where its camera matches the one on
      * screen and cross-faded from it (no cut). Reduced motion: the gentle fade-and-iris instead.
      */
+    /**
+     * Crossing the horizon plays the question's passage: the pull was the approach, the wormhole
+     * and the emergence follow (CinematicEvent.HorizonEntry), arriving on the home orbit.
+     */
+    private fun startHorizonPassage() {
+        val dNow = cur.distance / camZoom
+        engine.events += app.efai.domain.scene.CinematicEvent.HorizonEntry
+        // Jump the smoothed orbit to the passage's distance and hold the on-screen distance with
+        // the zoom, which then eases back to 1 while the tunnel covers the view.
+        cur.distance = PASSAGE_DISTANCE
+        handoffZoom0 = (PASSAGE_DISTANCE / dNow).coerceAtLeast(1f)
+        camZoom = handoffZoom0
+        handoffMs = 0f; horizonPullMs = -1f; inspecting = false
+        horizonPassage = true; passageHide = 1f
+        setExploration(ExplorationPolicy.afterHorizonEntry())
+    }
+
     private fun startHorizonDive(reduced: Boolean) {
         val dist = cur.distance / camZoom
         if (reduced) {
@@ -1082,6 +1175,10 @@ internal class BlackHoleRenderer(
 
     private fun drawAvatar(p: GlProgram, aspect: Float, pal: ScenePalettes.Disk, nowMs: Long, uiAlpha: Float) {
         val a = engine.appearance.avatar
+        // Foreground parallax: the character is nearer than the hole, so tilting the phone (which
+        // turns the observer around the hole) slides it a little against the hole and turns it.
+        val avatarX = avatarX + (holeDx - tiltX * AVATAR_TILT_SHIFT) * avatarFollow
+        val avatarY = avatarY + (holeDy - tiltY * AVATAR_TILT_SHIFT * 0.7f) * avatarFollow
         val halfH = avatarSize
         val halfW = avatarSize / aspect
         GLES30.glEnable(GLES30.GL_BLEND)
@@ -1095,7 +1192,7 @@ internal class BlackHoleRenderer(
         p.v3("uBase", ScenePalettes.hsvLinear(a.hue, 0.55f, 0.9f))
         p.v3("uKeyCol", pal.hot[0] * 1.1f, pal.hot[1] * 1.0f, pal.hot[2] * 0.9f)
         p.v3("uRimCol", pal.cold[0] * 1.4f, pal.cold[1] * 1.4f, pal.cold[2] * 1.6f)
-        var kx = (centerX - avatarX) * aspect; var ky = centerY - avatarY
+        var kx = (centerX + holeDx * avatarFollow - avatarX) * aspect; var ky = centerY + holeDy * avatarFollow - avatarY
         val kl = sqrt(kx * kx + ky * ky).coerceAtLeast(1e-4f); kx /= kl; ky /= kl
         p.v2("uKeyDir", kx, ky)
         p.f("uLdr", if (hdr) 0f else 1f); p.f("uExposure", cur.exposure)
@@ -1109,6 +1206,10 @@ internal class BlackHoleRenderer(
      * from the black hole's direction, cold fill and rim, so it sits in the scene rather than on it.
      */
     private fun drawCharacter(scene: RenderTarget, aspect: Float, pal: ScenePalettes.Disk, nowMs: Long, uiAlpha: Float) {
+        // Foreground parallax: the character is nearer than the hole, so tilting the phone (which
+        // turns the observer around the hole) slides it a little against the hole and turns it.
+        val avatarX = avatarX + (holeDx - tiltX * AVATAR_TILT_SHIFT) * avatarFollow
+        val avatarY = avatarY + (holeDy - tiltY * AVATAR_TILT_SHIFT * 0.7f) * avatarFollow
         val halfH = avatarSize * (if (engine.focus == SceneFocus.AVATAR_EDITOR) 1.1f else 1.45f)
         val halfW = halfH / aspect
         val px = (halfH * 2f * scene.height).toInt().coerceIn(96, 512)
@@ -1123,7 +1224,7 @@ internal class BlackHoleRenderer(
         val lean = if (mood == AvatarMood.THINKING) min(moodAge * 2f, 1f) else 0f
         character.pose(time, energy, wave, lean)
 
-        val yaw = 0.3f * sin(time * 0.23f) + (if (mood == AvatarMood.LISTENING) -0.25f else 0f)
+        val yaw = 0.3f * sin(time * 0.23f) + (if (mood == AvatarMood.LISTENING) -0.25f else 0f) + tiltX * 0.45f * avatarFollow
         val dist = 4.3f; val pitch = 0.1f
         val ex = dist * cos(pitch) * sin(yaw); val ey = 0.95f + dist * sin(pitch); val ez = dist * cos(pitch) * cos(yaw)
         Matrix.perspectiveM(chProj, 0, 32f, 1f, 0.1f, 40f)
@@ -1131,7 +1232,7 @@ internal class BlackHoleRenderer(
         Matrix.multiplyMM(chViewProj, 0, chProj, 0, chView, 0)
 
         // Key light comes from the black hole's side of the screen.
-        var kx = (centerX - avatarX) * aspect; var ky = centerY - avatarY
+        var kx = (centerX + holeDx * avatarFollow - avatarX) * aspect; var ky = centerY + holeDy * avatarFollow - avatarY
         val kl = sqrt(kx * kx + ky * ky).coerceAtLeast(1e-4f); kx /= kl; ky /= kl
         fun light(i: Int, x: Float, y: Float, z: Float, c: FloatArray, k: Float) {
             val l = sqrt(x * x + y * y + z * z)
@@ -1230,6 +1331,10 @@ internal class BlackHoleRenderer(
         const val HORIZON_PULL_MS = 900f
         /** Zoom at the end of the pull (camera at ≈ 5.2, where the short dive picks it up). */
         const val HORIZON_PULL_ZOOM = 5f
+        /** Hand-off from the horizon pull to the wormhole (the tunnel is opaque after ~420 ms). */
+        const val HANDOFF_MS = 600f
+        /** Orbit distance the wormhole passage is framed at (SceneDirector's transit distance). */
+        const val PASSAGE_DISTANCE = 9.5f
         const val MAX_INFALLS = 4
         const val INFALL_MS = 2600f
         const val INFALL_REDUCED_MS = 700f
@@ -1246,6 +1351,8 @@ internal class BlackHoleRenderer(
         const val INSPECT_RESUME_MS = 8_000L
         const val TILT_YAW = 0.12f
         const val TILT_PITCH_DEG = 4f
+        /** Viewport shift of the character at full phone tilt (foreground parallax). */
+        const val AVATAR_TILT_SHIFT = 0.04f
         /** Only genuinely hot plasma blooms; lower values haze the shadow (seen on the emulator). */
         const val BLOOM_THRESHOLD = 2.2f
         private const val WORK_SAMPLE_EVERY = 20

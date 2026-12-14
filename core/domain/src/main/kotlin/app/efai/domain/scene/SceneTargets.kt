@@ -6,6 +6,12 @@ import kotlin.math.PI
  * Per-frame camera / look targets the renderer eases toward. Mutable on purpose: the render thread
  * fills one instance per frame so sampling allocates nothing.
  */
+/**
+ * Idle observer orbit, rad/s (~2 min per revolution): slow enough to read over, fast enough that
+ * the lensed star field visibly streams around the hole.
+ */
+const val IDLE_ORBIT_SPEED = 0.05f
+
 class SceneTargets {
     /** Camera distance from the hole, in Schwarzschild radii. */
     var distance = 26f
@@ -14,7 +20,7 @@ class SceneTargets {
     /** Extra azimuth offset of the camera on its orbit, radians. */
     var azimuth = 0f
     /** Slow orbital drift speed, rad/s. */
-    var orbitSpeed = 0.018f
+    var orbitSpeed = IDLE_ORBIT_SPEED
     /** Disk tilt variation, degrees. */
     var diskTiltDeg = 0f
     /** Lensing multiplier (1 = baseline physically-inspired bending). */
@@ -169,7 +175,7 @@ object SceneDirector {
         out.distance = v.distance
         out.inclinationDeg = v.inclinationDeg
         out.azimuth = v.azimuth
-        out.orbitSpeed = 0.018f
+        out.orbitSpeed = IDLE_ORBIT_SPEED
         out.diskTiltDeg = v.diskTiltDeg
         out.lensStrength = 1f
         out.tunnelMix = 0f

@@ -517,3 +517,59 @@ dokunma hedeflerini ve etiketleri bu sayılardan *layout/draw* aşamasında yerl
   Keystore şifreli metinde uzunluk, base64 ve IV/etiket payı çıkarılarak tahmin ediliyor (değer başına
   ±2 karakter).
 - **Silme:** Konuşma silinince ve "Tüm verileri sil"de görünüm de siliniyor.
+
+## D43 — Kara delik laboratuvarı: Blender'da referans, uygulamada önceden hesaplanmış geodezik tablo
+
+- **Karar:** `Pagae_Blender_Lab/` ayrı, tekrar üretilebilir bir üretim laboratuvarı. Blender 5.3 Cycles'ta OSL
+  ile tam Schwarzschild geodezik referansı (4 profil, 4 bakış, yaklaşma/yörünge/disk animasyonları, 4K Ultra)
+  ve uygulamanın tükettiği veriler orada üretiliyor: `geodesic_v2.bin` (foton yörüngesi tablosu) ve
+  `sky_band.png` (galaktik bant + nebula). `Scripts/export_android.py` bunları `core/scene/src/main/assets/lab/`
+  altına kopyalıyor, her profil için `Exports/<Profil>/manifest.json` yazıyor.
+- **Neden tablo:** Telefonda ışını adım adım yürütmek ya pahalı (Ultra 110 adım) ya da kaba (Low 34 adım,
+  gölge altındaki merceklenmiş "bacakları" kaçırıyordu). Tablo ile her disk kesişimi tek doku okumasıyla
+  bulunuyor: hem daha doğru (RK4'e göre en kötü %0,31) hem emülatörde Medium/Low'da ~%20–30 daha ucuz.
+- **Satır aralığı:** Kritik b_c çevresinde logaritmik. Doğrusal aralıkta b_c yakınındaki hata %17'ye
+  çıkıyordu.
+- **Alternatifler:** GLB mesh (reddedildi: merceklenmiş görüntü tek bakış açısında doğru olur), video/doku
+  (reddedildi: simülasyon gibi sunulamaz), Vulkan compute (gereksiz; GLES3 dokusu yetiyor).
+- **Lisans:** İncelenen referans projelerden (ör. GPL'li kara delik stüdyoları) kod alınmadı; yalnız kamuya
+  açık fizik. Tüm laboratuvar varlıkları bu projede üretildi.
+
+## D44 — Durağan gözlemci ve tam kırmızıya kayma
+
+- **Karar:** Kamera sonlu uzaklıkta durağan gözlemci. Teğet yön `√(1 − Rs/r)` ile düzeltiliyor; disk
+  parlaklığı tam `g⁴`, `g = √(1 − 1,5/r)/(1 − Ω L_z)`. 0.3.0'daki yumuşatılmış üs ve 0,9 hız çarpanı kaldırıldı.
+- **Neden:** Düzeltmesiz model gölgeyi yakın kamerada %6,6 büyük çiziyordu. Ölçülen hata artık ±%0,02.
+
+## D45 — Çekim hissi, yuvarlak siluet, karakterin sahneye bağlanması (kullanıcı geri bildirimi)
+
+- **Geri bildirim:** "Dönme hissini, çekim gücünü hissedemiyorum; önceki tam yuvarlaklık daha iyi" ve
+  "hareket ettirmeme rağmen karakter aynı yerde kalıyor".
+- **Karar:** Boşta yörünge hızı 0,018 → 0,05 rad/s; disk ve toz dönüş saati 0,9 → 2; parçacıkların %30'u
+  içe sarmal çiziyor (azaltılmış harekette kapalı). İkinci ve sonraki merceklenmiş görüntüler b_c'nin hemen
+  dışındaki bantta soluyor (siluet yuvarlak). Karakter, kara deliğin ekran konumunu izliyor ve telefon
+  eğildiğinde ön plan paralaksıyla hafifçe kayıp dönüyor.
+
+## D46 — Olay ufku girişi soru geçişini oynatıyor
+
+- **Kullanıcı isteği:** "Kara deliğin içine girdiğimizde soru sorduğumuzdaki o içine girme animasyonu
+  canlansın ve öyle ana ekrana atsın."
+- **Karar:** Yeni `CinematicEvent.HorizonEntry`. Zoom çekimi yaklaşma aşaması sayılıyor; ardından aynı
+  `WORMHOLE_TRANSIT` (1,5 s) ve `ANSWER_EMERGENCE` (1,25 s), iniş ev yörüngesinde (`IDLE_ORBIT`). Zoom'dan
+  tünele 600 ms'lik devirde kamera uzaklığı korunuyor (sıçrama yok); geçiş boyunca gezegenler ve karakter
+  gizli. Atla → ev yörüngesi. Bir soru sinemasının ortasında yok sayılıyor; azaltılmış harekette doğrudan
+  ev. Açılış dalışı yalnızca azaltılmış hareket için yedek.
+
+## D47 — Akıllı ilk profil ve yüksek yenileme hızı
+
+- **Karar:** `DeviceTiering` (domain, birim testli) GPU ailesini GL_RENDERER'dan sınıflandırıyor (Adreno,
+  Mali/Immortalis, Xclipse, PowerVR, Maleoon), RAM ile tavanlıyor; GPU bilinmiyorsa RAM + medya performans
+  sınıfı, HIGH için Vulkan 1.1 donanım desteği aranıyor. GPU adı ilk GL bağlamında okunup saklanıyor; o ana
+  kadar ölçüm kademeyi değiştirmediyse başlangıç kademesi düzeltiliyor. AUTO asla Ultra'da başlamaz.
+- **Yüksek yenileme:** Ultra, 90/120 Hz ekranlarda soğukken, pil tasarrufu kapalıyken ve bütçe tutuyorsa
+  ekran hızında çiziyor (API 31+ `Surface.setFrameRate`, yalnızca kesintisiz geçiş). Bütçe 1,5 s kaçarsa önce
+  bu artı bırakılıyor (5 dk), kademe sonra düşüyor.
+- **Render ölçekleri** (tablo ucuz olduğu için yükseltildi): Ultra 0,90/1440, High 0,76/1152, Medium
+  0,62/900, Low 0,48/680.
+- **Sınır:** Sınıflandırma sezgisel; çalışan kademeyi asıl belirleyen ölçülen kare süresi, ısı ve pil.
+  Gerçek cihazda doğrulanmadı (yalnız emülatör).

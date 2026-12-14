@@ -46,7 +46,9 @@ open class EfAiApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         services = createServices()
-        scene = SceneEngine(DeviceSignals.deviceClass(this))
+        scene = SceneEngine(DeviceSignals.profile(this)).also { e ->
+            e.onGpuDetected = { gpu -> DeviceSignals.rememberGpu(this, gpu) }
+        }
         coordinator = SceneCoordinator(this, services, scene, appScope).also { it.start() }
         services.voiceReplies.start()
         appScope.launch {
