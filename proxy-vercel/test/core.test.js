@@ -101,3 +101,20 @@ test('cors: allowed origin is echoed, others are not, preflight is answered', ()
   assert.equal(bad.h['Access-Control-Allow-Origin'], undefined);
   assert.equal(mk(null, 'POST').h['Access-Control-Allow-Origin'], undefined);
 });
+
+test('speech endpoint answers the browser CORS preflight like chat', async () => {
+  const handler = require('../api/speech');
+  const headers = {};
+  let status = 0;
+  const res = {
+    setHeader: (k, v) => { headers[k.toLowerCase()] = v; },
+    status(c) { status = c; return this; },
+    end() { return this; },
+    json() { return this; },
+    get statusCode() { return status; },
+    set statusCode(c) { status = c; },
+  };
+  await handler({ method: 'OPTIONS', headers: { origin: 'https://efeerzurum.com.tr' } }, res);
+  assert.equal(headers['access-control-allow-origin'], 'https://efeerzurum.com.tr');
+  assert.notEqual(status, 405);
+});

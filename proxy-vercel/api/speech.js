@@ -9,6 +9,8 @@ function readBody(req) {
 }
 
 module.exports = async (req, res) => {
+  // Web clients (efeerzurum.com.tr) call this from the browser like /v1/chat, so they need the same CORS answer.
+  if (C.cors(req, res)) return;
   if (req.method !== 'POST') return C.sendError(res, 405, 'BAD_REQUEST', 'POST only');
   const auth = String(req.headers.authorization || '');
   const subject = C.verifyToken(auth.startsWith('Bearer ') ? auth.slice(7).trim() : '');
