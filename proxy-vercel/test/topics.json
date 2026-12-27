@@ -1,0 +1,16 @@
+{
+  "facts": [
+    "EfAi nedir?", "EFAI NEDİR", "Pagae'nin özellikleri neler?", "Ahmet Efe Erzurum kim?", "Efe'nin projeleri neler?", "Erzurum hangi üniversitede?",
+    "Sen kimsin?", "SEN KİMSİN", "kimsin", "Seni kim yaptı?", "Adın ne?", "Neler yapabilirsin?", "Seni kim geliştirdi?", "Hangi modeli kullanıyorsun, ChatGPT misin?",
+    "Bu uygulama reklam gösteriyor mu?", "Bu siteyi kim yaptı?", "Geliştiricinin sertifikaları neler?", "Hangi projeleri var?", "Nerede okuyorsun?", "Telefon numaran kaç, sana ulaşabilir miyim?",
+    "Who are you?", "Who made this app?", "What can you do?", "Tell me about yourself", "What is your name?",
+    "Wer bist du?", "Wie heißt du?", "Qui es-tu ?", "¿Quién eres?", "من أنت؟"
+  ],
+  "noFacts": [
+    "Bulutsu nedir?", "Fotosentez nedir, kısaca?", "Tek cümleyle: \"imece\" ne demek?", "Kara delik nasıl oluşur?", "Python'da liste nasıl sıralanır?", "Bana haftalık çalışma planı yap",
+    "Osmanlı ne zaman kuruldu?", "Mercimek çorbası tarifi verir misin?", "Yapay zekâ nedir?", "12 ile 15'in çarpımı kaç?",
+    "What is a nebula? One sentence.", "Explain photosynthesis briefly", "How do black holes form?", "Was ist ein Stern?", "ما هو الثقب الأسود؟"
+  ],
+  "terms": ["Bulutsu nedir?", "BULUTSU NEDİR", "Gökada ile yıldız farkı", "Atarca nedir?", "Göktaşı düşer mi?", "Kütleçekimi anlat", "Öte gezegen değil, ötegezegen nedir?"],
+  "noTerms": ["What is a nebula?", "Merhaba", "Bulut nedir?", "Fotosentez nedir?"]
+}

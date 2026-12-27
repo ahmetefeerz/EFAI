@@ -178,7 +178,27 @@ class BackendTest {
         assertTrue("About these three subjects, do not add details" in system)
         assertTrue("This limit applies only to EfAi, Pagae and Ahmet Efe Erzurum" in system)
         assertTrue("never guess a definition" in system)
-        assertTrue("bulutsu = nebula" in system)
+    }
+
+    private fun proxyJson(path: String) = java.io.File("../proxy-vercel/$path").readText()
+        .let { EfAiJson.parseToJsonElement(it.substring(it.indexOf('{'), it.lastIndexOf('}') + 1)) as kotlinx.serialization.json.JsonObject }
+    private fun kotlinx.serialization.json.JsonObject.text(key: String) = (this[key] as kotlinx.serialization.json.JsonPrimitive).content
+    private fun kotlinx.serialization.json.JsonObject.list(key: String) =
+        (this[key] as kotlinx.serialization.json.JsonArray).map { (it as kotlinx.serialization.json.JsonPrimitive).content }
+    private fun systemFor(vararg said: String) =
+        Prompts.system(ChatRequest(said.mapIndexed { i, t -> ChatMessageDto(if (i % 2 == 0) ChatRole.USER else ChatRole.ASSISTANT, t) }))
+
+    /** proxy-vercel/test/core.test.js checks the same list, so both servers pick the same prompt parts. */
+    @Test
+    fun factsAndTermsAreSentOnlyWhenNeeded() {
+        val topics = proxyJson("test/topics.json")
+        topics.list("facts").forEach { assertTrue(Prompts.needsFacts(listOf(it)), it) }
+        topics.list("noFacts").forEach { assertFalse(Prompts.needsFacts(listOf(it)), it) }
+        topics.list("terms").forEach { assertTrue(Prompts.needsTerms(listOf(it)), it) }
+        topics.list("noTerms").forEach { assertFalse(Prompts.needsTerms(listOf(it)), it) }
+        assertTrue("Apache-2.0" in systemFor("Pagae nedir?", "Bir okuma uygulaması.", "Başka?"), "a follow-up keeps the facts")
+        assertFalse("Apache-2.0" in systemFor("Fotosentez nedir?"))
+        assertTrue("by the same developer" in systemFor("Fotosentez nedir?"), "the one-line summaries are always sent")
     }
 
     @Test
@@ -192,6 +212,8 @@ class BackendTest {
         val schemas = json["schemas"] as kotlinx.serialization.json.JsonObject
         assertEquals(TaskKind.entries.count { it.structured }, schemas.size)
         assertTrue((schemas["avatar"] as kotlinx.serialization.json.JsonPrimitive).content in system)
+        val full = systemFor("EfAi ve bulutsu nedir?")
+        for (key in listOf("facts", "terms", "autoLanguage")) assertTrue(json.text(key) in full, "proxy-vercel/lib/prompts.js $key drifted from Prompts.kt")
     }
 
     @Test
