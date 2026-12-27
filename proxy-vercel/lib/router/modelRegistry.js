@@ -19,9 +19,11 @@ const GEMINI_DOC = { scope: 'project, per model', source: 'ai.google.dev/gemini-
 
 /** @type {object[]} order = tie-break preference */
 const MODELS = [
-  { ref: 'groq:openai/gpt-oss-20b', free: true, stream: true, json: true, context: 131072, maxOutput: 65536, roles: ['fast', 'fallback'], speed: 3, quality: 2, turkish: 2, docLimits: GROQ_DOC, verified: '2026-12-27' },
+  // Fast chat: Qwen first (first token 240-290 ms live). gpt-oss-20b explained only 2 of 10 less common
+  // Turkish words correctly and invented 4 (live, 2026-12-27), so it is the backup.
+  { ref: 'groq:qwen/qwen3.8-27b', free: true, stream: true, json: true, context: 131072, maxOutput: 32768, roles: ['fast', 'fallback', 'structured'], speed: 3, quality: 2, turkish: 3, docLimits: GROQ_DOC, verified: '2026-12-27' },
+  { ref: 'groq:openai/gpt-oss-20b', free: true, stream: true, json: true, context: 131072, maxOutput: 65536, roles: ['fast', 'fallback'], speed: 3, quality: 2, turkish: 1, docLimits: GROQ_DOC, verified: '2026-12-27' },
   { ref: 'groq:openai/gpt-oss-120b', free: true, stream: true, json: true, context: 131072, maxOutput: 65536, roles: ['deep', 'structured'], speed: 2, quality: 3, turkish: 2, docLimits: GROQ_DOC, verified: '2026-12-27' },
-  { ref: 'groq:qwen/qwen3.8-27b', free: true, stream: true, json: true, context: 131072, maxOutput: 32768, roles: ['fallback', 'structured'], speed: 2, quality: 2, turkish: 2, docLimits: GROQ_DOC, verified: '2026-12-27' },
   // Gemini: free only with a free-tier key (GEMINI_TIER=free); Carbon and Neon are paid-only, so they are not listed.
   { ref: 'gemini:gemini-helium', free: true, stream: true, json: true, context: 1048576, maxOutput: 65536, roles: ['deep', 'structured', 'fast'], speed: 2, quality: 3, turkish: 3, docLimits: GEMINI_DOC, verified: '2026-12-27' },
   { ref: 'gemini:gemini-3.8-flash', free: true, stream: true, json: true, context: 1048576, maxOutput: 65536, roles: ['fast', 'deep', 'structured'], speed: 3, quality: 3, turkish: 3, docLimits: GEMINI_DOC, verified: '2026-12-27' },

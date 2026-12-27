@@ -184,9 +184,22 @@ test('under load the attempts are spread over providers until a free model answe
   const f = mockFetch({ groq: [busy, answer(['sonunda'])], openrouter: [busy] });
   const s = recorder();
   await R.routeChat(ask(), s, { fetch: f });
-  assert.deepEqual(providersOf(f), ['groq', 'openrouter', 'openrouter', 'groq']);
+  assert.deepEqual(providersOf(f), ['groq', 'openrouter', 'groq']);
   assert.equal(s.text(), 'sonunda');
   assert.deepEqual(s.names(), ['meta', 'delta', 'done']);
+});
+
+test('fast chat asks Qwen first; gpt-oss-20b is its backup on Groq', async () => {
+  setup(['groq']);
+  const f = mockFetch({ groq: [fail(429, '{}'), answer(['yedek'])] });
+  const s = recorder();
+  await R.routeChat(ask(), s, { fetch: f });
+  assert.deepEqual(f.calls.map((c) => c.model), ['qwen/qwen3.8-27b', 'openai/gpt-oss-20b']);
+  assert.equal(s.text(), 'yedek');
+  setup();
+  const plan = R.plan({ tier: 'fast', task: 'chat', json: false, stream: true, sensitive: true, tokens: 50 });
+  assert.equal(plan.candidates[0].model, 'qwen/qwen3.8-27b', 'also ahead of OpenRouter when Gemini is not allowed');
+  assert.equal(R.plan({ tier: 'deep', task: 'chat', json: false, stream: true, sensitive: true, tokens: 50 }).candidates[0].model, 'openai/gpt-oss-120b', 'deep mode is unchanged');
 });
 
 test('Qwen on Groq is told to keep its thinking out of the answer', () => {
