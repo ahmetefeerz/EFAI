@@ -32,7 +32,7 @@ function cfg() {
   return {
     allowPaid: env.flag('ALLOW_PAID_MODELS'),
     paid: new Set(env.list('PAID_MODELS')),
-    maxAttempts: clamp(n('ROUTER_MAX_ATTEMPTS', 3), 1, 6, 3),
+    maxAttempts: clamp(n('ROUTER_MAX_ATTEMPTS', 5), 1, 8, 5),
     firstTokenMs: { fast: clamp(n('ROUTER_FIRST_TOKEN_MS_FAST', 15000), 2000, 55000, 15000), deep: clamp(n('ROUTER_FIRST_TOKEN_MS_DEEP', 30000), 2000, 55000, 30000) },
     idleMs: clamp(n('ROUTER_IDLE_MS', 25000), 2000, 55000, 25000),
     budgetMs: clamp(n('ROUTER_BUDGET_MS', n('UPSTREAM_TIMEOUT_MS', 55000)), 5000, 58000, 55000),
@@ -153,8 +153,12 @@ async function routeChat(inp, sink, deps = {}) {
 
   async function run() {
     let attempts = 0;
-    for (const cand of candidates) {
-      if (attempts >= c.maxAttempts) break;
+    const left = candidates.slice(), failed = {};
+    while (left.length && attempts < c.maxAttempts) {
+      // Best score first, but after a failure prefer the provider that failed least: models of one
+      // provider often share the limit that was just hit.
+      const fewest = Math.min(...left.map((k) => failed[k.provider] || 0));
+      const cand = left.splice(left.findIndex((k) => (failed[k.provider] || 0) === fewest), 1)[0];
       if (inp.signal && inp.signal.aborted) return sink.aborted && sink.aborted();
       if (deadline - Date.now() < 3000) break;
       if (H.restingUntil(cand.ref, cand.provider) > Date.now()) continue; // its provider failed earlier in this request
@@ -164,6 +168,7 @@ async function routeChat(inp, sink, deps = {}) {
       if (r.ok || r.committed) return;
       if (r.err.kind === 'aborted') return sink.aborted && sink.aborted();
       errors.push({ kind: r.err.kind, waitMs: r.waitMs });
+      failed[cand.provider] = (failed[cand.provider] || 0) + 1;
     }
     if (!errors.length) {
       const waits = candidates.map((k) => H.restingUntil(k.ref, k.provider) - Date.now()).filter((v) => v > 0);

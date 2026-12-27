@@ -178,6 +178,24 @@ test('every provider fails → one honest error, at most ROUTER_MAX_ATTEMPTS cal
   assert.ok(s2.ev[0][1][3] >= 1);
 });
 
+test('under load the attempts are spread over providers until a free model answers', async () => {
+  setup(['groq', 'openrouter']);
+  const busy = fail(429, '{}');
+  const f = mockFetch({ groq: [busy, answer(['sonunda'])], openrouter: [busy] });
+  const s = recorder();
+  await R.routeChat(ask(), s, { fetch: f });
+  assert.deepEqual(providersOf(f), ['groq', 'openrouter', 'openrouter', 'groq']);
+  assert.equal(s.text(), 'sonunda');
+  assert.deepEqual(s.names(), ['meta', 'delta', 'done']);
+});
+
+test('Qwen on Groq is told to keep its thinking out of the answer', () => {
+  setup(['groq']);
+  const b = PV.adapter('groq').body({ model: 'qwen/qwen3.8-27b', messages: [], stream: true, json: false, tier: 'fast', maxTokens: 1200 });
+  assert.equal(b.reasoning_format, 'hidden');
+  assert.equal(b.include_reasoning, undefined, 'the two options exclude each other');
+});
+
 test('the same request is never sent twice to one model', async () => {
   setup(undefined, { ROUTER_MAX_ATTEMPTS: '6' });
   const f = mockFetch({ groq: [fail(500)], gemini: [fail(500)], openrouter: [fail(500)] });

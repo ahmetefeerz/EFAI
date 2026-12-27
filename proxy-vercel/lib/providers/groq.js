@@ -43,6 +43,12 @@ module.exports = createAdapter({
       b.reasoning_effort = req.tier === 'deep' || req.json ? 'medium' : 'low';
       b.include_reasoning = false;
       b.max_tokens += b.reasoning_effort === 'medium' ? 1200 : 400;
+    } else if (req.model.startsWith('qwen/')) {
+      // Qwen's default format writes its thinking into the answer inside <think> tags.
+      const hard = req.tier === 'deep' || req.json;
+      b.reasoning_effort = hard ? 'low' : 'none';
+      b.reasoning_format = 'hidden';
+      if (hard) b.max_tokens += 1200;
     }
   },
   readRate,

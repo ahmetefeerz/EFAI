@@ -28,7 +28,7 @@ const CONFIG = {
 // Web clients (efeerzurum.com.tr/efai/sohbet) run in a browser, so they need CORS. Only listed origins are
 // echoed back; the Android app sends no Origin header and is unaffected. Override with CORS_ORIGINS.
 CONFIG.corsOrigins = list('CORS_ORIGINS', 'https://efeerzurum.com.tr,https://www.efeerzurum.com.tr');
-const SERVER_VERSION = '1.5.1';
+const SERVER_VERSION = '1.5.2';
 const PROTOCOL_VERSION = 1;
 
 const LIMITS = {
