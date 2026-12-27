@@ -5,7 +5,9 @@
 //
 // Cost: one HGETALL at most every 20 s per instance and one HSET per answered request. Last write
 // wins; the numbers steer model choice and need no exact accounting. Never prompts, answers, keys.
-const KEY = 'rt:state:v1';
+// New keys and settings only take effect with a new deployment, so each deployment starts clean: a
+// provider that was resting because of a bad key is tried again right after the key was replaced.
+const KEY = 'rt:state:v1:' + (process.env.VERCEL_DEPLOYMENT_ID || 'local');
 const SYNC_EVERY_MS = 20e3;
 const KEEP_SEC = 3 * 86400;
 

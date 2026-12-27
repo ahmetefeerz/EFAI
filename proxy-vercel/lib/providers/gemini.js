@@ -11,6 +11,9 @@
 // ALLOW_TRAINING_PROVIDERS=true, and the router never sends it a request that carries a document or
 // the user's personal notes.
 //
+// Region: the same terms allow only Paid Services for users in the EEA, Switzerland and the UK, so
+// requests from there skip Gemini while the key is on the free tier.
+//
 // Limits: per project and per model, shown only in AI Studio; no rate-limit headers. A 429 body
 // carries RetryInfo.retryDelay and the quota id (…PerDay… / …PerMinute…). Daily quotas reset at
 // midnight Pacific time.
@@ -25,7 +28,25 @@ function nextPacificMidnight(now = Date.now()) {
   return now - since + 86400000;
 }
 
+const PAID_ONLY = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO CH GB'.split(' '));
+
+/** Why Google refused the key: a fixed code, so nothing from the response text reaches the logs. */
+const REASONS = [
+  [/reported as leaked/i, 'key_leaked'],
+  [/FREE_TIER_VERIFICATION_REQUIRED/, 'verification_required'],
+  [/SERVICE_DISABLED|has not been used in project|it is disabled/i, 'api_disabled'],
+  [/API_KEY_SERVICE_BLOCKED|API_KEY_[A-Z_]*_BLOCKED|requests? to this api .* (are|is) blocked/i, 'key_restricted'],
+  [/project has been denied access|CONSUMER_SUSPENDED/i, 'project_denied'],
+  [/billing|payment/i, 'billing'],
+  [/location is not supported/i, 'location'],
+  [/PERMISSION_DENIED/, 'permission_denied'],
+];
+const reasonOf = (body) => (REASONS.find(([re]) => re.test(body)) || [null, 'other'])[1];
+
 function readError(status, body, _h, now = Date.now()) {
+  // Key and project problems hit every Gemini model alike: rest the provider, not one model at a time.
+  if (status === 401 || status === 403) return { scope: 'provider', reason: reasonOf(body) };
+  if (status === 400 && /API_KEY_INVALID|api key not valid/i.test(body)) return { kind: 'auth', scope: 'provider', reason: 'key_invalid' };
   if (status !== 429 && !/RESOURCE_EXHAUSTED/.test(body)) return null;
   const m = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(body);
   if (/PerDay/i.test(body)) return { kind: 'rate_limit', untilMs: nextPacificMidnight(now), scope: 'model' };
@@ -44,6 +65,7 @@ module.exports = createAdapter({
   trainsOnFreePrompts: true,
   // Per-model free status lives in the model registry; this only says whether the key is on the free tier.
   isFreeModel: FREE,
+  blocksCountry: (c) => FREE() && PAID_ONLY.has(c),
   tweakBody(b, req) {
     // Thinking cannot be turned off and its tokens count against max_tokens: leave room for it.
     const hard = req.tier === 'deep' || req.json;

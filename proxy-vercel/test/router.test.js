@@ -332,6 +332,26 @@ test('Gemini stays off until the tier is declared and training is allowed', () =
   assert.equal(PV.inactiveReason('gemini'), 'training_not_allowed');
 });
 
+test('free Gemini is not offered to users in the EEA, Switzerland or the UK', () => {
+  setup();
+  const q = { tier: 'fast', task: 'chat', json: false, stream: true, sensitive: false, tokens: 50 };
+  const has = (country) => R.plan({ ...q, country }).candidates.some((c) => c.provider === 'gemini');
+  assert.deepEqual(['TR', 'US', 'DE', 'CH', 'GB', 'NO'].map(has), [true, true, false, false, false, false]);
+});
+
+test('a refused Gemini key rests all of Gemini, and only a fixed reason code is logged', async () => {
+  setup();
+  const lines = [];
+  const orig = console.log;
+  console.log = (l) => lines.push(l);
+  const f = mockFetch({ gemini: [fail(403, '{"error":{"status":"PERMISSION_DENIED","message":"Your API key was reported as leaked. GIZLI"}}')], groq: [answer(['ok'])] });
+  try { await R.routeChat(ask(), recorder(), { fetch: f }); } finally { console.log = orig; }
+  assert.deepEqual(providersOf(f), ['gemini', 'groq']);
+  assert.ok(H.restingUntil('gemini:gemini-helium', 'gemini') > Date.now());
+  assert.match(lines[0], /reason=key_leaked/);
+  assert.ok(!/GIZLI/.test(lines.join()));
+});
+
 test('logs carry no key and no prompt', async () => {
   setup(['groq', 'openrouter']);
   const lines = [];

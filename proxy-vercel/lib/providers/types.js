@@ -45,7 +45,7 @@ const KINDS = {
 class ProviderError extends Error {
   /**
    * @param {keyof KINDS} kind
-   * @param {{status?:number, retryAfterMs?:number|null, scope?:'model'|'provider', rate?:RateInfo|null, untilMs?:number|null}} [o]
+   * @param {{status?:number, retryAfterMs?:number|null, scope?:'model'|'provider', rate?:RateInfo|null, untilMs?:number|null, reason?:string|null}} [o]
    */
   constructor(kind, o = {}) {
     super(KINDS[kind] || kind);
@@ -56,6 +56,7 @@ class ProviderError extends Error {
     this.untilMs = o.untilMs == null ? null : o.untilMs; // absolute reset time when the provider gave one
     this.scope = o.scope || null;
     this.rate = o.rate || null;
+    this.reason = o.reason || null; // fixed code from a known list, safe to log
   }
 }
 

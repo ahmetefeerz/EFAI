@@ -86,6 +86,7 @@ function plan(q, now = Date.now()) {
       if (!a || !PV.active(m.provider)) why = 'provider_inactive';
       else if (!c.allowPaid && !isFreeRef(m)) why = 'not_free';
       else if (q.sensitive && a.trainsOnFreePrompts) why = 'privacy';
+      else if (a.blocksCountry && a.blocksCountry(q.country)) why = 'region';
       else if (q.json && !m.json) why = 'no_json';
       else if (q.stream && !m.stream) why = 'no_stream';
       else if (q.tokens + c.maxAnswerTokens > m.context) why = 'context';
@@ -136,7 +137,7 @@ async function routeChat(inp, sink, deps = {}) {
   await store.sync();
 
   const tokens = Q.estimateTokens(inp.messages);
-  const { candidates, skipped } = plan({ tier: inp.tier, task: inp.task, json: inp.json, stream: inp.stream, sensitive: inp.sensitive, tokens });
+  const { candidates, skipped } = plan({ tier: inp.tier, task: inp.task, json: inp.json, stream: inp.stream, sensitive: inp.sensitive, country: inp.country, tokens });
   if (!candidates.length) {
     const waits = skipped.filter((s) => s.until).map((s) => s.until - Date.now());
     log({ result: 'no_candidate', tier: inp.tier, task: inp.task, skipped: skipped.map((s) => s.why).join(',') });
@@ -236,7 +237,7 @@ async function attempt(cand, inp, sink, ctx, deps) {
     if (err.rate) Q.recordRate(cand.ref, cand.provider, err.rate);
     const cool = H.recordFailure(cand.ref, cand.provider, err);
     const now = Date.now();
-    log({ result: err.kind, status: err.status || null, provider: cand.provider, model: cand.model, role: cand.role, attempt: ctx.attempt, ms: now - t0, ttftMs: ttft, committed: committed || null, restSec: cool.until ? Math.ceil((cool.until - now) / 1000) : null, restScope: cool.until ? cool.scope : null });
+    log({ result: err.kind, status: err.status || null, reason: err.reason, provider: cand.provider, model: cand.model, role: cand.role, attempt: ctx.attempt, ms: now - t0, ttftMs: ttft, committed: committed || null, restSec: cool.until ? Math.ceil((cool.until - now) / 1000) : null, restScope: cool.until ? cool.scope : null });
     if (committed) {
       if (err.kind === 'aborted') { if (sink.aborted) sink.aborted(); } else sink.error('UPSTREAM_UNAVAILABLE', 'The answer was interrupted.');
     }

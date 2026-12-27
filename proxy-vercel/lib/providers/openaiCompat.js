@@ -53,7 +53,7 @@ function createAdapter(spec) {
       const hint = (spec.readError && safe(() => spec.readError(res.status, text, res.headers, now))) || {};
       const after = T.retryAfterMs(res.headers, now);
       throw new T.ProviderError(hint.kind || kind, {
-        status: res.status, rate: hint.rate || rate, scope: hint.scope,
+        status: res.status, rate: hint.rate || rate, scope: hint.scope, reason: hint.reason,
         retryAfterMs: hint.retryAfterMs != null ? hint.retryAfterMs : after,
         untilMs: hint.untilMs != null ? hint.untilMs : null,
       });
@@ -68,7 +68,7 @@ function createAdapter(spec) {
     return { status: res.status, rate, stream: true, events: () => events(res.body, req.signal) };
   }
 
-  return { name: spec.name, label: spec.label, trainsOnFreePrompts: !!spec.trainsOnFreePrompts, isFreeModel: spec.isFreeModel || (() => true), configured, body, open, keyValue: spec.key };
+  return { name: spec.name, label: spec.label, trainsOnFreePrompts: !!spec.trainsOnFreePrompts, isFreeModel: spec.isFreeModel || (() => true), blocksCountry: spec.blocksCountry || (() => false), configured, body, open, keyValue: spec.key };
 }
 
 /**

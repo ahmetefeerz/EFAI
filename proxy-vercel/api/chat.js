@@ -50,6 +50,8 @@ module.exports = async (req, res) => {
   // A document or the user's own notes make the request sensitive: never sent to providers that
   // train on free-tier prompts.
   const sensitive = !!b.attachment || (Array.isArray(b.memory) && b.memory.length > 0);
+  // Set by Vercel's edge from the caller's address; used only for provider region rules, never logged.
+  const country = String(req.headers['x-vercel-ip-country'] || '').toUpperCase();
 
   const client = new AbortController();
   res.on('close', () => { if (!res.writableFinished) client.abort(); });
@@ -72,7 +74,7 @@ module.exports = async (req, res) => {
     aborted() { if (open) res.end(); else if (!res.writableEnded) res.end(); },
   };
   try {
-    await R.routeChat({ messages: C.buildMessages(b), tier: b.tier || 'fast', task, json, stream, sensitive, signal: client.signal }, sink);
+    await R.routeChat({ messages: C.buildMessages(b), tier: b.tier || 'fast', task, json, stream, sensitive, country, signal: client.signal }, sink);
   } catch (e) {
     console.log('route crash ' + R.mask(String(e && e.name)));
     if (open) { if (!res.writableEnded) sink.error('UPSTREAM_UNAVAILABLE', 'The answer was interrupted.'); }
