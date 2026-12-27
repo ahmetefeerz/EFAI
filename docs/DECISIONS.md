@@ -622,5 +622,5 @@ dokunma hedeflerini ve etiketleri bu sayılardan *layout/draw* aşamasında yerl
   anlaşılamadığı için `GEMINI_TIER` açıkça yazılmadan Gemini kapalıdır. NVIDIA ücretli sayılır.
 - **Gizlilik:** Belge ya da kişisel not içeren istek, ücretsiz katmanda istemleri kullanabilen sağlayıcıya gitmez.
   OpenRouter'a `data_collection: deny` gönderilir. Kayıtlara ve KV'ye istem, yanıt ya da anahtar yazılmaz.
-- **Açık iş:** Gemini açılmadan önce `PRIVACY.md` ("istemleri eğitmek için kullanmaz") güncellenmeli.
+- **2026-12-27:** Gemini ve OpenRouter sunucu sahibi tarafından açıldı; `PRIVACY.md` buna göre güncellendi.
 - **Kapsam dışı:** Ktor `backend/` eski zinciri kullanır.

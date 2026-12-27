@@ -1,6 +1,6 @@
 # EfAi Gizlilik Politikası / Privacy Policy
 
-Son güncelleme / Last updated: 2026-12-07 · Uygulama / App: EfAi (`com.ahmetefe.efai`)
+Son güncelleme / Last updated: 2026-12-27 · Uygulama / App: EfAi (`com.ahmetefe.efai`)
 
 [Türkçe](#türkçe) · [English](#english)
 
@@ -17,10 +17,13 @@ Verilerinizi satmayız ve paylaşmayız.
   ilişkilendirilmez.
 
 ### Sunucuya giden veriler (yalnızca mesaj gönderdiğinizde)
-- Konuşmanın son mesajları, yanıt üretilsin diye EfAi sunucusu üzerinden **Groq** yapay zekâ servisine
-  iletilir. Groq'un ücretsiz kotası dolduğunda aynı istek, sunucuda etkinleştirilmişse OpenRouter, NVIDIA
-  veya Cloudflare'a gidebilir. Bu sağlayıcılar istemleri modellerini eğitmek için kullanmaz.
-  Sağlayıcı yalnızca yanıtı üretmek için kullanılır. Hafıza açıksa hafıza notları da gönderilir.
+- Konuşmanın son mesajları, yanıt üretilsin diye EfAi sunucusu üzerinden bir yapay zekâ servisine iletilir:
+  **Groq**, **Google Gemini** veya **OpenRouter** (sunucuda etkinleştirilirse Cloudflare ya da NVIDIA).
+  Servisi sunucu; hıza, kotaya ve göreve göre her mesajda seçer. Hafıza açıksa hafıza notları da gönderilir.
+- **Google Gemini'nin ücretsiz katmanı kullanılır.** Google, bu katmanda gönderilen mesajları ve yanıtları
+  ürünlerini geliştirmek için kullanabilir ve insanlar bunları inceleyebilir. Bu yüzden **belge eklenen ya da
+  hafıza notu içeren istekler Gemini'ye gönderilmez**. Yine de sohbete hassas veya kişisel bilgi yazmayın.
+- OpenRouter'a, istemleri saklayan ya da eğitimde kullanan alt sağlayıcıları kullanmaması bildirilir.
 - EfAi sunucusu mesajları ve yanıtları **saklamaz ve loglamaz**. Veriler yalnızca istek süresince
   bellekte tutulur. IP adresi yalnızca hız sınırı için bellekte sayılır.
 - **"Doğal ses" ile sesli okuma** açıksa yanıt metni Microsoft Azure AI Speech'e gönderilir. Bunu
@@ -31,9 +34,9 @@ Verilerinizi satmayız ve paylaşmayız.
   tanıma, telefonunuzun ses tanıma servisiyle yapılır. EfAi sesi kendi sunucusuna göndermez ve kaydetmez.
 
 Bu sağlayıcıların kendi gizlilik politikaları geçerlidir:
-[Groq](https://groq.com/privacy-policy/), [OpenRouter](https://openrouter.ai/privacy),
-[NVIDIA](https://www.nvidia.com/en-us/about-nvidia/privacy-policy/), [Cloudflare](https://www.cloudflare.com/privacypolicy/)
-ve [Microsoft](https://privacy.microsoft.com/).
+[Groq](https://groq.com/privacy-policy/), [Google Gemini API](https://ai.google.dev/gemini-api/terms),
+[OpenRouter](https://openrouter.ai/privacy), [NVIDIA](https://www.nvidia.com/en-us/about-nvidia/privacy-policy/),
+[Cloudflare](https://www.cloudflare.com/privacypolicy/) ve [Microsoft](https://privacy.microsoft.com/).
 
 ### İzinler
 İnternet, ağ durumu ve isteğe bağlı mikrofon. Konum, kişiler, kamera ve depolama izni istenmez.
@@ -63,10 +66,14 @@ sell or share your data.
 - **A random install ID** is generated. It is used only for abuse limits and is not linked to your identity.
 
 ### Data sent to the server (only when you send a message)
-- The latest messages of the conversation are forwarded through the EfAi server to the **Groq** AI
-  service to generate an answer. If Groq's free quota is used up, the same request may go to OpenRouter,
-  NVIDIA or Cloudflare, if enabled on the server. These providers do not use prompts to train their models.
-  The provider is used only to produce the answer. If memory is on, your memory notes are sent too.
+- The latest messages of the conversation are forwarded through the EfAi server to an AI service to
+  generate an answer: **Groq**, **Google Gemini** or **OpenRouter** (or Cloudflare or NVIDIA, if enabled on
+  the server). The server picks the service for each message by speed, quota and task. If memory is on, your
+  memory notes are sent too.
+- **The free tier of Google Gemini is used.** Google may use messages and answers sent on this tier to improve
+  its products, and people may review them. For this reason **requests with an attached document or memory
+  notes are not sent to Gemini**. Even so, do not write sensitive or personal information in the chat.
+- OpenRouter is told not to use sub-providers that store prompts or train on them.
 - The EfAi server **does not store or log** messages or answers. They are held in memory only while the
   request runs. Your IP address is counted in memory for rate limiting only.
 - If **read-aloud with "Natural voice"** is on, the answer text is sent to Microsoft Azure AI Speech. To
@@ -79,9 +86,9 @@ sell or share your data.
   record it.
 
 These providers' own privacy policies apply:
-[Groq](https://groq.com/privacy-policy/), [OpenRouter](https://openrouter.ai/privacy),
-[NVIDIA](https://www.nvidia.com/en-us/about-nvidia/privacy-policy/), [Cloudflare](https://www.cloudflare.com/privacypolicy/)
-and [Microsoft](https://privacy.microsoft.com/).
+[Groq](https://groq.com/privacy-policy/), [Google Gemini API](https://ai.google.dev/gemini-api/terms),
+[OpenRouter](https://openrouter.ai/privacy), [NVIDIA](https://www.nvidia.com/en-us/about-nvidia/privacy-policy/),
+[Cloudflare](https://www.cloudflare.com/privacypolicy/) and [Microsoft](https://privacy.microsoft.com/).
 
 ### Permissions
 Internet, network state and optional microphone. No location, contacts, camera or storage permission is
