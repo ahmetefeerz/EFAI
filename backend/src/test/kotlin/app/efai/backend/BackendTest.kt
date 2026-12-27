@@ -172,6 +172,14 @@ class BackendTest {
     }
 
     @Test
+    fun factLimitCoversOnlyTheListedSubjects() = app {
+        chat(token())
+        val system = upstream.lastMessages.first().content
+        assertTrue("About these three subjects, do not add details" in system)
+        assertTrue("This limit applies only to EfAi, Pagae and Ahmet Efe Erzurum" in system)
+    }
+
+    @Test
     fun vercelProxyPromptsMatchKotlin() {
         val js = java.io.File("../proxy-vercel/lib/prompts.js").readText()
         val json = EfAiJson.parseToJsonElement(js.substring(js.indexOf('{'), js.lastIndexOf('}') + 1)).let { it as kotlinx.serialization.json.JsonObject }
