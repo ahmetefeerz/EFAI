@@ -177,6 +177,8 @@ class BackendTest {
         val system = upstream.lastMessages.first().content
         assertTrue("About these three subjects, do not add details" in system)
         assertTrue("This limit applies only to EfAi, Pagae and Ahmet Efe Erzurum" in system)
+        assertTrue("never guess a definition" in system)
+        assertTrue("bulutsu = nebula" in system)
     }
 
     @Test
