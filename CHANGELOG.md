@@ -4,6 +4,15 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/), sürümleme: SemVer.
 
 ## [Unreleased]
 
+### Eklendi — çok sağlayıcılı yapay zekâ yönlendirici (proxy 1.5.0)
+- Sağlayıcı başına ayrı bağdaştırıcı (`proxy-vercel/lib/providers/`): Groq, Gemini, OpenRouter, Cloudflare, NVIDIA.
+- `proxy-vercel/lib/router/`: model kaydı, sağlık, kota, yedekleme ve seçim. Model; role, ölçülen gecikmeye, hata
+  oranına, kotaya ve isteğin gizliliğine göre seçilir. Durum KV üzerinden sunucu örnekleri arasında paylaşılır.
+- Yedek modele yalnızca ilk kelimeden önce geçilir. Yarıda kesilen yanıt `done` yerine `error` ile biter.
+- Aynı isteğin aynı anda iki kez gönderilmesi ikinci bir model çağrısı yapmaz; istemci kapanınca çağrı durur.
+- `GET /v1/router`: yalnızca `ROUTER_ADMIN_TOKEN` ile açılan durum görünümü. Örnek ayarlar: `proxy-vercel/.env.example`.
+- İstemci sözleşmesi (protokol v1) değişmedi; APK değişmedi.
+
 ### Değişti — sunucu istemi
 - **EfAi kendini, Pagae'yi ve geliştiricisini tanıyor:** sistem istemine doğrulanmış bir bilgi bölümü eklendi
   (EfAi ve Pagae'nin ne olduğu, Ahmet Efe Erzurum'un eğitimi, deneyimi, projeleri ve bağlantıları). Model

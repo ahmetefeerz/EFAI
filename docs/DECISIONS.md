@@ -336,7 +336,7 @@ dokunma hedeflerini ve etiketleri bu sayılardan *layout/draw* aşamasında yerl
 - **Neden:** Tek bir ücretsiz kota dolunca bütün kullanıcılar "kota doldu" görüyordu. Kullanıcı
   [awesome-free-llm-apis](https://github.com/mnfst/awesome-free-llm-apis) (CC0) listesinin kullanılmasını istedi.
 - **Karar:** Liste bir kütüphane değil, sağlayıcı kataloğu. Bu yüzden "kurulum", sunucuya küçük bir
-  sağlayıcı kataloğu eklemek demek (`proxy-vercel/lib/providers.js`, `backend/.../Providers.kt`):
+  sağlayıcı kataloğu eklemek demek (`proxy-vercel/lib/providers/`, `backend/.../Providers.kt`):
   Groq, OpenRouter, NVIDIA NIM, Cloudflare Workers AI ve Google Gemini. Hepsi OpenAI uyumlu.
   Model rolleri `sağlayıcı:model` biçiminde yazılıyor ve var olan model sırası sağlayıcılar arasında da
   çalışıyor: 429/5xx alınınca sıradaki adaya geçiliyor. Uygulama (APK) değişmedi.
@@ -614,3 +614,13 @@ dokunma hedeflerini ve etiketleri bu sayılardan *layout/draw* aşamasında yerl
 - **Gerekçe:** Tema işinde `vnoise3` hem `common.glsl`'de hem `blackhole.frag`'da tanımlanmıştı; cihazda
   derleme hatası uygulamayı 2D yedek sahneye düşürdü. Emülatörde fark edildi, düzeltildi ve test eklendi.
 
+## D52 — Duruma göre seçen yapay zekâ yönlendirici (D28'in devamı, yalnızca `proxy-vercel`)
+
+- **Karar:** Sabit yedek sırası yerine puanlama: rol uygunluğu, hız ya da nitelik, Türkçe, ölçülen gecikme, hata oranı
+  ve kota. Engelleme yalnızca sağlayıcının bildirdiği ("doğrulanmış") kota ile yapılır; tahminler sırayı düşürür.
+- **Ücret:** `ALLOW_PAID_MODELS=true` olmadan ücretli model seçilemez. Gemini anahtarının faturalı olup olmadığı
+  anlaşılamadığı için `GEMINI_TIER` açıkça yazılmadan Gemini kapalıdır. NVIDIA ücretli sayılır.
+- **Gizlilik:** Belge ya da kişisel not içeren istek, ücretsiz katmanda istemleri kullanabilen sağlayıcıya gitmez.
+  OpenRouter'a `data_collection: deny` gönderilir. Kayıtlara ve KV'ye istem, yanıt ya da anahtar yazılmaz.
+- **Açık iş:** Gemini açılmadan önce `PRIVACY.md` ("istemleri eğitmek için kullanmaz") güncellenmeli.
+- **Kapsam dışı:** Ktor `backend/` eski zinciri kullanır.

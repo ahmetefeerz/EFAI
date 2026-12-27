@@ -23,6 +23,10 @@
     {
       "source": "/v1/report",
       "destination": "/api/report"
+    },
+    {
+      "source": "/v1/router",
+      "destination": "/api/router"
     }
   ],
   "functions": {

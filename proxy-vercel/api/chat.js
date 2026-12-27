@@ -1,11 +1,22 @@
 'use strict';
+// POST /v1/chat — protocol v1, unchanged for clients: JSON {text, modelRole} for structured tasks,
+// otherwise SSE events meta → delta… → done, or error. Model choice and failover: lib/router.
+const crypto = require('crypto');
 const C = require('../lib/core');
+const R = require('../lib/router/aiRouter');
+const store = require('../lib/router/store');
+
+store.use(C.kvPipeline);
 
 async function readBody(req) {
   if (req.body && typeof req.body === 'object') return { body: req.body, size: Buffer.byteLength(JSON.stringify(req.body)) };
   if (typeof req.body === 'string') return { body: JSON.parse(req.body), size: Buffer.byteLength(req.body) };
   return { body: null, size: 0 };
 }
+
+// The same user sending the same request while it is still being answered (double click, resend
+// on a flaky connection) gets RATE_LIMITED instead of a second model call. Per instance.
+const inFlight = new Set();
 
 module.exports = async (req, res) => {
   if (C.cors(req, res)) return;
@@ -29,81 +40,44 @@ module.exports = async (req, res) => {
   const [nUserDay, nDay] = await Promise.all([C.incr(`ud:${subject}:${day}`, 90000), C.incr(`day:${day}`, 90000)]);
   if (nUserDay > C.CONFIG.perUserDay || nDay > C.CONFIG.dailyBudget) return C.sendError(res, 429, 'RATE_LIMITED', 'Daily limit reached', 3600);
 
-  const tier = b.tier || 'fast', task = b.task || 'chat';
-  const structured = C.STRUCTURED.has(task);
-  const stream = b.stream !== false && !structured;
-  const messages = C.buildMessages(b);
-  const list = C.candidates(tier, task);
-  if (!list.length) return C.sendError(res, 503, 'NO_MODEL_AVAILABLE', 'No allowed model is configured');
+  const dupKey = subject + ':' + crypto.createHash('sha256').update(JSON.stringify(b)).digest('base64url').slice(0, 22);
+  if (inFlight.has(dupKey)) return C.sendError(res, 429, 'RATE_LIMITED', 'The same request is already being answered', 5);
+  inFlight.add(dupKey);
 
-  let last = [503, 'UPSTREAM_UNAVAILABLE', 'The AI provider is temporarily unavailable.', null];
-  for (const c of list) {
-    const t0 = Date.now();
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), C.CONFIG.timeoutMs);
-    let up;
-    try { up = await C.callUpstream(c, C.upstreamBody(c, messages, { stream, json: structured, tier }), ctl.signal); }
-    catch (e) { clearTimeout(timer); C.logCall(stream ? 'stream' : 'complete', c, 0, t0); last = C.mapUpstreamFailure(0); continue; }
-    if (!up.ok) {
-      clearTimeout(timer);
-      try { await up.text(); } catch (e) { /* drain; never log: it may echo the prompt */ }
-      C.logCall(stream ? 'stream' : 'complete', c, up.status, t0);
-      last = C.mapUpstreamFailure(up.status, C.retryAfterOf(up));
-      if (up.status === 400 || up.status === 413) break; // the request itself is the problem
-      continue; // 429 / 5xx / auth on this model: try the next candidate
-    }
+  const task = b.task || 'chat';
+  const json = C.STRUCTURED.has(task);
+  const stream = b.stream !== false && !json;
+  // A document or the user's own notes make the request sensitive: never sent to providers that
+  // train on free-tier prompts.
+  const sensitive = !!b.attachment || (Array.isArray(b.memory) && b.memory.length > 0);
 
-    if (!stream) {
-      let text = '';
-      try { const j = await up.json(); text = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || ''; }
-      catch (e) { text = ''; }
-      clearTimeout(timer);
-      C.logCall('complete', c, 200, t0);
-      if (!text.trim()) { last = [502, 'UPSTREAM_UNAVAILABLE', 'Empty answer', null]; continue; }
-      if (structured) {
-        const s = text.indexOf('{'), e = text.lastIndexOf('}');
-        try { JSON.parse(text.slice(s, e + 1)); } catch (err) { console.log(`structured output rejected role=${c.role}`); last = [502, 'UPSTREAM_UNAVAILABLE', 'The model returned an invalid object', null]; continue; }
-        text = text.slice(s, e + 1);
-      }
-      return C.sendJson(res, { text, modelRole: c.role });
-    }
-
-    // Streaming: translate the provider's SSE into EfAi's meta/delta/done/error events.
-    res.status(200);
-    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-    res.setHeader('Cache-Control', 'no-cache, no-transform');
-    res.setHeader('X-Accel-Buffering', 'no');
-    const sse = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-    sse('meta', { modelRole: c.role });
-    const reader = up.body.getReader();
-    const dec = new TextDecoder();
-    let buf = '', ok = true;
-    req.on('close', () => ctl.abort());
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        let nl;
-        while ((nl = buf.indexOf('\n')) >= 0) {
-          const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
-          if (!line.startsWith('data:')) continue;
-          const data = line.slice(5).trim();
-          if (!data || data === '[DONE]') continue;
-          let obj; try { obj = JSON.parse(data); } catch (e) { continue; }
-          if (obj.error) { ok = false; break; }
-          const delta = obj.choices && obj.choices[0] && obj.choices[0].delta && obj.choices[0].delta.content;
-          if (delta) sse('delta', { text: delta });
-        }
-        if (!ok) break;
-      }
-    } catch (e) { ok = false; }
-    clearTimeout(timer);
-    C.logCall('stream', c, ok ? 200 : 502, t0);
-    if (ok) sse('done', { finishReason: 'stop' });
-    else sse('error', { code: 'UPSTREAM_UNAVAILABLE', message: 'The answer was interrupted.' });
-    return res.end();
+  const client = new AbortController();
+  res.on('close', () => { if (!res.writableFinished) client.abort(); });
+  let open = false;
+  const sse = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  const sink = {
+    start(meta) {
+      open = true;
+      res.status(200);
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('X-Accel-Buffering', 'no');
+      sse('meta', meta);
+    },
+    delta(text) { sse('delta', { text }); },
+    done(info) { sse('done', { finishReason: info.finishReason || 'stop' }); res.end(); },
+    error(code, message) { sse('error', { code, message }); res.end(); },
+    complete(text, modelRole) { C.sendJson(res, { text, modelRole }); },
+    fail([status, code, message, retry]) { C.sendError(res, status, code, message, retry); },
+    aborted() { if (open) res.end(); else if (!res.writableEnded) res.end(); },
+  };
+  try {
+    await R.routeChat({ messages: C.buildMessages(b), tier: b.tier || 'fast', task, json, stream, sensitive, signal: client.signal }, sink);
+  } catch (e) {
+    console.log('route crash ' + R.mask(String(e && e.name)));
+    if (open) { if (!res.writableEnded) sink.error('UPSTREAM_UNAVAILABLE', 'The answer was interrupted.'); }
+    else if (!res.writableEnded) C.sendError(res, 503, 'UPSTREAM_UNAVAILABLE', 'The AI provider is temporarily unavailable.');
+  } finally {
+    inFlight.delete(dupKey);
   }
-  const [status, code, message, retry] = last;
-  return C.sendError(res, status, code, message, retry);
 };

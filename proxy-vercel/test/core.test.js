@@ -5,6 +5,7 @@ process.env.GROQ_API_KEY = 'test-only-not-a-key';
 const test = require('node:test');
 const assert = require('node:assert');
 const C = require('../lib/core');
+const R = require('../lib/router/aiRouter');
 
 const msg = (t) => [{ role: 'user', content: t }];
 
@@ -40,9 +41,10 @@ test('avatar task asks for the character schema', () => {
 });
 
 test('routing: structured prefers structured role, deep prefers deep', () => {
-  assert.strictEqual(C.candidates('fast', 'avatar')[0].role, 'structured');
-  assert.strictEqual(C.candidates('deep', 'chat')[0].role, 'deep');
-  assert.strictEqual(C.candidates('fast', 'chat')[0].role, 'fast');
+  const first = (tier, task) => R.plan({ tier, task, json: R.STRUCTURED.has(task), stream: !R.STRUCTURED.has(task), sensitive: false, tokens: 50 }).candidates[0].role;
+  assert.strictEqual(first('fast', 'avatar'), 'structured');
+  assert.strictEqual(first('deep', 'chat'), 'deep');
+  assert.strictEqual(first('fast', 'chat'), 'fast');
 });
 
 const S = require('../lib/speech');

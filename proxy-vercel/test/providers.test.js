@@ -10,8 +10,9 @@ process.env.MODELS_STRUCTURED = 'openai/gpt-oss-120b';
 process.env.MODELS_FALLBACK = 'cloudflare:@cf/meta/llama';
 const test = require('node:test');
 const assert = require('node:assert');
-const PV = require('../lib/providers');
+const PV = require('../lib/providers/registry');
 const C = require('../lib/core');
+const R = require('../lib/router/aiRouter');
 
 test('model refs: provider prefix, bare id is Groq, unknown prefix stays a Groq id', () => {
   assert.deepStrictEqual(PV.parseRef('openai/gpt-oss-20b'), { provider: 'groq', model: 'openai/gpt-oss-20b' });
@@ -19,10 +20,11 @@ test('model refs: provider prefix, bare id is Groq, unknown prefix stays a Groq 
   assert.deepStrictEqual(PV.parseRef('foo:bar'), { provider: 'groq', model: 'foo:bar' });
 });
 
-test('only free models of providers with a key; training providers need opt-in', () => {
-  const fast = C.candidates('fast', 'chat').filter((c) => c.role === 'fast');
-  assert.deepStrictEqual(fast.map((c) => `${c.provider}:${c.model}`), ['groq:openai/gpt-oss-20b', 'openrouter:meta/llama-x:free']);
-  assert.ok(!PV.active('gemini'), 'Gemini trains on free prompts: off without ALLOW_TRAINING_PROVIDERS');
+test('only free models of providers with a key; Gemini needs its tier declared and training allowed', () => {
+  const q = { tier: 'fast', task: 'chat', json: false, stream: true, sensitive: false, tokens: 50 };
+  const fast = R.plan(q).candidates.filter((c) => c.role === 'fast').map((c) => c.ref).sort();
+  assert.deepStrictEqual(fast, ['groq:openai/gpt-oss-20b', 'openrouter:meta/llama-x:free']);
+  assert.ok(!PV.active('gemini'), 'Gemini: tier not declared and training not allowed');
   assert.ok(!PV.active('nvidia'), 'no key');
   assert.ok(!PV.active('cloudflare'), 'no key/account');
   assert.strictEqual(C.roleAvailable('fallback'), false);
@@ -30,9 +32,10 @@ test('only free models of providers with a key; training providers need opt-in',
 });
 
 test('Groq-only reasoning options are not sent to other providers', () => {
-  const msgs = [{ role: 'user', content: 'hi' }];
-  const g = C.upstreamBody({ provider: 'groq', model: 'openai/gpt-oss-20b' }, msgs, { stream: true, json: false, tier: 'fast' });
-  const o = C.upstreamBody({ provider: 'openrouter', model: 'openai/gpt-oss-20b:free' }, msgs, { stream: true, json: false, tier: 'fast' });
+  const req = { model: 'openai/gpt-oss-20b', messages: [{ role: 'user', content: 'hi' }], stream: true, json: false, tier: 'fast', maxTokens: 1200, sensitive: false };
+  const g = PV.adapter('groq').body(req);
+  const o = PV.adapter('openrouter').body({ ...req, model: 'openai/gpt-oss-20b:free' });
   assert.strictEqual(g.include_reasoning, false);
   assert.strictEqual(o.include_reasoning, undefined);
+  assert.strictEqual(o.provider.data_collection, 'deny');
 });
